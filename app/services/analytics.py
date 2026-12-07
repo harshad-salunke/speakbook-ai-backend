@@ -1,4 +1,4 @@
-﻿"""Business Intelligence engine (PRD "Business Intelligence layer").
+"""Business Intelligence engine (PRD "Business Intelligence layer").
 
 Deterministic: every KPI, trend, comparison, forecast and insight is computed here from stored
 entries and sheet rows. The Business Intelligence Agent may ask Gemini to phrase a summary,
@@ -48,6 +48,39 @@ class Data:
     litres: list[tuple[date, float]] = field(default_factory=list)
     has_expenses: bool = True
     entry_count: int = 0
+    # Trade-specific data (empty when the business has no such register)
+    attendance: list[dict] = field(default_factory=list)  # {day, status, count, person_id}
+    orders: list[dict] = field(default_factory=list)  # {day, due: date|None, status, person_id, item}
+    collections: list[dict] = field(default_factory=list)  # {day, litres, fat, amount, person_id}
+    supplier_paid: dict[str, float] = field(default_factory=dict)  # person_id -> paid to them (all time)
+    last_entry: date | None = None
+
+
+def order_due(day: date, due) -> date | None:
+    """Order registers store the delivery as an ISO date or a day of the month ("15").
+    A bare day before the order's own day means next month."""
+    if due in (None, ""):
+        return None
+    s = str(due).strip()
+    try:
+        return date.fromisoformat(s[:10])
+    except ValueError:
+        pass
+    try:
+        dom = int(float(s))
+    except ValueError:
+        return None
+    if not 1 <= dom <= 31:
+        return None
+    y, m = day.year, day.month
+    if dom < day.day:
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    for d in (dom, 30, 29, 28):  # 31st in a 30-day month -> last day
+        try:
+            return date(y, m, d)
+        except ValueError:
+            continue
+    return None
 
 
 def _day(d: datetime) -> date:
@@ -122,7 +155,9 @@ def _tx(_text: dict, _lang: str, /, **kw) -> str:
 
 
 # ── the engine ────────────────────────────────────────────────────────────────────────────
-def analyze(data: Data, period: str, lang: str, modules: list[str]) -> dict:
+def analyze(data: Data, period: str, lang: str, modules: list[str], lens: dict | None = None) -> dict:
+    lens = lens or {}
+    earns = lens.get("income", True)
     days = PERIODS.get(period, 30)
     today = data.today
     cur_s, cur_e = _window(today, days)
@@ -148,10 +183,14 @@ def analyze(data: Data, period: str, lang: str, modules: list[str]) -> dict:
                 "prev": prev, "prev_display": (fmt_money(prev) if money else fmt_num(prev)) if prev is not None else None,
                 "change_pct": ch, "tone": tone, "note": note}
 
-    kpis = [kpi("money_in", t("Money in", "आमदनी", "जमा"), money_in, prev_in)]
+    kpis = [kpi("money_in", t("Money in", "आमदनी", "जमा"), money_in, prev_in)] if earns or money_in or prev_in else []
+    if not earns and money_out:
+        kpis.append(kpi("avg_spend", t("Spent per day", "रोज़ का खर्च", "रोजचा खर्च"), round(money_out / days, 2),
+                        round(prev_out / days, 2), good_up=False))
     if data.has_expenses or money_out:
         kpis.append(kpi("money_out", t("Money out", "खर्च", "खर्च"), money_out, prev_out, good_up=False))
-        kpis.append(kpi("net", t("Net cash", "बचत", "शिल्लक"), net, prev_net))
+        if earns or money_in:
+            kpis.append(kpi("net", t("Net cash", "बचत", "शिल्लक"), net, prev_net))
     if data.balances:
         kpis.append(kpi("receivable", t("To collect", "लेना बाकी", "येणे बाकी"), receivable, money=True,
                         note=_tx(t("{n} people", "{n} लोग", "{n} लोक"), lang, n=len(owed))))
@@ -165,30 +204,88 @@ def analyze(data: Data, period: str, lang: str, modules: list[str]) -> dict:
                         round(prev_in / days, 2)))
     if data.stock:
         kpis.append(kpi("low_stock", t("Low-stock items", "कम स्टॉक", "कमी माल"), len(low_items), money=False))
+    lit = plit = 0.0
     if data.litres:
         lit = round(sum(v for d, v in data.litres if cur_s <= d <= cur_e), 1)
         plit = round(sum(v for d, v in data.litres if prev_s <= d <= prev_e), 1)
         kpis.append(kpi("litres", t("Milk collected", "दूध संकलन", "दूध संकलन"), lit, plit, money=False, unit=" L"))
 
+    # ── trade-specific KPIs: present only when the business keeps that kind of record ──────
+    payable = 0.0
+    if data.collections:
+        cur_c = [c for c in data.collections if cur_s <= c["day"] <= cur_e]
+        prev_c = [c for c in data.collections if prev_s <= c["day"] <= prev_e]
+        sup = {c["person_id"] for c in cur_c if c["person_id"]}
+        psup = {c["person_id"] for c in prev_c if c["person_id"]}
+        kpis.append(kpi("suppliers", t("Farmers supplying", "दूध देने वाले किसान", "दूध देणारे शेतकरी"), len(sup), len(psup),
+                        money=False))
+        fats = [c["fat"] for c in cur_c if c["fat"]]
+        if fats:
+            pfats = [c["fat"] for c in prev_c if c["fat"]]
+            kpis.append(kpi("avg_fat", t("Average fat", "औसत फैट", "सरासरी फॅट"), round(sum(fats) / len(fats), 1),
+                            round(sum(pfats) / len(pfats), 1) if pfats else None, money=False))
+        owed_to: dict[str, float] = defaultdict(float)
+        for c in data.collections:
+            if c["person_id"]:
+                owed_to[c["person_id"]] += c["amount"]
+        payable = round(sum(max(0.0, v - data.supplier_paid.get(p, 0.0)) for p, v in owed_to.items()), 2)
+        if any(c["amount"] for c in data.collections):
+            kpis.append(kpi("payable", t("To pay", "देना बाकी", "देणे बाकी"), payable, good_up=False))
+
+    marks = [a for a in data.attendance if cur_s <= a["day"] <= cur_e]
+    if data.attendance:
+        def worked(rows):
+            return round(sum(a["count"] if a["count"] else (1 if a["status"] == "present" else 0.5 if a["status"] == "half" else 0)
+                             for a in rows), 1)
+        pmarks = [a for a in data.attendance if prev_s <= a["day"] <= prev_e]
+        kpis.append(kpi("worker_days", t("Attendance (days)", "हाज़िरी (दिन)", "हजेरी (दिवस)"), worked(marks), worked(pmarks),
+                        money=False))
+        absent = sum(1 for a in marks if a["status"] == "absent")
+        kpis.append(kpi("absent_days", t("Absent days", "गैरहाज़िर दिन", "गैरहजर दिवस"), absent,
+                        sum(1 for a in pmarks if a["status"] == "absent"), money=False, good_up=False))
+        per_person = [a for a in marks if not a["count"]]
+        if per_person:
+            present = sum(1 for a in per_person if a["status"] in ("present", "half"))
+            kpis.append(kpi("attendance_rate", t("Attendance", "हाज़िरी", "हजेरी"), round(present / len(per_person) * 100),
+                            money=False, unit="%"))
+
+    pending = [o for o in data.orders if o["status"] in ("pending", "ready", "")]
+    late = [o for o in pending if o["status"] != "ready" and o["due"] and o["due"] < today]
+    if data.orders:
+        kpis.append(kpi("pending_orders", t("Orders to deliver", "बाकी ऑर्डर", "बाकी ऑर्डर"), len(pending), money=False))
+        kpis.append(kpi("orders_late", t("Late orders", "देर वाले ऑर्डर", "उशिराचे ऑर्डर"), len(late), money=False,
+                        good_up=False))
+
+    if data.appointments:
+        def booked(s, e):
+            return sum(1 for a in data.appointments if s <= a["date"] <= e and a["status"] != "cancelled")
+        kpis.append(kpi("bookings", t("Appointments", "अपॉइंटमेंट", "अपॉइंटमेंट"), booked(cur_s, cur_e),
+                        booked(prev_s, prev_e), money=False))
+
     # trend + forecast (forecast from the last 28 days whatever the period)
+    names = lens.get("labels", {})
+    in_label = title_in(names.get("money_in") or t("Money in", "आमदनी", "जमा"), lang)
+    out_label = title_in(names.get("money_out") or t("Money out", "खर्च", "खर्च"), lang)
     labels = [(cur_s + timedelta(days=i)).isoformat() for i in range(days)]
-    series = [{"key": "in", "label": title_in(t("Money in", "आमदनी", "जमा"), lang), "values": _daily(fl, "in", cur_s, cur_e)}]
-    if data.has_expenses or money_out:
-        series.append({"key": "out", "label": title_in(t("Money out", "खर्च", "खर्च"), lang),
-                       "values": _daily(fl, "out", cur_s, cur_e)})
+    series = []
+    if earns or money_in or prev_in:
+        series.append({"key": "in", "label": in_label, "values": _daily(fl, "in", cur_s, cur_e)})
+    if data.has_expenses or money_out or not series:
+        series.append({"key": "out", "label": out_label, "values": _daily(fl, "out", cur_s, cur_e)})
     hist_s = today - timedelta(days=27)
     hist = _daily(fl, "in", hist_s, today)
     days_with_data = sum(1 for v in hist if v)
     proj, slope = linear_forecast(hist, 7)
-    forecast = {"key": "in", "labels": [(today + timedelta(days=i + 1)).isoformat() for i in range(7)],
-                "values": proj, "total": round(sum(proj), 2), "total_display": fmt_money(sum(proj)),
-                "confidence": "ok" if days_with_data >= 14 else "low", "days_with_data": days_with_data,
-                "method": "linear trend over the last 28 days"}
+    forecast = {}
+    if earns:  # a sales forecast means nothing to a household or a milk centre that only pays out
+        forecast = {"key": "in", "labels": [(today + timedelta(days=i + 1)).isoformat() for i in range(7)],
+                    "values": proj, "total": round(sum(proj), 2), "total_display": fmt_money(sum(proj)),
+                    "confidence": "ok" if days_with_data >= 14 else "low", "days_with_data": days_with_data,
+                    "method": "linear trend over the last 28 days"}
 
+    totals = {"in": (prev_in, money_in), "out": (prev_out, money_out)}
     comparison = {"labels": [title_in(t("Previous", "पिछला", "मागील"), lang), title_in(t("This period", "यह अवधि", "ही अवधी"), lang)],
-                  "series": [{"key": "in", "label": series[0]["label"], "values": [prev_in, money_in]}]}
-    if len(series) > 1:
-        comparison["series"].append({"key": "out", "label": series[1]["label"], "values": [prev_out, money_out]})
+                  "series": [{"key": s["key"], "label": s["label"], "values": list(totals[s["key"]])} for s in series]}
 
     # weekday pattern (last 8 weeks)
     wk_s = today - timedelta(days=55)
@@ -223,6 +320,11 @@ def analyze(data: Data, period: str, lang: str, modules: list[str]) -> dict:
 
     insights = detect(data, lang, days, money_in, prev_in, money_out, prev_out, net, owed, receivable, low_items,
                       forecast, slope, weekday, modules)
+    insights = trade_insights(data, lang, earns, lit, plit, payable, pending, late, marks) +         [i for i in insights if earns or i["key"] not in INCOME_ONLY]
+    insights.sort(key=lambda i: SEVERITY_ORDER.get(i["severity"], 9))
+    if data.entry_count and len(insights) > 1:
+        insights = [i for i in insights if i["key"] != "no_data"]
+    kpis = apply_lens(kpis, lens, lang)
     crit = sum(1 for i in insights if i["severity"] == "critical")
     warn = sum(1 for i in insights if i["severity"] == "warning")
     good = sum(1 for i in insights if i["severity"] == "good")
@@ -236,8 +338,22 @@ def analyze(data: Data, period: str, lang: str, modules: list[str]) -> dict:
             t("Healthy", "अच्छी स्थिति", "चांगली स्थिती") if (score or 0) >= 70 else
             t("Needs attention", "ध्यान दें", "लक्ष द्या") if (score or 0) >= 45 else
             t("At risk", "जोखिम", "धोका"), lang) if score is not None else ""},
-        "has_data": data.entry_count > 0, "active_days": active_days,
+        "has_data": data.entry_count > 0, "active_days": active_days, "earns": earns,
     }
+
+
+# Insights about earning money: hidden for businesses whose lens says they only spend or pay out.
+INCOME_ONLY = {"income_drop", "income_growth", "cash_negative", "thin_margin", "forecast", "best_day"}
+
+
+def apply_lens(kpis: list[dict], lens: dict, lang: str) -> list[dict]:
+    """Order KPIs as the business type's lens asks (headline first) and use the trade's words."""
+    names = lens.get("labels", {})
+    for k in kpis:
+        if k["key"] in names:
+            k["label"] = title_in(names[k["key"]], lang)
+    order = {key: i for i, key in enumerate(lens.get("headline", []))}
+    return sorted(kpis, key=lambda k: order.get(k["key"], len(order)))  # stable: the rest keep their order
 
 
 def _insight(key, severity, title, detail, evidence, lang, rec=None) -> dict:
@@ -371,7 +487,7 @@ def detect(data: Data, lang: str, days: int, money_in, prev_in, money_out, prev_
                                 (title_in(t("Send a reminder the day before", "एक दिन पहले याद दिलाएँ", "आदल्या दिवशी आठवण द्या"), L),
                                  "manual")))
 
-    if forecast["confidence"] == "ok" and forecast["total"] > 0:
+    if forecast.get("confidence") == "ok" and forecast["total"] > 0:
         trend = t("rising", "बढ़ती", "वाढती") if slope > 0.5 else t("falling", "घटती", "घटती") if slope < -0.5 else t("steady", "स्थिर", "स्थिर")
         out.append(_insight("forecast", "info", t("Next 7 days", "अगले 7 दिन", "पुढील 7 दिवस"),
                             _tx(t("Expected income about {v} if the {tr} trend holds.",
@@ -393,4 +509,116 @@ def detect(data: Data, lang: str, days: int, money_in, prev_in, money_out, prev_
                                 (title_in(t("Plan an offer for the slow day", "धीमे दिन के लिए ऑफ़र बनाएँ", "मंद दिवसासाठी ऑफर ठरवा"), L), "manual")))
 
     out.sort(key=lambda i: SEVERITY_ORDER.get(i["severity"], 9))
+    return out
+
+
+def trade_insights(data: Data, lang: str, earns: bool, lit: float, plit: float, payable: float,
+                   pending: list[dict], late: list[dict], marks: list[dict]) -> list[dict]:
+    """Insights that only make sense for some trades. Each one fires only when the business
+    keeps that kind of record, so the same engine serves a dairy, a tailor and a contractor."""
+    out: list[dict] = []
+    L = lang
+    today = data.today
+
+    def who(ids, n=3):
+        return ", ".join(data.people.get(p, "?") for p in list(ids)[:n])
+
+    # dairy: milk volume and farmers who stopped coming
+    if data.collections:
+        ch = _change(lit, plit)
+        if ch is not None and ch <= -15:
+            out.append(_insight("milk_drop", "critical" if ch <= -35 else "warning",
+                                t("Less milk coming in", "दूध कम आ रहा है", "दूध कमी येत आहे"),
+                                _tx(t("{cur} L vs {prev} L before ({ch}%).", "{cur} लीटर, पहले {prev} लीटर ({ch}%)।",
+                                      "{cur} लिटर, आधी {prev} लिटर ({ch}%)."), L, cur=fmt_num(lit), prev=fmt_num(plit), ch=ch),
+                                {"current": lit, "previous": plit, "change_pct": ch}, L,
+                                (title_in(t("Call farmers who supply less", "कम दूध देने वाले किसानों से बात करें",
+                                            "कमी दूध देणाऱ्या शेतकऱ्यांशी बोला"), L), "manual")))
+        elif ch is not None and ch >= 15:
+            out.append(_insight("milk_growth", "good", t("More milk coming in", "दूध बढ़ रहा है", "दूध वाढत आहे"),
+                                _tx(t("{cur} L, up {ch}%.", "{cur} लीटर, {ch}% ज़्यादा।", "{cur} लिटर, {ch}% जास्त."), L,
+                                    cur=fmt_num(lit), ch=ch), {"current": lit, "previous": plit, "change_pct": ch}, L))
+        recent = {c["person_id"] for c in data.collections if c["person_id"] and (today - c["day"]).days < 7}
+        before = {c["person_id"] for c in data.collections if c["person_id"] and 7 <= (today - c["day"]).days < 21}
+        stopped = before - recent
+        if stopped:
+            out.append(_insight("suppliers_stopped", "warning",
+                                t("Farmers stopped supplying", "किसानों ने दूध देना बंद किया", "शेतकऱ्यांनी दूध देणे थांबवले"),
+                                _tx(t("{n} gave milk earlier but not in the last 7 days: {names}.",
+                                      "{n} पहले दूध देते थे, पिछले 7 दिन से नहीं: {names}।",
+                                      "{n} आधी दूध देत होते, मागील 7 दिवसांत नाही: {names}."), L,
+                                    n=len(stopped), names=who(stopped)),
+                                {"person_ids": sorted(stopped)}, L,
+                                (title_in(t("Call them and ask why", "उन्हें फ़ोन करके कारण पूछें", "त्यांना फोन करून कारण विचारा"), L),
+                                 "manual")))
+        if payable > 0:
+            out.append(_insight("payable", "info", t("Payment due to farmers", "किसानों का भुगतान बाकी", "शेतकऱ्यांचे पेमेंट बाकी"),
+                                _tx(t("{v} is still to be paid for milk collected.", "जमा दूध के {v} देने बाकी हैं।",
+                                      "जमा दुधाचे {v} देणे बाकी आहे."), L, v=fmt_money(payable)),
+                                {"payable": payable}, L,
+                                (title_in(t("Prepare farmer statements", "किसानों का हिसाब बनाएँ", "शेतकऱ्यांचा हिशोब तयार करा"), L),
+                                 "manual")))
+
+    # tailor and other order-based trades: late and due deliveries
+    if late:
+        out.append(_insight("late_orders", "critical" if len(late) >= 3 else "warning",
+                            t("Deliveries are late", "डिलीवरी देर से", "डिलिव्हरी उशिरा"),
+                            _tx(t("{n} orders are past their delivery date: {names}.",
+                                  "{n} ऑर्डर की तारीख निकल गई: {names}।",
+                                  "{n} ऑर्डरची तारीख उलटली: {names}."), L,
+                                n=len(late), names=who(o["person_id"] for o in late if o["person_id"])),
+                            {"orders": [{"person_id": o["person_id"], "item": o["item"], "due": o["due"].isoformat()}
+                                        for o in late]}, L,
+                            (title_in(t("Tell these customers a new date", "इन ग्राहकों को नई तारीख बताएँ",
+                                        "या ग्राहकांना नवी तारीख सांगा"), L), "manual")))
+    due_today = [o for o in pending if o["due"] == today]
+    if due_today:
+        out.append(_insight("due_today", "info", t("Deliveries today", "आज की डिलीवरी", "आजची डिलिव्हरी"),
+                            _tx(t("{n} orders are due today.", "आज {n} ऑर्डर देने हैं।", "आज {n} ऑर्डर द्यायचे आहेत."), L,
+                                n=len(due_today)), {"count": len(due_today)}, L))
+
+    # attendance: workers, students or a maid missing often
+    per_person = [a for a in marks if not a["count"]]
+    if len(per_person) >= 8:
+        absent = [a for a in per_person if a["status"] == "absent"]
+        if len(absent) / len(per_person) > 0.25:
+            counts: dict[str, int] = defaultdict(int)
+            for a in absent:
+                if a["person_id"]:
+                    counts[a["person_id"]] += 1
+            top = [p for p, _ in sorted(counts.items(), key=lambda kv: -kv[1])]
+            out.append(_insight("high_absence", "warning", t("Many absences", "बहुत गैरहाज़िरी", "खूप गैरहजेरी"),
+                                _tx(t("{p}% of attendance marks were absent{names}.", "{p}% हाज़िरी में गैरहाज़िर{names}।",
+                                      "{p}% हजेरीत गैरहजर{names}."), L, p=round(len(absent) / len(per_person) * 100),
+                                    names=f": {who(top)}" if top else ""),
+                                {"absent": len(absent), "marks": len(per_person), "person_ids": top}, L))
+
+    # regular customers who have gone quiet (anyone with an account, not milk suppliers)
+    if earns:
+        suppliers = {c["person_id"] for c in data.collections}
+        visits: dict[str, list[date]] = defaultdict(list)
+        for f in data.flows:
+            if f.person_id and f.kind in ("in", "credit") and f.person_id not in suppliers:
+                visits[f.person_id].append(f.day)
+        quiet = [p for p, ds in visits.items()
+                 if sum(1 for d in ds if 14 < (today - d).days <= 60) >= 3 and min((today - d).days for d in ds) > 14]
+        if quiet:
+            out.append(_insight("quiet_regulars", "opportunity",
+                                t("Regular customers stopped coming", "नियमित ग्राहक नहीं आ रहे", "नियमित ग्राहक येत नाहीत"),
+                                _tx(t("{n} came often before but not in the last 2 weeks: {names}.",
+                                      "{n} पहले अक्सर आते थे, 2 हफ्ते से नहीं: {names}।",
+                                      "{n} आधी नेहमी येत, 2 आठवडे आले नाहीत: {names}."), L, n=len(quiet), names=who(quiet)),
+                                {"person_ids": quiet}, L,
+                                (title_in(t("Send them a friendly message", "उन्हें प्यार भरा संदेश भेजें", "त्यांना आपुलकीचा संदेश पाठवा"), L),
+                                 "manual")))
+
+    # the notebook went quiet: a nudge, not an alarm
+    if data.last_entry and data.entry_count >= 5:
+        gap = (today - data.last_entry).days
+        if gap >= 3:
+            out.append(_insight("logging_gap", "info", t("Nothing written lately", "कुछ दिन से कोई एंट्री नहीं", "काही दिवस नोंद नाही"),
+                                _tx(t("Last entry was {d} days ago. Insights are only as good as the notebook.",
+                                      "आखिरी एंट्री {d} दिन पहले थी। जितना लिखेंगे, सुझाव उतने सही होंगे।",
+                                      "शेवटची नोंद {d} दिवसांपूर्वी. जितके लिहाल, तितक्या सूचना अचूक."), L, d=gap),
+                                {"days": gap}, L))
     return out

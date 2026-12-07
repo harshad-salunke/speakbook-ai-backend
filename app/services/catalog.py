@@ -176,6 +176,60 @@ BUSINESS_TYPES: dict[str, dict] = {
     "custom": {"essential": ["customers", "credit", "sales", "expenses"], "optional": ["inventory", "staff", "appointments"]},
 }
 
+# ── Insight lenses: what each business type should see first, in its own words ────────────
+# The analytics engine computes every KPI the data supports; a lens only picks the order
+# (`headline` first: Home shows the first four), renames KPIs into the trade's vocabulary
+# (`labels`) and says whether the business earns money (`income`: households and milk centres
+# that only pay farmers get no "income is falling" or sales-forecast insights). Configuration,
+# not code paths: a new business type adds a lens here.
+INSIGHT_LENSES: dict[str, dict] = {
+    # Shops keep "Money in": it includes udhaar paid back, so calling it "Sales" would be wrong.
+    "kirana": {"headline": ["money_in", "receivable", "net", "low_stock"]},
+    "medical": {"headline": ["money_in", "receivable", "low_stock", "net"]},
+    "salon": {
+        "headline": ["money_in", "bookings", "avg_day", "receivable"],
+        "labels": {"money_in": t("Earnings", "कमाई", "कमाई"), "avg_day": t("Earnings per day", "रोज़ की कमाई", "रोजची कमाई")},
+    },
+    "tailor": {
+        "headline": ["pending_orders", "orders_late", "money_in", "receivable"],
+        "labels": {"money_in": t("Payments received", "मिले पैसे", "मिळालेले पैसे")},
+    },
+    "contractor": {
+        "headline": ["worker_days", "money_out", "receivable", "low_stock"],
+        "labels": {"worker_days": t("Labour days", "मजदूर दिन", "मजूर दिवस"),
+                   "money_out": t("Spent on site", "साइट पर खर्च", "साइटवर खर्च"),
+                   "money_in": t("Received from clients", "क्लाइंट से मिला", "क्लायंटकडून मिळाले"),
+                   "receivable": t("Client dues", "क्लाइंट बाकी", "क्लायंट बाकी"),
+                   "low_stock": t("Material running low", "कम माल", "कमी साहित्य")},
+    },
+    "dairy": {
+        "headline": ["litres", "suppliers", "payable", "avg_fat"],
+        "labels": {"money_out": t("Paid to farmers", "किसानों को दिया", "शेतकऱ्यांना दिले"),
+                   "payable": t("To pay farmers", "किसानों को देना", "शेतकऱ्यांना देणे")},
+        "income": False,
+    },
+    "tuition": {
+        "headline": ["receivable", "money_in", "attendance_rate", "money_out"],
+        "labels": {"receivable": t("Fees due", "बाकी फीस", "बाकी फी"),
+                   "money_in": t("Fees collected", "मिली फीस", "मिळालेली फी")},
+    },
+    "household": {
+        "headline": ["money_out", "avg_spend", "absent_days", "worker_days"],
+        "labels": {"money_out": t("Spent", "खर्च", "खर्च"),
+                   "absent_days": t("Maid leave days", "बाई की छुट्टी", "बाईच्या सुट्ट्या"),
+                   "worker_days": t("Maid days worked", "बाई के दिन", "बाईचे दिवस")},
+        "income": False,
+    },
+    "custom": {"headline": ["money_in", "money_out", "receivable", "net"]},
+}
+
+
+def insight_lens(persona: str) -> dict:
+    lens = INSIGHT_LENSES.get(persona) or INSIGHT_LENSES["custom"]
+    return {"headline": lens.get("headline", []), "labels": lens.get("labels", {}),
+            "income": lens.get("income", True)}
+
+
 # Words in the owner's speech or data that suggest an optional module is needed.
 MODULE_SIGNALS: dict[str, list[str]] = {
     "inventory": ["stock", "maal", "item", "product", "सामान", "स्टॉक", "माल"],

@@ -1,4 +1,4 @@
-﻿"""Configurable platform: business-adaptive sheets, validation, isolation, approval-gated
+"""Configurable platform: business-adaptive sheets, validation, isolation, approval-gated
 configuration, Business Intelligence, tasks and agent routing. AI is off in tests."""
 
 import uuid
@@ -158,6 +158,73 @@ def test_analytics_detects_drop_dues_and_low_stock():
     assert keys["low_stock"]["evidence"]["items"][0]["days_left"] == 2.0
     assert out["insights"][0]["severity"] == "critical"
     assert out["health"]["score"] < 45
+
+
+def _data(today=date(2026, 12, 7), **kw):
+    base = dict(today=today, flows=[], balances={}, people={}, last_paid={}, first_credit={}, stock={}, entry_count=20,
+                last_entry=today)
+    base.update(kw)
+    return analytics.Data(**base)
+
+
+def test_dairy_lens_shows_milk_not_sales():
+    from app.services import catalog
+    today = date(2026, 12, 7)
+    coll = [{"day": today - timedelta(days=d), "litres": 10.0 if d >= 30 else 5.0, "fat": 4.0, "amount": 400.0,
+             "person_id": "f1" if d % 2 else "f2"} for d in range(0, 60)]
+    coll += [{"day": today - timedelta(days=10), "litres": 6.0, "fat": 4.5, "amount": 240.0, "person_id": "f3"}]
+    data = _data(collections=coll, litres=[(c["day"], c["litres"]) for c in coll], has_expenses=False,
+                 flows=_flows([(3, 5000)], kind="out", pid="f1", reg="farmer_payments"), supplier_paid={"f1": 5000.0},
+                 people={"f1": "Shankar", "f2": "Ganesh", "f3": "Sunil"})
+    out = analytics.analyze(data, "month", "en", [], catalog.insight_lens("dairy"))
+    assert [k["key"] for k in out["kpis"][:4]] == ["litres", "suppliers", "payable", "avg_fat"]
+    assert not any(k["key"] == "money_in" for k in out["kpis"])
+    keys = {i["key"]: i for i in out["insights"]}
+    assert keys["milk_drop"]["evidence"]["change_pct"] == -48.0  # 156 L vs 300 L
+    assert keys["suppliers_stopped"]["evidence"]["person_ids"] == ["f3"]
+    assert out["forecast"] == {} and "forecast" not in keys and "income_drop" not in keys
+    payable = next(k for k in out["kpis"] if k["key"] == "payable")
+    assert payable["value"] == 60 * 400 + 240 - 5000 and payable["label"] == "To pay farmers"
+
+
+def test_tailor_late_orders_and_household_has_no_income_talk():
+    from app.services import catalog
+    today = date(2026, 12, 7)
+    orders = [{"day": today - timedelta(days=12), "due": analytics.order_due(today - timedelta(days=12), "1"),
+               "status": "pending", "person_id": "m", "item": "blouse"},
+              {"day": today, "due": today, "status": "pending", "person_id": "s", "item": "kurta"},
+              {"day": today - timedelta(days=20), "due": today - timedelta(days=5), "status": "delivered",
+               "person_id": "r", "item": "shirt"}]
+    out = analytics.analyze(_data(orders=orders, people={"m": "Meena", "s": "Seema"}), "month", "en", [],
+                            catalog.insight_lens("tailor"))
+    k = {x["key"]: x for x in out["kpis"]}
+    assert k["pending_orders"]["value"] == 2 and k["orders_late"]["value"] == 1
+    assert out["kpis"][0]["key"] == "pending_orders"
+    keys = {i["key"]: i for i in out["insights"]}
+    assert "Meena" in keys["late_orders"]["detail"] and keys["due_today"]["evidence"]["count"] == 1
+
+    maid = [{"day": today - timedelta(days=d), "status": "absent" if d % 3 == 0 else "present", "count": 0,
+             "person_id": "b"} for d in range(30)]
+    spend = _flows([(d, 300) for d in range(30)], kind="out", reg="expenses")
+    out = analytics.analyze(_data(flows=spend, attendance=maid, people={"b": "Bai"}), "month", "hi", [],
+                            catalog.insight_lens("household"))
+    keys = {i["key"] for i in out["insights"]}
+    assert not keys & analytics.INCOME_ONLY and "high_absence" in keys
+    assert out["kpis"][0]["key"] == "money_out" and out["kpis"][0]["label"] == "खर्च"
+    assert not any(k["key"] in ("money_in", "net") for k in out["kpis"])
+    assert [s["key"] for s in out["trend"]["series"]] == ["out"]
+
+
+def test_quiet_regulars_and_order_due_parsing():
+    today = date(2026, 12, 7)
+    flows = _flows([(20, 100), (30, 100), (40, 100)], pid="c1") + _flows([(1, 50), (20, 50), (30, 50)], pid="c2")
+    out = analytics.analyze(_data(flows=flows, people={"c1": "Ramesh", "c2": "Suresh"}), "month", "en", [])
+    q = next(i for i in out["insights"] if i["key"] == "quiet_regulars")
+    assert q["evidence"]["person_ids"] == ["c1"] and q["recommendation"]["action"] == "manual"
+    assert analytics.order_due(date(2026, 12, 20), "5") == date(2027, 1, 5)
+    assert analytics.order_due(date(2026, 11, 2), "31") == date(2026, 11, 30)
+    assert analytics.order_due(date(2026, 12, 2), "2026-12-24") == date(2026, 12, 24)
+    assert analytics.order_due(date(2026, 12, 2), "soon") is None
 
 
 def test_forecast_is_linear_and_never_negative():

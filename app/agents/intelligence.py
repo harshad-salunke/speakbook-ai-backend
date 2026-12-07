@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from app.agents.base import Agent, AgentContext, AgentRequest, AgentResult
 from app.agents.registry import register
 from app.core.config import get_settings
-from app.services import analytics, calc, gemini, store
+from app.services import analytics, calc, catalog, gemini, store
 from app.services import sheets as sheet_svc
 from app.services.calc import IST
 
@@ -81,14 +81,50 @@ async def load_data(ctx: AgentContext) -> analytics.Data:
                                   "status": r["values"].get("status") or "booked"})
                 except ValueError:
                     continue
+    def day(e: dict) -> date:
+        return e["occurred_at"].astimezone(IST).date()
+
+    def num(v) -> float:
+        try:
+            return float(v or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
     litres = []
+    collections: list[dict] = []
     for reg in c.kinds("collection"):
-        litres += [(e["occurred_at"].astimezone(IST).date(), float((e["values"] or {}).get("litres") or 0))
-                   for e in entries if e["register_id"] == reg.id]
+        for e in entries:
+            if e["register_id"] == reg.id:
+                v = e["values"] or {}
+                litres.append((day(e), num(v.get("litres"))))
+                collections.append({"day": day(e), "litres": num(v.get("litres")), "fat": num(v.get("fat")),
+                                    "amount": num(e["amount"]), "person_id": e["person_id"]})
+    suppliers = {x["person_id"] for x in collections if x["person_id"]}
+    supplier_paid: dict[str, float] = {}
+    for f in flows:
+        if f.kind == "out" and f.person_id in suppliers:
+            supplier_paid[f.person_id] = supplier_paid.get(f.person_id, 0.0) + f.amount
+
+    attendance: list[dict] = []
+    for reg in c.kinds("attendance"):
+        attendance += [{"day": day(e), "status": (e["values"] or {}).get("status") or "present",
+                        "count": num((e["values"] or {}).get("count")), "person_id": e["person_id"]}
+                       for e in entries if e["register_id"] == reg.id]
+    orders: list[dict] = []
+    for reg in c.kinds("order"):
+        for e in entries:
+            if e["register_id"] == reg.id:
+                v = e["values"] or {}
+                orders.append({"day": day(e), "due": analytics.order_due(day(e), v.get("due")),
+                               "status": v.get("status") or "pending", "person_id": e["person_id"],
+                               "item": str(v.get("item") or "")})
     return analytics.Data(today=today, flows=flows, balances=balances, people={p.id: p.name for p in c.people},
                           last_paid=last_paid, first_credit=first_credit, stock=stock, expiry=expiry,
                           appointments=appts, litres=litres, has_expenses=bool(c.reg("expenses")),
-                          entry_count=len(entries) + sum(1 for _ in expiry) + len(appts))
+                          entry_count=len(entries) + sum(1 for _ in expiry) + len(appts),
+                          attendance=attendance, orders=orders, collections=collections,
+                          supplier_paid=supplier_paid,
+                          last_entry=max((day(e) for e in entries), default=None))
 
 
 def plain_summary(result: dict) -> str:
@@ -117,7 +153,7 @@ class IntelligenceAgent(Agent):
         if period not in analytics.PERIODS:
             period = "month"
         data = await load_data(ctx)
-        result = analytics.analyze(data, period, ctx.lang, ctx.modules)
+        result = analytics.analyze(data, period, ctx.lang, ctx.modules, catalog.insight_lens(ctx.biz.persona))
         summary = plain_summary(result)
         if intent in ("bi.dashboard", "bi.ask") and req.payload.get("ai_summary", True) and settings.ai_enabled \
                 and result["has_data"]:
@@ -125,7 +161,8 @@ class IntelligenceAgent(Agent):
         result["summary"] = summary
         if intent == "bi.preview":
             result = {"kpis": result["kpis"][:4], "insights": result["insights"][:3], "health": result["health"],
-                      "trend": result["trend"], "summary": summary, "has_data": result["has_data"]}
+                      "trend": result["trend"], "summary": summary, "has_data": result["has_data"],
+                      "earns": result["earns"]}
         return AgentResult(self.name, intent, speak_text=summary, data=result)
 
     async def _ai_summary(self, ctx: AgentContext, result: dict) -> str:
