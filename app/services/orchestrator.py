@@ -52,7 +52,7 @@ async def handle_turn(db: AsyncSession, biz: Business, user_id: str, req: dict) 
         out = Out("ai_off", speak_text=say("ai_off", c.lang), ok=False)
     out = await finalize(c, out)
     answer = out.type_text or out.speak_text
-    if answer and out.intent not in ("say_again", "offline", "ai_off", "not_understood", "cancelled"):
+    if answer and out.intent not in ("say_again", "offline", "ai_off", "ai_busy", "not_understood", "cancelled"):
         session["last_answer"] = answer
     session["history"] = (session["history"] + [{"said": text or req.get("action"), "intent": out.intent,
                                                  "reply": out.speak_text or out.type_text}])[-5:]
@@ -137,19 +137,21 @@ async def handle_text(c: C, text: str) -> Out:
         c.session["pending"] = None  # not an answer: treat as a fresh command
 
     norm = text.lower()
-    skill = await _skill_by_trigger(c, norm)  # the owner's own trigger phrase, said as-is
-    if skill:
-        return await skills_engine.run_skill(c, skill, "")
 
-    # The brain understands the request; the rules below are only the offline fallback.
+    # The AI understands every request — entries, questions, skills, screen text, small talk.
+    # No keyword shortcuts in front of it: the owner's skills (with their trigger phrases) are
+    # in the planner's prompt and it picks run_skill itself.
     try:
         p = await brain.plan(c, text, await _skills_brief(c))
         out = await dispatch(c, p.tool, p.args, text, p.reply_language)
         return await speak_in(c, out, p.reply_language)
     except gemini.AiKeyNotSet:
-        pass
+        pass  # no AI configured at all (local dev / tests): the rules engine below runs instead
     except gemini.GeminiError as e:
-        log.warning("brain unavailable (%s): rules fallback", e)
+        # AI configured but unreachable: never guess from keywords ("No account found for Hey").
+        log.warning("brain unavailable after model fallback: %s", e)
+        msg = say("ai_busy", c.lang)
+        return Out("ai_busy", speak_text=msg, card={"title": msg, "tone": "alert"}, reopen_mic=6, ok=False)
 
     if has_phrase(norm, EXPLAIN_PHRASES):
         return await skills_engine.explain_text(c)
@@ -157,6 +159,10 @@ async def handle_text(c: C, text: str) -> Out:
         return await skills_engine.translate(c, "en")
     if has_phrase(norm, TRANSLATE_MINE):
         return await skills_engine.translate(c, "mine")
+    # Greetings never become a lookup ("No account found for Hey").
+    if rules.is_small_talk(text):
+        msg = say("small_talk", c.lang)
+        return Out("answer", speak_text=msg, card={"title": msg}, reopen_mic=6)
 
     skill = await _skill_by_trigger(c, norm)
     if skill:
@@ -346,7 +352,10 @@ async def resolve_pending(c: C, p: dict | None, text: str) -> Out | None:
         choice = opts[idx] if idx >= 0 else ""
         everyone = choice == word(ALL_WORD, c.lang) or has_phrase(text.lower(), ["sabka", "sab ka", "sabhi", "everyone", "all", "सबका", "सगळ्यांचे"])
         is_new = choice == word(NEW_WORD, c.lang)
-        name = None if (everyone or is_new) else (choice or _name_from(text, c))
+        # A free-spoken name answers "किसका?" only when it is short ("Ramesh", "Ramesh Patil");
+        # a whole sentence ("hey, explain this in Hindi") is a new request, not a name.
+        short = len(text.split()) <= 3 and not rules.is_small_talk(text)
+        name = None if (everyone or is_new) else (choice or (_name_from(text, c) if short else None))
         if is_new:
             c.session["pending"] = {**p, "options": []}
             return tools.followup(c, "ask_person", {"hi": "नाम बताइए?", "mr": "नाव सांगा?", "en": "Name?"}.get(base_lang(c.lang), "Name?"), [])

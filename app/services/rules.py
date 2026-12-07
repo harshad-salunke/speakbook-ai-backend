@@ -33,6 +33,12 @@ WHO_WORDS = {"kiska", "kiske", "kiski", "kisko", "kisse", "kis", "who", "whose",
 OWE_WORDS = {"baaki", "baki", "bakaya", "pending", "due", "udhaar", "udhar", "lena", "owe", "owes", "balance",
              "बाकी", "बकाया", "उधार", "उधारी", "लेना", "घ्यायचे", "hisaab", "hisab", "हिसाब", "हिशोब"}
 PAY_WORDS = {"dena", "dene", "देना", "द्यायचे", "payable", "pay"}
+SMALL_TALK = ["hey", "hi", "hello", "helo", "namaste", "namaskar", "नमस्ते", "नमस्कार", "हैलो", "हेलो",
+              "how are you", "what are you doing", "what's up", "whats up", "who are you", "what can you do",
+              "kaise ho", "kya kar rahe", "kya haal", "tum kaun", "aap kaun", "kya kar sakte",
+              "कैसे हो", "क्या कर रहे", "क्या हाल", "तुम कौन", "आप कौन", "कसा आहेस", "काय करतोस", "काय चाललंय",
+              "good morning", "good evening", "good night", "thank you", "thanks", "dhanyavad", "shukriya",
+              "धन्यवाद", "शुक्रिया", "ok", "okay", "theek hai", "ठीक है"]
 UNDO_PHRASES = ["galat ho gaya", "galat hua", "wapas karo", "wapas lo", "undo", "cancel last", "pichla hata",
                 "last entry hata", "hata do pichli", "गलत हो गया", "वापस करो", "पिछला हटा", "चूक झाली", "मागे घे",
                 "रद्द कर", "remove last", "delete last"]
@@ -665,8 +671,15 @@ def _question(norm, toks, regs, vocab, known, period, month) -> Intent:
     if reg and reg.kind == "collection" and not (hit.name or hit.is_context):
         return Intent("totals", register=reg, period=period or "today", month=month)
 
-    if (hit.name or hit.is_context) and (words & OWE_WORDS or words & Q_WORDS or not reg or reg.kind == "ledger"):
+    # A name the owner already has (or "iska" / the open chat) + any question = a balance ask.
+    # An UNKNOWN word only counts as a name when the owner also talks about money owed:
+    # otherwise "Hey, what are you doing?" becomes "No account found for Hey".
+    known_hit = find_person(toks_np, vocab, known, allow_unknown=False) if hit.name else hit
+    if (known_hit.name or hit.is_context) and (words & OWE_WORDS or words & Q_WORDS or not reg
+                                               or reg.kind == "ledger"):
         return Intent("balance", person=hit.name, person_is_context=hit.is_context, period=period)
+    if hit.name and words & OWE_WORDS:
+        return Intent("balance", person=hit.name, period=period)
 
     if reg and reg.kind in ("money", "collection", "order", "quantity"):
         return Intent("totals", register=reg, period=period or "today", month=month)
@@ -748,3 +761,14 @@ def _profile_update(text: str, norm: str) -> Intent:
             cleaned = cleaned.replace(p, " ")
         target = " ".join(w for w in cleaned.split() if w not in STOPWORDS and w != "register").strip()
     return Intent("remove_register" if remove else "add_register", text=target.strip(" .") or "", confidence=0.9)
+
+
+def is_small_talk(text: str) -> bool:
+    """Greetings / chit-chat with nothing to record or look up (no numbers, no money words)."""
+    norm = text.lower().strip()
+    if not norm or any(ch.isdigit() for ch in norm):
+        return False
+    words = set(re.findall(r"[\w']+", norm))
+    if words & (OWE_WORDS | PAY_WORDS | BILL_WORDS | SALARY_WORDS | DELIVERY_WORDS):
+        return False
+    return has_phrase(norm, SMALL_TALK)

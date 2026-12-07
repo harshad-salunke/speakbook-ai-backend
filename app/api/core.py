@@ -26,15 +26,34 @@ router = APIRouter(prefix="/v1")
 
 
 @router.get("/health")
-async def health(db: AsyncSession = Depends(get_db)):
+async def health(deep: bool = False, db: AsyncSession = Depends(get_db)):
     db_ok = True
     try:
         await db.execute(text("SELECT 1"))
     except Exception:
         db_ok = False
     return {"status": "ok" if db_ok else "degraded", "ai": "on" if settings.ai_enabled else "AI key not set",
-            "db": db_ok, "pdf": _pdf_available(), "build": "brain-2026-12-06",
-            "planner": "ai" if settings.ai_enabled else "rules", "tts": f"{settings.tts_provider}:{settings.gemini_tts_model}"}
+            "db": db_ok, "pdf": _pdf_available(), "build": "brain-2026-12-08",
+            "planner": "ai" if settings.ai_enabled else "rules", "tts": f"{settings.tts_provider}:{settings.gemini_tts_model}",
+            **(await _deep_check() if deep else {})}
+
+
+async def _deep_check() -> dict:
+    """/v1/health?deep=1: one tiny real call to the planner model and the voice model, so a
+    wrong key / model / voice on the server shows up here instead of as silent rule fallbacks."""
+    out: dict = {"models": {"planner": settings.gemini_model_primary, "fallback": settings.gemini_model_fallback,
+                            "tts": settings.gemini_tts_model, "voice": settings.gemini_tts_voice}}
+    try:
+        await gemini.text("Reply with OK.", "ping", max_tokens=8)
+        out["planner_check"] = "ok"
+    except gemini.GeminiError as e:
+        out["planner_check"] = f"FAILED {e}"
+    try:
+        await tts.synthesize_wav("OK")
+        out["tts_check"] = "ok"
+    except tts.TtsError as e:
+        out["tts_check"] = f"FAILED {e}"
+    return out
 
 
 def _pdf_available() -> bool:

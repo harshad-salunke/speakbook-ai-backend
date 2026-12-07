@@ -94,8 +94,10 @@ async def synthesize_wav(text: str, voice_name: str | None = None) -> bytes:
     except httpx.HTTPError as e:
         raise TtsError(f"TTS request failed: {e.__class__.__name__}") from e
     if resp.status_code != 200:
-        log.warning("gemini tts -> HTTP %s", resp.status_code)
-        raise TtsError(f"TTS {resp.status_code}")
+        from app.services.gemini import error_reason
+        reason = error_reason(resp)
+        log.warning("gemini tts %s -> HTTP %s %s", settings.gemini_tts_model, resp.status_code, reason)
+        raise TtsError(f"TTS {resp.status_code}: {reason}")
     data = resp.json()
     for cand in data.get("candidates") or []:
         for part in (cand.get("content") or {}).get("parts", []):

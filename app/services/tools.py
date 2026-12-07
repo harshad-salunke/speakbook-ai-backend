@@ -130,6 +130,9 @@ def readback_line(c: C, item: dict) -> dict:
     if reg.kind == "ledger":
         value = ("+" if item["delta"] > 0 else "−") + fmt_money(abs(item["delta"]))
         tone = "owed" if item["delta"] > 0 else "received"
+        # Say the direction, not the register name: "Sunita · पैसे मिले ₹200", never "· उधार" for a repayment.
+        flow = word(LEDGER_FLOW_LABELS["credit" if item["delta"] > 0 else "paid"], c.lang)
+        label = f"{who} · {flow}" if who else flow
     elif reg.kind == "money":
         value = fmt_money(item["amount"])
         tone = "owed" if reg.key == "expenses" else "received"

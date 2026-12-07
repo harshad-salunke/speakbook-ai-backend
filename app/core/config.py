@@ -30,8 +30,8 @@ class Settings(BaseSettings):
     # Gemini. Without a key, language features answer "AI key not set" and the rules engine
     # keeps logging, questions and bills working.
     gemini_api_key: str = ""
-    gemini_model_primary: str = "gemini-3.1-flash-lite"
-    gemini_model_fallback: str = "gemini-flash-latest"
+    gemini_model_primary: str = "gemini-3.5-flash-lite"
+    gemini_model_fallback: str = "gemini-3.1-flash-lite"
     gemini_vision_model: str = "gemini-3.1-flash-lite"
     gemini_tts_model: str = "gemini-3.8-flash-tts"
     gemini_tts_voice: str = "Kore"

@@ -19,7 +19,6 @@ from app.core.config import get_settings
 settings = get_settings()
 log = logging.getLogger("speakbook")
 BASE = "https://generativelanguage.googleapis.com/v1beta/models"
-FALLBACK_WORTHY = {404, 429, 500, 502, 503, 504}
 
 
 class GeminiError(RuntimeError):
@@ -28,6 +27,16 @@ class GeminiError(RuntimeError):
 
 class AiKeyNotSet(GeminiError):
     pass
+
+
+def error_reason(resp: httpx.Response) -> str:
+    """Google's own status + message ("INVALID_ARGUMENT: API key not valid..."), for the logs.
+    Never contains the key: Google does not echo it."""
+    try:
+        err = resp.json().get("error", {})
+        return f"{err.get('status', '')}: {str(err.get('message', ''))[:200]}".strip(": ")
+    except (json.JSONDecodeError, AttributeError, ValueError):
+        return resp.text[:200]
 
 
 def _model_chain(model: str | None) -> tuple[str, ...]:
@@ -66,6 +75,7 @@ async def generate(
     if not settings.ai_enabled:
         raise AiKeyNotSet("AI key not set")
     client = await http.get_client()
+    last = "All Gemini models unavailable"
     for m in _model_chain(model):
         try:
             resp = await client.post(
@@ -76,36 +86,38 @@ async def generate(
             )
         except httpx.HTTPError as e:
             log.warning("gemini %s -> %s", m, e.__class__.__name__)
+            last = f"Gemini unreachable ({e.__class__.__name__})"
             continue
         if resp.status_code != 200:
-            reason = ""
-            try:
-                reason = resp.json().get("error", {}).get("status", "")
-            except (json.JSONDecodeError, AttributeError):
-                pass
+            reason = error_reason(resp)
             log.warning("gemini %s -> HTTP %s %s", m, resp.status_code, reason)
-            if resp.status_code in FALLBACK_WORTHY:
-                continue
-            raise GeminiError(f"Gemini {resp.status_code}")
-        candidates = resp.json().get("candidates") or []
+            last = f"Gemini {resp.status_code}: {reason}"
+            continue  # any failure (bad model name, quota, outage): try the next model
+        try:
+            candidates = resp.json().get("candidates") or []
+        except json.JSONDecodeError:
+            last = "Gemini returned invalid JSON"
+            continue
         if not candidates:
-            raise GeminiError("Gemini returned no candidates")
+            last = "Gemini returned no candidates"
+            log.warning("gemini %s -> no candidates", m)
+            continue
         content = candidates[0].get("content") or {"parts": []}
         content.setdefault("role", "model")
         content.setdefault("parts", [])
         return content
-    raise GeminiError("All Gemini models unavailable")
+    raise GeminiError(last)
 
 
 async def text(system: str, prompt: str, json_mode: bool = False, max_tokens: int = 1024,
-               temperature: float = 0.3) -> str:
+               temperature: float = 0.3, model: str | None = None) -> str:
     content = await generate(system, [{"role": "user", "parts": [{"text": prompt}]}],
-                             json_mode=json_mode, max_tokens=max_tokens, temperature=temperature)
+                             json_mode=json_mode, max_tokens=max_tokens, temperature=temperature, model=model)
     return extract_text(content).strip()
 
 
-async def json_call(system: str, prompt: str, max_tokens: int = 2048) -> Any:
-    raw = await text(system, prompt, json_mode=True, max_tokens=max_tokens, temperature=0.2)
+async def json_call(system: str, prompt: str, max_tokens: int = 2048, model: str | None = None) -> Any:
+    raw = await text(system, prompt, json_mode=True, max_tokens=max_tokens, temperature=0.2, model=model)
     try:
         return json.loads(raw)
     except json.JSONDecodeError as e:

@@ -17,11 +17,13 @@ import json
 import logging
 from dataclasses import dataclass, field
 
+from app.core.config import get_settings
 from app.services import gemini
 from app.services.lang import all_packs, pack
 from app.services.turnctx import C
 
 log = logging.getLogger("speakbook")
+settings = get_settings()
 
 TOOLS_DOC = """
 TOOLS (pick exactly one):
@@ -115,7 +117,18 @@ async def plan(c: C, said: str, skills: list[dict]) -> Plan:
     )
     system = ("You are the planner of SpeakBook, a voice assistant that keeps the books of a small "
               "Indian business and helps the owner with messages on their phone. " + TOOLS_DOC + RULES)
-    data = await gemini.json_call(system, prompt, max_tokens=1200)
+    data = None
+    try:
+        data = await gemini.json_call(system, prompt, max_tokens=1200)
+    except gemini.AiKeyNotSet:
+        raise
+    except gemini.GeminiError as e:
+        log.warning("planner: %s", e)
+    if not isinstance(data, dict) or not data.get("tool"):
+        # One more try on the fallback model before giving up (bad JSON, empty plan, outage).
+        fb = settings.gemini_model_fallback
+        if fb and fb != settings.gemini_model_primary:
+            data = await gemini.json_call(system, prompt, max_tokens=1200, model=fb)
     if not isinstance(data, dict) or not data.get("tool"):
         raise gemini.GeminiError("planner returned no tool")
     lang = str(data.get("reply_language") or "").strip()
