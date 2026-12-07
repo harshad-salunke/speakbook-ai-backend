@@ -1,0 +1,750 @@
+"""Rules engine: the fast, offline layer of the orchestrator (< 50 ms, no network).
+
+Turns one spoken sentence (any mix of Hindi / Marathi / English, Latin or Devanagari) into
+Intents: entries to save, questions to answer with code, bills, undo, or a follow-up when a
+detail is missing. Anything it is unsure about returns confidence < 0.6 and the orchestrator
+hands the turn to Gemini.
+
+Pure functions: register specs, people names and screen context in, Intents out.
+"""
+
+import difflib
+import re
+from dataclasses import dataclass, field
+
+from app.services import personas as P
+from app.services.numbers import UNIT_WORDS, Tok, tokenize
+from app.services.store import name_score
+
+CONJ = {"aur", "and", "और", "आणि", "ani", "phir", "fir", "then", "तथा", "तसेच"}
+CONTEXT_PRONOUNS = {"iska", "iski", "iske", "inka", "inki", "inke", "uska", "uski", "uske", "इसका", "इसकी",
+                    "इसके", "इनका", "इनकी", "उसका", "उसकी", "याचे", "याची", "याचा", "ह्याचे", "हिचे", "हिचा",
+                    "त्याचे", "इसको", "isko", "inko", "this", "his", "her", "iss"}
+CASE_MARKERS = {"ne", "ko", "ka", "ki", "ke", "se", "la", "ji", "chi", "che", "cha", "kade", "kadun",
+                "ने", "को", "का", "की", "के", "से", "ला", "जी", "ची", "चे", "चा", "कडे", "कडून", "ना"}
+DEV_SUFFIXES = ("कडून", "कडे", "ने", "ला", "चे", "ची", "चा", "ना", "जी", "चं")
+Q_WORDS = {"kitna", "kitne", "kitni", "kiti", "kitnа", "kya", "kaun", "kiska", "kiske", "kiski", "kisko", "kisne",
+           "kisse", "kaunsa", "kab", "how", "what", "who", "which", "whose", "batao", "bata", "bolo", "sango",
+           "kona", "konache", "konala", "किती", "कितना", "कितने", "कितनी", "क्या", "कौन", "किसका", "किसके",
+           "किसकी", "किसको", "किसे", "किसने", "कोणाचे", "कोणाला", "कोणी", "कोण", "बताओ", "बताइए", "सांगा", "?"}
+WHO_WORDS = {"kiska", "kiske", "kiski", "kisko", "kisse", "kis", "who", "whose", "kaun", "kona", "konache",
+             "konala", "konakade", "किसका", "किसके", "किसकी", "किसको", "किसे", "किससे", "कौन", "कोणाचे", "कोणाला",
+             "कोणाकडे", "कोण", "sabka", "sabke", "सबका"}
+OWE_WORDS = {"baaki", "baki", "bakaya", "pending", "due", "udhaar", "udhar", "lena", "owe", "owes", "balance",
+             "बाकी", "बकाया", "उधार", "उधारी", "लेना", "घ्यायचे", "hisaab", "hisab", "हिसाब", "हिशोब"}
+PAY_WORDS = {"dena", "dene", "देना", "द्यायचे", "payable", "pay"}
+UNDO_PHRASES = ["galat ho gaya", "galat hua", "wapas karo", "wapas lo", "undo", "cancel last", "pichla hata",
+                "last entry hata", "hata do pichli", "गलत हो गया", "वापस करो", "पिछला हटा", "चूक झाली", "मागे घे",
+                "रद्द कर", "remove last", "delete last"]
+BILL_WORDS = {"bill", "बिल", "slip", "parchi", "पर्ची", "पावती", "invoice", "receipt"}
+STATEMENT_WORDS = {"statement", "स्टेटमेंट", "khata", "खाता", "hisaab bhejo", "report", "रिपोर्ट"}
+PAID_WORDS = {"advance", "एडवांस", "ॲडव्हान्स", "jama", "जमा", "paid", "mila", "mile", "मिले", "diye", "दिए"}
+RATE_WORDS = {"rate", "bhav", "dar", "रेट", "भाव", "दर", "rs/", "per"}
+DATE_WORDS = {"tarikh", "taarikh", "tareekh", "date", "तारीख", "तारखेला", "tak", "तक", "पर्यंत"}
+REGISTER_ADD = ["naya register", "new register", "register banao", "register bana", "नया रजिस्टर", "नवीन रजिस्टर"]
+REGISTER_REMOVE = ["register hata", "register delete", "register remove", "रजिस्टर हटा", "रजिस्टर काढ"]
+BILL_FILLER = {"banao", "bana", "banado", "bana do", "bhejo", "bhej", "bhejdo", "banaiye", "chahiye", "please",
+               "बनाओ", "बना", "भेजो", "भेज", "बनवा", "पाठवा", "करो", "है", "का", "की", "के"}
+DAY_SUMMARY_WORDS = {"hisaab", "hisab", "हिसाब", "हिशोब", "summary", "total", "kul", "कुल", "एकूण"}
+LOW_STOCK_WORDS = {"khatam", "khtm", "kam", "low", "खत्म", "कम", "संपत"}
+DELIVERY_WORDS = {"delivery", "डिलीवरी", "डिलिव्हरी", "deliveries"}
+SALARY_WORDS = {"salary", "pagar", "tankhwah", "vetan", "वेतन", "पगार", "तनख्वाह", "salary"}
+
+STOPWORDS = {
+    "main", "mai", "mera", "meri", "mere", "hum", "humara", "aaj", "kal", "abhi", "hai", "hain", "tha", "thi",
+    "the", "ho", "hua", "hui", "hue", "gaya", "gayi", "gaye", "ka", "ki", "ke", "ko", "ne", "se", "me", "mein",
+    "par", "pe", "to", "toh", "bhi", "na", "ek", "likh", "likho", "likhdo", "do", "de", "dena", "diya", "kar",
+    "karo", "karna", "kardo", "please", "plz", "ji", "sir", "bhai", "bhaiya", "wala", "wali", "wale", "yeh",
+    "ye", "woh", "wo", "is", "us", "a", "an", "of", "for", "to", "in", "on", "at", "my", "today", "rupaye",
+    "rupees", "rs", "total", "kul", "aaya", "aaye", "aayi", "sab", "sabhi", "subah", "shaam", "bolo", "batao",
+    "kitna", "kitne", "kitni", "kya", "hisaab", "naam", "sath", "saath", "liye", "liya",
+    "lekar", "lena", "bas", "aapka", "aapki", "humne", "maine", "humko", "mujhe", "unko", "unhe",
+    "मैं", "मेरा", "मेरी", "आज", "कल", "है", "हैं", "था", "थी", "थे", "हो", "का", "की", "के", "को", "ने", "से",
+    "में", "पर", "तो", "भी", "लिख", "लिखो", "दो", "दे", "कर", "करो", "जी", "यह", "ये", "वो", "मी", "माझा", "माझी",
+    "आहे", "आहेत", "होते", "होता", "झाले", "केले", "काल", "आणि", "पण", "तर", "ची", "चा", "चे", "ला", "ना", "नी",
+    "रुपये", "रुपए", "एकूण", "कुल", "सकाळी", "संध्याकाळी", "सुबह", "शाम", "बोलो", "सांगा", "बताओ",
+}
+
+
+@dataclass
+class RegSpec:
+    """A register as the rules engine sees it: the profile spec + its DB id + settings."""
+    id: str
+    key: str
+    kind: str
+    spec: dict
+    settings: dict = field(default_factory=dict)
+
+    @property
+    def words(self) -> list[str]:
+        return [w.lower() for w in self.spec.get("words", [])]
+
+
+@dataclass
+class Draft:
+    register: RegSpec
+    person: str | None = None
+    amount: float = 0.0
+    delta: float = 0.0
+    values: dict = field(default_factory=dict)
+    problem: dict | None = None  # {"field", "value", "label"} when a value is out of range
+    needs_person: bool = False
+
+
+@dataclass
+class Intent:
+    kind: str
+    person: str | None = None
+    person_is_context: bool = False
+    register: RegSpec | None = None
+    period: str = ""
+    month: int | None = None
+    drafts: list[Draft] = field(default_factory=list)
+    items: list[dict] = field(default_factory=list)
+    paid: float = 0.0
+    amount: float | None = None
+    options: list[str] = field(default_factory=list)
+    text: str = ""
+    confidence: float = 1.0
+
+
+# ── helpers ───────────────────────────────────────────────────────────────────────────────
+def _norm(text: str) -> str:
+    return re.sub(r"\s+", " ", text.strip().lower())
+
+
+def has_phrase(text: str, phrases) -> bool:
+    for p in phrases:
+        p = p.lower()
+        if " " in p or not p.isascii():
+            if p in text:
+                return True
+        elif re.search(rf"(?<![a-z]){re.escape(p)}(?![a-z])", text):
+            return True
+    return False
+
+
+def _strip_dev_suffix(word: str) -> tuple[str, str]:
+    if word.isascii():
+        return word, ""
+    for suf in DEV_SUFFIXES:
+        # Keep at least 3 letters: "मीना" is a name, not "मी" + "ना".
+        if word.endswith(suf) and len(word) - len(suf) >= 3:
+            return word[: -len(suf)], suf
+    return word, ""
+
+
+def detect_period(text: str) -> tuple[str, int | None]:
+    from app.services.calc import MONTHS
+
+    for w in re.findall(r"[^\s,।.?!]+", text):
+        if w in MONTHS:
+            return "month", MONTHS[w]
+    for period in ("week", "month", "yesterday", "today"):
+        if has_phrase(text, P.PERIOD_WORDS[period]):
+            return period, None
+    return "", None
+
+
+def sounds_like(word: str, candidates) -> bool:
+    """Field words heard with a different spelling or script: chhaati ≈ chhati, चेस्ट ≈ chest."""
+    from app.services.store import romanize, skeleton
+
+    w = word.lower()
+    if w in candidates:
+        return True
+    if len(w) < 3:
+        return False
+    sw, rw = skeleton(w), romanize(w)
+    if len(sw) < 2:
+        return False
+    for c in candidates:
+        c = c.lower()
+        if " " in c or len(c) < 3:
+            continue
+        sc = skeleton(c)
+        if sc == sw and difflib.SequenceMatcher(None, rw, romanize(c)).ratio() >= 0.7:
+            return True
+    return False
+
+
+class Vocab:
+    """Every word that is part of the business language (never a person's name)."""
+
+    def __init__(self, regs: list[RegSpec]):
+        words = set(STOPWORDS) | CONJ | Q_WORDS | OWE_WORDS | PAY_WORDS | BILL_WORDS | PAID_WORDS | RATE_WORDS
+        words |= DATE_WORDS | DAY_SUMMARY_WORDS | LOW_STOCK_WORDS | DELIVERY_WORDS | SALARY_WORDS | CONTEXT_PRONOUNS
+        words |= CASE_MARKERS | set(UNIT_WORDS)
+        for group in P.PERIOD_WORDS.values():
+            words |= {w.lower() for w in group}
+        for phrase in P.MONEY_IN_WORDS + P.MONEY_OUT_WORDS + P.CREDIT_WORDS:
+            words |= set(phrase.lower().split())
+        for r in regs:
+            words |= set(r.words)
+            for k in ("in_words", "out_words", "set_words", "present_words", "absent_words", "half_words",
+                      "morning_words", "evening_words", "items"):
+                for phrase in r.spec.get(k, []):
+                    words |= set(phrase.lower().split())
+            for f in r.spec.get("fields", []):
+                words |= {w.lower() for w in f.get("words", [])}
+                words.add(f["key"])
+        self.words = words
+        self.field_words = {w.lower() for r in regs for f in r.spec.get("fields", []) for w in f.get("words", [])}
+
+    def is_vocab(self, w: str) -> bool:
+        base, _ = _strip_dev_suffix(w)
+        return w in self.words or base in self.words or sounds_like(w, self.field_words)
+
+
+# ── person detection ──────────────────────────────────────────────────────────────────────
+@dataclass
+class PersonHit:
+    name: str | None
+    is_context: bool = False
+    marker: str = ""  # case marker that followed the name ("ne", "ko", "ला"…)
+    index: int = -1
+
+
+def find_person(toks: list[Tok], vocab: Vocab, known: list[str], allow_unknown: bool = True) -> PersonHit:
+    words = [t.text for t in toks]
+    for i, w in enumerate(words):
+        if w in CONTEXT_PRONOUNS:
+            nxt = words[i + 1] if i + 1 < len(words) else ""
+            return PersonHit(None, True, nxt if nxt in CASE_MARKERS else "", i)
+    # Known people first (also catches multi-word names "Ramesh Patil").
+    best: tuple[float, int, int] | None = None
+    for i, t in enumerate(toks):
+        if t.is_num:
+            continue
+        base, _ = _strip_dev_suffix(t.text)
+        for k in known:
+            for cand in (base, t.text):
+                s = name_score(cand, k)
+                if s >= 0.85 and (best is None or s > best[0]):
+                    best = (s, i, known.index(k))
+    if best:
+        _, i, ki = best
+        return PersonHit(known[ki], False, _marker_after(toks, i), i)
+    if not allow_unknown:
+        return PersonHit(None)
+    # Unknown name: a non-vocab word followed by a case marker, or carrying a Devanagari suffix.
+    for i, t in enumerate(toks):
+        if t.is_num or vocab.is_vocab(t.text) or len(t.text) < 2 or t.text in (",", ":", "।"):
+            continue
+        base, suf = _strip_dev_suffix(t.text)
+        if suf and not vocab.is_vocab(base):
+            return PersonHit(_display(base, t), False, suf, i)
+        marker = _marker_after(toks, i)
+        if marker:
+            return PersonHit(_display(t.text, t), False, marker, i)
+    # Otherwise the first non-vocab word at the start of the clause ("Ramesh 250 udhaar").
+    for i, t in enumerate(toks[:3]):
+        if t.is_num or t.text in (",", ":", "।"):
+            continue
+        if not vocab.is_vocab(t.text) and len(t.text) >= 2 and not t.text.isdigit():
+            return PersonHit(_display(t.text, t), False, "", i)
+        break
+    return PersonHit(None)
+
+
+def _marker_after(toks: list[Tok], i: int) -> str:
+    base, suf = _strip_dev_suffix(toks[i].text)
+    if suf:
+        return suf
+    if i + 1 < len(toks) and toks[i + 1].text in CASE_MARKERS:
+        return toks[i + 1].text
+    return ""
+
+
+def _display(word: str, tok: Tok) -> str:
+    raw = tok.raw or word
+    base, _ = _strip_dev_suffix(raw)
+    return base[:1].upper() + base[1:] if base.isascii() else base
+
+
+# ── register scoring ──────────────────────────────────────────────────────────────────────
+def score_register(r: RegSpec, text: str, words: set[str]) -> float:
+    s = 0.0
+    for w in r.words:
+        if (" " in w and w in text) or w in words or (not w.isascii() and len(w) >= 3 and any(x.startswith(w) for x in words)):
+            s += 1.0
+    if r.kind == "measure":
+        s += sum(0.8 for f in r.spec.get("fields", []) if any(sounds_like(w, f.get("words", [])) for w in words))
+    if r.kind == "quantity":
+        s += sum(0.9 for it in r.spec.get("items", []) if it.lower() in words)
+        if any(UNIT_WORDS.get(w) for w in words):
+            s += 0.3
+    if r.kind == "collection":
+        if any(w in words for w in ("litre", "liter", "लीटर", "लिटर", "fat", "फैट", "फॅट", "l")):
+            s += 0.8
+    if r.kind == "order":
+        s += sum(0.9 for it in r.spec.get("items", []) if it.lower() in words)
+    if r.kind == "attendance":
+        if has_phrase(text, r.spec.get("absent_words", []) + r.spec.get("half_words", [])):
+            s += 0.6
+        elif not re.search(r"\d", text) and has_phrase(text, r.spec.get("present_words", [])):
+            s += 0.5  # "Ramesh aaya" — but "Ramu ke 5,000 aaye" is money, not attendance
+    return s
+
+
+def best_register(regs: list[RegSpec], text: str, words: set[str], kinds: set[str] | None = None) -> RegSpec | None:
+    scored = [(score_register(r, text, words), i, r) for i, r in enumerate(regs) if not kinds or r.kind in kinds]
+    scored = [x for x in scored if x[0] > 0]
+    if not scored:
+        return None
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return scored[0][2]
+
+
+def first_ledger(regs: list[RegSpec]) -> RegSpec | None:
+    return next((r for r in regs if r.kind == "ledger"), None)
+
+
+# ── validation ────────────────────────────────────────────────────────────────────────────
+def check_range(reg: RegSpec, key: str, value: float) -> dict | None:
+    for f in reg.spec.get("fields", []):
+        if f["key"] == key:
+            lo, hi = f.get("min"), f.get("max")
+            if (lo is not None and value < lo) or (hi is not None and value > hi):
+                return {"field": key, "value": value, "label": f.get("label", key)}
+    return None
+
+
+# ── main entry point ──────────────────────────────────────────────────────────────────────
+def parse(text: str, regs: list[RegSpec], known_people: list[str], persona: str = "") -> list[Intent]:
+    norm = _norm(text)
+    if not norm:
+        return [Intent("empty", confidence=0.0)]
+    vocab = Vocab(regs)
+    toks = tokenize(text)
+    words = {t.text for t in toks if not t.is_num}
+    period, month = detect_period(norm)
+
+    if has_phrase(norm, UNDO_PHRASES):
+        return [Intent("undo")]
+
+    if has_phrase(norm, REGISTER_ADD) or has_phrase(norm, REGISTER_REMOVE):
+        return [_profile_update(text, norm)]
+
+    if words & BILL_WORDS or (words & STATEMENT_WORDS and not _is_question(toks, norm)):
+        return [_bill(text, toks, regs, vocab, known_people, persona, period, month)]
+
+    if _is_question(toks, norm):
+        return [_question(norm, toks, regs, vocab, known_people, period, month)]
+
+    intents = []
+    for clause in _clauses(toks, regs):
+        it = _entry_clause(clause, regs, vocab, known_people, persona)
+        if it:
+            intents.append(it)
+    intents = _merge_measure_clauses(intents)
+    if not intents:
+        return [Intent("unknown", text=text, confidence=0.0)]
+    return intents
+
+
+def _is_question(toks: list[Tok], norm: str) -> bool:
+    words = {t.text for t in toks}
+    if norm.endswith("?") or words & Q_WORDS:
+        return True
+    # "aaj ka hisaab" / "Ramesh ka hisaab" with no number to log
+    return bool(words & DAY_SUMMARY_WORDS) and not any(t.is_num for t in toks)
+
+
+def _clauses(toks: list[Tok], regs: list[RegSpec] | None = None) -> list[list[Tok]]:
+    """Split on conjunctions always; split on commas only when the next part is about a
+    different register ("12 mazdoor aaye, cement 40 bori") — "chhati 34, kamar 28" and
+    "6 litre, fat 4.2" stay one clause."""
+    out, cur = [], []
+    for t in toks:
+        if t.text in CONJ:
+            if cur:
+                out.append(cur)
+            cur = []
+        else:
+            cur.append(t)
+    if cur:
+        out.append(cur)
+    if not regs:
+        return out
+    final: list[list[Tok]] = []
+    for clause in out:
+        segs, seg = [], []
+        for t in clause:
+            if t.text in (",", "।"):
+                if seg:
+                    segs.append(seg)
+                seg = []
+            else:
+                seg.append(t)
+        if seg:
+            segs.append(seg)
+        merged: list[list[Tok]] = []
+        prev_reg = None
+        for sg in segs:
+            text = " ".join(t.text for t in sg)
+            reg = best_register(regs, text, {t.text for t in sg if not t.is_num})
+            prev_has_num = bool(merged) and any(t.is_num for t in merged[-1])
+            if merged and (reg is None or reg is prev_reg or not prev_has_num):
+                merged[-1] = merged[-1] + sg
+                prev_reg = prev_reg or reg
+            else:
+                merged.append(list(sg))
+                prev_reg = reg
+        final.extend(merged)
+    return final
+
+
+def _merge_measure_clauses(intents: list[Intent]) -> list[Intent]:
+    merged: list[Intent] = []
+    for it in intents:
+        prev = merged[-1] if merged else None
+        if (prev and it.kind == "entries" and prev.kind == "entries" and it.drafts and prev.drafts
+                and it.drafts[0].register.kind == "measure" and prev.drafts[-1].register.kind == "measure"
+                and not it.drafts[0].person):
+            prev.drafts[-1].values.update(it.drafts[0].values)
+            prev.drafts[-1].problem = prev.drafts[-1].problem or it.drafts[0].problem
+            continue
+        merged.append(it)
+    return merged
+
+
+# ── entries ───────────────────────────────────────────────────────────────────────────────
+def _entry_clause(toks: list[Tok], regs: list[RegSpec], vocab: Vocab, known: list[str], persona: str) -> Intent | None:
+    toks = [t for t in toks if t.text not in (",", ":", "।")]
+    if not toks:
+        return None
+    text = " ".join(t.text for t in toks)
+    words = {t.text for t in toks if not t.is_num}
+    nums = [t for t in toks if t.is_num]
+    reg = best_register(regs, text, words)
+    hit = find_person(toks, vocab, known)
+    person = hit.name
+
+    # Money moving with a person and no register word → the primary ledger.
+    flow = _money_flow(text, hit.marker)
+    if (reg is None or reg.kind in ("money",)) and flow and (person or hit.is_context) and nums:
+        ledger = (reg if reg and reg.kind == "ledger" else None) or first_ledger(regs)
+        if ledger and (reg is None or score_register(reg, text, words) < 1):
+            reg = ledger
+
+    if reg is None:
+        if nums:
+            options = [r.key for r in regs if r.kind in ("ledger", "money")]
+            return Intent("ask_register", person=person, person_is_context=hit.is_context,
+                          amount=nums[0].num, options=options, text=text, confidence=0.7)
+        return None
+
+    kind = reg.kind
+    if kind == "ledger":
+        if not nums:
+            return None
+        amount = nums[0].num
+        if flow == "in":
+            delta = -amount
+        elif flow in ("out", "credit"):
+            delta = amount
+        else:
+            # "Ramesh 250" with no udhaar/diye word: ask which way it went.
+            return Intent("ask_register", person=person, person_is_context=hit.is_context, amount=amount,
+                          options=[f"{reg.key}:credit", f"{reg.key}:paid"], text=text, confidence=0.7)
+        d = Draft(reg, person, amount, delta, {"flow": flow}, check_range(reg, "amount", amount),
+                  needs_person=not person and not hit.is_context)
+        return Intent("entries", person=person, person_is_context=hit.is_context, drafts=[d])
+
+    if kind == "money":
+        if not nums:
+            return None
+        amount = nums[0].num
+        note = " ".join(t.raw for t in toks if not t.is_num and not vocab.is_vocab(t.text) and t.raw != person)[:80]
+        d = Draft(reg, person if hit.marker else None, amount, 0.0, {"note": note} if note else {},
+                  check_range(reg, "amount", amount))
+        return Intent("entries", drafts=[d])
+
+    if kind == "quantity":
+        return _quantity(reg, toks, text, words, vocab, person, hit)
+
+    if kind == "attendance":
+        return _attendance(reg, toks, text, words, person, hit)
+
+    if kind == "measure":
+        values, problem = {}, None
+        for i, t in enumerate(toks):
+            if t.is_num:
+                continue
+            for f in reg.spec.get("fields", []):
+                if sounds_like(t.text, [w.lower() for w in f.get("words", [])]):
+                    num = next((x for x in toks[i + 1:i + 3] if x.is_num), None)
+                    if num:
+                        values[f["key"]] = num.num
+                        problem = problem or check_range(reg, f["key"], num.num)
+        if not values:
+            return None
+        d = Draft(reg, person, 0.0, 0.0, values, problem, needs_person=not person and not hit.is_context)
+        return Intent("entries", person=person, person_is_context=hit.is_context, drafts=[d])
+
+    if kind == "collection":
+        return _collection(reg, toks, text, person, hit)
+
+    if kind == "order":
+        return _order(reg, toks, words, person, hit)
+
+    if kind == "rate":
+        if not nums:
+            return None
+        rate = nums[0].num
+        d = Draft(reg, None, rate, 0.0, {"rate": rate}, check_range(reg, "rate", rate))
+        return Intent("entries", drafts=[d])
+    return None
+
+
+def _money_flow(text: str, marker: str) -> str:
+    if marker in ("ko", "को", "ला") and has_phrase(text, ["diye", "diya", "di", "दिए", "दिया", "दिले", "दिली",
+                                                         "bheje", "paid", "advance"]):
+        return "out"
+    if has_phrase(text, P.MONEY_OUT_WORDS):
+        return "out"
+    if has_phrase(text, P.CREDIT_WORDS):
+        return "credit"
+    if has_phrase(text, P.MONEY_IN_WORDS) or marker in ("ne", "ने", "से", "se", "kadun", "कडून"):
+        return "in" if has_phrase(text, P.MONEY_IN_WORDS) or marker else ""
+    return ""
+
+
+def _quantity(reg, toks, text, words, vocab, person, hit) -> Intent | None:
+    nums = [(i, t) for i, t in enumerate(toks) if t.is_num]
+    if not nums:
+        return None
+    items = [it.lower() for it in reg.spec.get("items", [])]
+    item = next((t.raw for t in toks if t.text in items), None)
+    if not item:
+        cand = [t.raw for t in toks if not t.is_num and not vocab.is_vocab(t.text) and t.raw != person]
+        item = cand[0] if cand else (reg.spec.get("items") or [""])[0] if reg.spec.get("daily") else None
+    unit, qty, rate = "", None, None
+    for i, t in nums:
+        nxt = toks[i + 1].text if i + 1 < len(toks) else ""
+        prev = toks[i - 1].text if i > 0 else ""
+        if t.money or prev in RATE_WORDS or nxt in ("per", "rs/"):
+            rate = t.num
+        elif qty is None:
+            qty = t.num
+            unit = UNIT_WORDS.get(nxt, "")
+        else:
+            rate = t.num
+    if qty is None:
+        return None
+    if not unit:
+        unit = (reg.settings or {}).get("unit") or reg.spec.get("default_settings", {}).get("unit", "")
+    sign = 1
+    is_set = has_phrase(text, reg.spec.get("set_words", []))
+    if not is_set and has_phrase(text, reg.spec.get("out_words", [])) and not has_phrase(text, reg.spec.get("in_words", [])):
+        sign = -1
+    values = {"item": item or "", "qty": sign * qty, "unit": unit}
+    if is_set:
+        values["set"] = True
+        values["qty"] = qty
+    rate = rate or (reg.settings or {}).get("prices", {}).get((item or "").lower()) or (
+        (reg.settings or {}).get("rate") if reg.spec.get("daily") else None)
+    amount = 0.0
+    if rate:
+        values["rate"] = rate
+        amount = round(qty * rate, 2)
+    d = Draft(reg, None, amount, 0.0, values, check_range(reg, "qty", qty))
+    return Intent("entries", drafts=[d], confidence=0.9 if item else 0.65)
+
+
+def _attendance(reg, toks, text, words, person, hit) -> Intent | None:
+    nums = [t for t in toks if t.is_num]
+    if has_phrase(text, reg.spec.get("absent_words", [])):
+        status = "absent"
+    elif has_phrase(text, reg.spec.get("half_words", [])):
+        status = "half"
+    else:
+        status = "present"
+    if nums and not person and not hit.is_context:
+        count = nums[0].num
+        d = Draft(reg, None, 0.0, 0.0, {"count": count, "status": "present"}, check_range(reg, "count", count))
+        return Intent("entries", drafts=[d])
+    if not person and not hit.is_context:
+        # "Bai aaj nahi aayi": the register word itself names the person.
+        word = next((t.raw for t in toks if t.text in reg.words), None)
+        if word and reg.key in ("maid",):
+            person = word[:1].upper() + word[1:] if word.isascii() else word
+    if not person and not hit.is_context:
+        return Intent("entries", drafts=[Draft(reg, None, 0.0, 0.0, {"status": status}, needs_person=True)])
+    d = Draft(reg, person, 0.0, 0.0, {"status": status})
+    return Intent("entries", person=person, person_is_context=hit.is_context, drafts=[d])
+
+
+def _collection(reg, toks, text, person, hit) -> Intent | None:
+    litres, fat = None, None
+    for i, t in enumerate(toks):
+        if not t.is_num:
+            continue
+        prev = toks[i - 1].text if i > 0 else ""
+        nxt = toks[i + 1].text if i + 1 < len(toks) else ""
+        if prev in ("fat", "फैट", "फॅट", "फट"):
+            fat = t.num
+        elif UNIT_WORDS.get(nxt) == "L" or litres is None:
+            litres = t.num if litres is None else litres
+    if litres is None:
+        return None
+    shift = "evening" if has_phrase(text, reg.spec.get("evening_words", [])) else "morning"
+    rate = float((reg.settings or {}).get("rate") or reg.spec.get("default_settings", {}).get("rate") or 0)
+    amount = round(litres * rate, 2)
+    values = {"shift": shift, "litres": litres, "rate": rate}
+    problem = check_range(reg, "litres", litres)
+    if fat is not None:
+        values["fat"] = fat
+        problem = problem or check_range(reg, "fat", fat)
+    d = Draft(reg, person, amount, -amount, values, problem, needs_person=not person and not hit.is_context)
+    return Intent("entries", person=person, person_is_context=hit.is_context, drafts=[d])
+
+
+def _order(reg, toks, words, person, hit) -> Intent | None:
+    items = [it.lower() for it in reg.spec.get("items", [])]
+    item_tok = next((i for i, t in enumerate(toks) if t.text in items), None)
+    if item_tok is None:
+        return None
+    nums = [(i, t) for i, t in enumerate(toks) if t.is_num]
+    qty, price, due = 1.0, 0.0, ""
+    for i, t in nums:
+        nxt = toks[i + 1].text if i + 1 < len(toks) else ""
+        if nxt in DATE_WORDS:
+            due = str(int(t.num))
+        elif i < item_tok and qty == 1.0 and not t.money:
+            qty = t.num
+        else:
+            price = t.num
+    values = {"item": toks[item_tok].raw, "qty": qty, "price": price, "status": "pending"}
+    if due:
+        values["due"] = due
+    amount = round(qty * price, 2)
+    d = Draft(reg, person, amount, amount, values, check_range(reg, "qty", qty),
+              needs_person=not person and not hit.is_context)
+    return Intent("entries", person=person, person_is_context=hit.is_context, drafts=[d])
+
+
+# ── questions ─────────────────────────────────────────────────────────────────────────────
+def _question(norm, toks, regs, vocab, known, period, month) -> Intent:
+    words = {t.text for t in toks if not t.is_num}
+    toks_np = [t for t in toks if t.text not in (",", ":", "।", "?")]
+    hit = find_person(toks_np, vocab, known, allow_unknown=True)
+    who = bool(words & WHO_WORDS)
+    reg = best_register(regs, norm, words)
+
+    if who and words & PAY_WORDS:
+        return Intent("payable_list", period=period)
+    if who and (words & OWE_WORDS or "pending" in norm):
+        return Intent("pending_list", period=period)
+    if words & DELIVERY_WORDS:
+        return Intent("deliveries", period=period or "today")
+    if reg and reg.kind == "order" and words & OWE_WORDS:
+        return Intent("pending_orders")
+    if words & SALARY_WORDS:
+        return Intent("salary", person=hit.name, period=period or "month", month=month)
+
+    if reg and reg.kind == "attendance":
+        absent = has_phrase(norm, reg.spec.get("absent_words", []))
+        person = hit.name
+        if not person and reg.key == "maid":
+            word = next((t.raw for t in toks if t.text in reg.words), None)
+            person = (word[:1].upper() + word[1:]) if word and word.isascii() else word
+        if absent:
+            return Intent("absent_days", person=person, register=reg, period=period or "month", month=month)
+        return Intent("attendance_total", person=person, person_is_context=hit.is_context, register=reg,
+                      period=period or "today", month=month)
+
+    if reg and reg.kind == "quantity" and (words & LOW_STOCK_WORDS or has_phrase(norm, reg.spec.get("set_words", []))
+                                           or not period):
+        item = next((t.raw for t in toks if t.text in [i.lower() for i in reg.spec.get("items", [])]), None)
+        if reg.spec.get("daily") and period:
+            return Intent("totals", register=reg, period=period, month=month)
+        return Intent("stock", register=reg, person=item, period=period)
+
+    if reg and reg.kind == "collection" and not (hit.name or hit.is_context):
+        return Intent("totals", register=reg, period=period or "today", month=month)
+
+    if (hit.name or hit.is_context) and (words & OWE_WORDS or words & Q_WORDS or not reg or reg.kind == "ledger"):
+        return Intent("balance", person=hit.name, person_is_context=hit.is_context, period=period)
+
+    if reg and reg.kind in ("money", "collection", "order", "quantity"):
+        return Intent("totals", register=reg, period=period or "today", month=month)
+
+    if words & DAY_SUMMARY_WORDS or period:
+        return Intent("day_summary", period=period or "today", month=month)
+    return Intent("unknown", text=norm, confidence=0.0)
+
+
+# ── bills and statements ──────────────────────────────────────────────────────────────────
+def _bill(text, toks, regs, vocab, known, persona, period, month) -> Intent:
+    hit = find_person([t for t in toks if t.text not in BILL_WORDS | STATEMENT_WORDS], vocab, known)
+    norm = _norm(text)
+    if set(t.text for t in toks) & STATEMENT_WORDS and not set(t.text for t in toks) & BILL_WORDS:
+        return Intent("statement", person=hit.name, person_is_context=hit.is_context, period=period or "month",
+                      month=month)
+    # Items are what follows the ':' (or the word "bill").
+    idx = next((i for i, t in enumerate(toks) if t.text == ":"), None)
+    if idx is None:
+        idx = next((i for i, t in enumerate(toks) if t.text in BILL_WORDS), -1)
+    tail = toks[idx + 1:]
+    items, paid = [], 0.0
+    seg: list[Tok] = []
+    for t in tail + [Tok(",")]:
+        if t.text in (",", "।") or t.text in CONJ:
+            if seg:
+                item, p = _bill_item(seg, vocab)
+                paid += p
+                if item:
+                    items.append(item)
+            seg = []
+        else:
+            seg.append(t)
+    has_labour = any(r.kind == "attendance" for r in regs)
+    if not items and has_labour and persona in ("contractor", ""):
+        return Intent("labour_bill", person=hit.name, person_is_context=hit.is_context, period=period or "month",
+                      month=month)
+    if not items:
+        return Intent("statement", person=hit.name, person_is_context=hit.is_context, period=period or "month",
+                      month=month)
+    return Intent("bill", person=hit.name, person_is_context=hit.is_context, items=items, paid=paid)
+
+
+def _bill_item(seg: list[Tok], vocab: Vocab) -> tuple[dict | None, float]:
+    words = [t.text for t in seg]
+    nums = [(i, t) for i, t in enumerate(seg) if t.is_num]
+    if any(w in PAID_WORDS for w in words) and nums:
+        return None, nums[0][1].num
+    period_words = {w.lower() for g in P.PERIOD_WORDS.values() for w in g}
+    name_toks = [t for t in seg if not t.is_num and t.text not in UNIT_WORDS and t.text not in STOPWORDS
+                 and t.text not in RATE_WORDS and t.text not in CASE_MARKERS and t.text not in BILL_FILLER
+                 and t.text not in period_words]
+    if not name_toks:
+        return None, 0.0
+    name = " ".join(t.raw for t in name_toks)
+    name_idx = seg.index(name_toks[0])
+    qty, unit, price = 1.0, "", None
+    for i, t in nums:
+        nxt = seg[i + 1].text if i + 1 < len(seg) else ""
+        prev = seg[i - 1].text if i > 0 else ""
+        if t.money or prev in RATE_WORDS:
+            price = t.num
+        elif UNIT_WORDS.get(nxt):
+            qty, unit = t.num, UNIT_WORDS[nxt]
+        elif i < name_idx and qty == 1.0:
+            qty = t.num
+        elif price is None:
+            price = t.num
+    return {"name": name, "qty": qty, "unit": unit, "price": price}, 0.0
+
+
+def _profile_update(text: str, norm: str) -> Intent:
+    remove = has_phrase(norm, REGISTER_REMOVE)
+    name = re.split(r"[:,]", text, maxsplit=1)
+    target = name[1].strip() if len(name) > 1 else ""
+    if not target:
+        cleaned = norm
+        for p in REGISTER_ADD + REGISTER_REMOVE + ["ek", "do", "banao", "karo", "hata", "the", "a", "एक", "बनाओ"]:
+            cleaned = cleaned.replace(p, " ")
+        target = " ".join(w for w in cleaned.split() if w not in STOPWORDS and w != "register").strip()
+    return Intent("remove_register" if remove else "add_register", text=target.strip(" .") or "", confidence=0.9)

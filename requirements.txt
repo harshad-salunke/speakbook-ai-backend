@@ -1,0 +1,16 @@
+﻿fastapi>=0.115,<1
+uvicorn[standard]>=0.30
+sqlalchemy[asyncio]>=2.0.30
+asyncpg>=0.29
+pydantic>=2.7
+pydantic-settings>=2.3
+python-multipart>=0.0.9
+httpx>=0.27
+anyio>=4.0
+PyJWT[crypto]>=2.8
+jinja2>=3.1
+segno>=1.6
+openpyxl>=3.1
+# PDF rendering. Needs Pango on the host (installed in the Docker image). When it is not
+# importable (e.g. plain Windows dev), documents are still produced as shareable HTML.
+weasyprint>=62; sys_platform != "win32"

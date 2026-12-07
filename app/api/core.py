@@ -1,0 +1,244 @@
+"""Health, languages, onboarding, business profile, Home, briefing, spoken answers (TTS).
+
+Speech-to-text happens on the phone; the backend only ever receives text."""
+
+import json
+import logging
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel
+from sqlalchemy import delete, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.core.security import CurrentUser, get_business, get_current_user
+from app.db import get_db
+from app.models import (Business, ConfigChange, Conversation, Document, Entry, Import, Person, Register, Sheet,
+                        SheetRow, Skill, Task)
+from app.services import ai, gemini, home, onboarding, tts, turnctx
+from app.services.lang import all_packs, suggest_for_state
+from app.services.personas import BUSINESS_TYPES, PERSONAS, title_in
+
+settings = get_settings()
+log = logging.getLogger("speakbook")
+router = APIRouter(prefix="/v1")
+
+
+@router.get("/health")
+async def health(db: AsyncSession = Depends(get_db)):
+    db_ok = True
+    try:
+        await db.execute(text("SELECT 1"))
+    except Exception:
+        db_ok = False
+    return {"status": "ok" if db_ok else "degraded", "ai": "on" if settings.ai_enabled else "AI key not set",
+            "db": db_ok, "pdf": _pdf_available(), "build": "brain-2026-12-06",
+            "planner": "ai" if settings.ai_enabled else "rules", "tts": f"{settings.tts_provider}:{settings.gemini_tts_model}"}
+
+
+def _pdf_available() -> bool:
+    from app.services import documents
+    return documents._WeasyHTML is not None
+
+
+@router.get("/languages")
+async def languages(state: str = ""):
+    return {"languages": all_packs(), "suggested_order": suggest_for_state(state)}
+
+
+class UiPackIn(BaseModel):
+    strings: dict[str, str]
+
+
+@router.post("/language-packs/{code}")
+async def language_pack(code: str, body: UiPackIn):
+    """UI strings for a language the app does not ship: translated once from English, cached."""
+    folder = Path(settings.storage_dir) / "lang"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{code}.json"
+    cached: dict = json.loads(path.read_text("utf-8")) if path.exists() else {}
+    missing = {k: v for k, v in body.strings.items() if k not in cached}
+    if missing:
+        try:
+            for chunk_start in range(0, len(missing), 120):
+                chunk = dict(list(missing.items())[chunk_start:chunk_start + 120])
+                cached.update(await ai.translate_ui(chunk, code))
+            path.write_text(json.dumps(cached, ensure_ascii=False, indent=1), "utf-8")
+        except gemini.AiKeyNotSet:
+            raise HTTPException(503, "AI key not set")
+        except gemini.GeminiError:
+            raise HTTPException(502, "Translation unavailable")
+    return {"code": code, "strings": {k: cached.get(k, v) for k, v in body.strings.items()}}
+
+
+@router.get("/business-types")
+async def business_types():
+    out = []
+    for key in BUSINESS_TYPES:
+        p = PERSONAS.get(key)
+        out.append({"key": key, "title": p["title"] if p else {"en": "Other", "hi": "दूसरा", "mr": "इतर"},
+                    "icon": p["icon"] if p else "more_horiz"})
+    return {"types": out}
+
+
+# ── onboarding ────────────────────────────────────────────────────────────────────────────
+class ParseIn(BaseModel):
+    field: str
+    text: str
+
+
+@router.post("/onboard/parse")
+async def onboard_parse(body: ParseIn, _: CurrentUser = Depends(get_current_user)):
+    return await onboarding.parse_step(body.field, body.text)
+
+
+class OnboardIn(BaseModel):
+    owner_name: str = ""
+    business_type: str = ""
+    business_name: str = ""
+    custom_text: str = ""
+    daily_words: str = ""
+    city: str = ""
+    district: str = ""
+    state: str = ""
+    languages: list[str] = ["hi"]
+    phone: str = ""
+    upi_id: str = ""
+    text: str = ""  # a single spoken answer, e.g. "Main kirana dukaan chalata hoon, Sai General Store"
+
+
+@router.post("/onboard")
+async def onboard(body: OnboardIn, user: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    data = body.model_dump()
+    if body.text and not body.business_type:
+        data.update({k: v for k, v in (await onboarding.parse_step("business", body.text)).items() if v})
+        data["custom_text"] = data.get("custom_text") or body.text
+    biz = await onboarding.create_business(db, user.id, data)
+    return {"business": home.business_json(biz)}
+
+
+# ── business ──────────────────────────────────────────────────────────────────────────────
+@router.get("/businesses")
+async def businesses(user: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    rows = (await db.execute(select(Business).where(Business.owner_id == user.id)
+                             .order_by(Business.created_at.desc()))).scalars()
+    return {"businesses": [home.business_json(b) for b in rows]}
+
+
+@router.get("/business")
+async def get_biz(biz: Business = Depends(get_business)):
+    return {"business": home.business_json(biz)}
+
+
+class BusinessPatch(BaseModel):
+    name: str | None = None
+    owner_name: str | None = None
+    languages: list[str] | None = None
+    city: str | None = None
+    district: str | None = None
+    state: str | None = None
+    phone: str | None = None
+    upi_id: str | None = None
+    briefing_time: str | None = None
+
+
+@router.put("/business")
+async def update_biz(body: BusinessPatch, biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
+    for k, v in body.model_dump(exclude_none=True).items():
+        setattr(biz, k, v)
+    if body.languages:
+        for reg in (await db.execute(select(Register).where(Register.business_id == biz.id))).scalars():
+            reg.title = title_in((reg.fields_json or {}).get("title") or reg.title, body.languages[0])
+    await db.commit()
+    return {"business": home.business_json(biz)}
+
+
+@router.delete("/business")
+async def delete_biz(biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
+    """Privacy: delete everything for this business."""
+    for model in (SheetRow, Sheet, ConfigChange, Task, Entry, Conversation, Document, Import, Skill, Person, Register):
+        await db.execute(delete(model).where(model.business_id == biz.id))
+    await db.delete(biz)
+    await db.commit()
+    return {"deleted": True}
+
+
+class RegisterPatch(BaseModel):
+    settings: dict | None = None
+    title: str | None = None
+
+
+@router.put("/registers/{reg_id}")
+async def update_register(reg_id: str, body: RegisterPatch, biz: Business = Depends(get_business),
+                          db: AsyncSession = Depends(get_db)):
+    reg = await db.get(Register, reg_id)
+    if reg is None or reg.business_id != biz.id:
+        raise HTTPException(404, "Register not found")
+    if body.settings is not None:
+        reg.settings_json = {**(reg.settings_json or {}), **body.settings}
+    if body.title:
+        reg.title = body.title
+    await db.commit()
+    return {"id": reg.id, "settings": reg.settings_json, "title": reg.title}
+
+
+# ── home + briefing ───────────────────────────────────────────────────────────────────────
+@router.get("/home")
+async def home_data(user: CurrentUser = Depends(get_current_user), biz: Business = Depends(get_business),
+                    db: AsyncSession = Depends(get_db)):
+    _, session = turnctx.get_session("")
+    c = await turnctx.load(db, biz, user.id, None, session)
+    from app.services import store
+
+    recent = await store.entries(db, biz.id, limit=5)
+    # Business Intelligence strip on Home: top KPIs + insights, numbers from the analytics engine.
+    from app.agents import orchestrator as agents
+    from app.agents.base import AgentRequest
+    preview = await agents.route(db, biz, user.id, AgentRequest(intent="bi.preview", payload={"period": "week"}))
+    return {
+        "intelligence": preview["data"] if preview["ok"] else None,
+        "business": home.business_json(biz),
+        "cards": await home.register_cards(c),
+        "briefing": await home.briefing(c),
+        "recent": [store.entry_json(e, c.reg_models.get(e.register_id), c.person_by_id(e.person_id)) for e in recent],
+        "quick_questions": [{"label": title_in(q["label"], c.lang), "query": q["query"]}
+                            for q in (biz.profile_json or {}).get("quick_questions", [])],
+        "examples": ((biz.profile_json or {}).get("examples") or {}).get(c.lang)
+        or ((biz.profile_json or {}).get("examples") or {}).get("hi") or [],
+        "ai": settings.ai_enabled,
+        "voice": {"provider": "cloud" if settings.tts_provider == "cloud" and settings.ai_enabled else "device",
+                  "name": settings.gemini_tts_voice},
+    }
+
+
+@router.get("/briefing")
+async def get_briefing(audio: bool = False, user: CurrentUser = Depends(get_current_user),
+                       biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
+    _, session = turnctx.get_session("")
+    c = await turnctx.load(db, biz, user.id, None, session)
+    b = await home.briefing(c)
+    if c.lang not in ("hi", "mr", "en"):
+        b["text"] = await ai.localize(b["text"], c.lang)
+    if audio:
+        try:
+            wav = await tts.synthesize_wav(b["text"])
+            return Response(wav, media_type="audio/wav")
+        except tts.TtsError as e:
+            raise HTTPException(503, str(e))
+    return b
+
+
+# ── voice: cloud fallbacks ────────────────────────────────────────────────────────────────
+class TtsIn(BaseModel):
+    text: str
+    lang: str = "hi"
+
+
+@router.post("/tts")
+async def speak(body: TtsIn, _: CurrentUser = Depends(get_current_user)):
+    """Cloud Indian-language voice for phones without a built-in voice for this language."""
+    try:
+        return Response(await tts.synthesize_wav(body.text), media_type="audio/wav")
+    except tts.TtsError as e:
+        raise HTTPException(503, str(e))

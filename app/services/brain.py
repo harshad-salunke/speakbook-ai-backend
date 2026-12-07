@@ -1,0 +1,132 @@
+"""The brain: one planning call per turn that UNDERSTANDS the owner instead of matching words.
+
+It sees everything a human assistant would: what the owner just said, what is on the phone's
+screen (their message box, selected text, the chat they are in, the last message), the last few
+turns of this conversation INCLUDING what SpeakBook answered, the business's registers with
+their fields, the people and the pinned skills. It returns a strict JSON plan:
+
+    {"understood": "...", "reply_language": "hi", "tool": "...", "args": {...}}
+
+so "मेरे को ये हिंदी में बताओ" after a balance answer becomes
+    {"tool": "text_task", "args": {"source": "last_answer", "task": "say_again"}, "reply_language": "hi"}
+with no pronoun lists anywhere. The orchestrator then runs the tool; numbers always come from
+calc, never from the model. When AI is off or offline the old rules engine is the fallback.
+"""
+
+import json
+import logging
+from dataclasses import dataclass, field
+
+from app.services import gemini
+from app.services.lang import all_packs, pack
+from app.services.turnctx import C
+
+log = logging.getLogger("speakbook")
+
+TOOLS_DOC = """
+TOOLS (pick exactly one):
+- add_entries {entries:[{register, person, amount, flow, values}]}
+    Record what the owner described. register = a register key from PROFILE. person = the name
+    as spoken ("@chat" = the person of the open chat). amount = the money number the owner SAID
+    (0 if none). flow: credit = person took goods/money on credit (owes us more), in = person paid
+    us, out = we paid the person, none = no money moved (measurements, attendance, stock...).
+    values = the register's other fields by their KEY, e.g. {"chest": 34} or {"item": "rice", "qty": 5}.
+- get_balance {person}                 how much one person owes / is owed.
+- pending_list {payable: bool}         who owes us (payable=false) / whom we owe (true).
+- get_totals {register|null, period}   totals; period: today|yesterday|week|month|all.
+- make_bill {person, items:[{name, qty, unit, price}], paid}   price only if the owner said it.
+- statement {person, period}           account statement PDF for a person.
+- labour_bill {person, period}         labour/salary bill PDF.
+- undo_last {}                         remove the last saved entry.
+- update_profile {action: add_register|remove_register, name}
+- run_skill {skill}                    one of the owner's SKILLS by key.
+- text_task {source, task, instruction}
+    Work on a piece of TEXT. source: box (the owner's own message box) | selected | message (the
+    last message in the open chat) | clipboard | last_answer (what SpeakBook itself just said).
+    task: read (read it out as it is) | explain (what it means / what the sender wants) |
+    translate (convert the text itself into reply_language) | reply (write the owner's answer to
+    it, to type in the box) | rewrite (improve / make professional the owner's own draft in the box)
+    | summarize | say_again (repeat SpeakBook's own answer, e.g. in another language).
+    instruction = the owner's request restated in English.
+- ask_followup {question, options}     ONE short question when something essential is missing.
+- answer {text}                        small talk / general help that needs no business data
+                                       (never state amounts or counts here).
+"""
+
+RULES = """
+HOW TO THINK:
+- Understand meaning, not keywords. The owner may speak Hindi, Marathi, English, any Indian
+  language or a mix, and speech-to-text may misspell words.
+- "ye / isko / iska / this / it" refers to whatever is most relevant: text the owner selected,
+  else their message box, else the open chat's last message, else what SpeakBook just said.
+  It is NEVER a customer name. A word is a person only if it is clearly a name.
+- If the owner asks to hear / explain / translate something without naming it and there is no
+  text on screen, use source last_answer.
+- reply_language = the language the owner ASKS for ("Hindi mein batao" -> hi, "in English" -> en,
+  "मराठीत सांग" -> mr). If they do not ask, use the language they spoke in (Hinglish = hi), else
+  the business's primary language. Text typed into the box keeps the language of that chat
+  unless a translation was asked.
+- Prefer acting over asking. Ask only when an entry has no person or a required number is missing.
+- Never invent numbers, dates, prices or promises.
+Return ONLY the JSON object.
+"""
+
+
+@dataclass
+class Plan:
+    tool: str
+    args: dict = field(default_factory=dict)
+    reply_language: str = ""
+    understood: str = ""
+
+
+def _profile(c: C) -> dict:
+    regs = []
+    for r in c.regs:
+        fields = [{"key": f.get("key"), "type": f.get("type"),
+                   "label": (f.get("label") or {}).get("en") if isinstance(f.get("label"), dict) else f.get("label")}
+                  for f in (r.spec.get("fields") or []) if isinstance(f, dict)]
+        regs.append({"key": r.key, "kind": r.kind, "title": c.title(r), "fields": fields})
+    return {"business": c.biz.name, "type": c.biz.persona, "primary_language": c.lang,
+            "languages": c.langs, "registers": regs, "people": [p.name for p in c.people[:60]]}
+
+
+def _screen(c: C) -> dict:
+    x = c.ctx
+    s = {"surface": x.surface, "app": x.app_type or x.app, "chat_with": x.chat_title,
+         "message_box": x.box_text[:1500] if x.box_focused or x.box_text else "",
+         "can_type_into_box": x.can_type, "selected": x.selected_text[:1500],
+         "last_message": x.last_message[:1500], "clipboard": x.clipboard[:600]}
+    return {k: v for k, v in s.items() if v not in ("", None, False)}
+
+
+async def plan(c: C, said: str, skills: list[dict]) -> Plan:
+    codes = ", ".join(f"{p['code']}={p['name']}" for p in all_packs())
+    history = [{"owner": h.get("said"), "speakbook": h.get("reply")} for h in c.session.get("history", [])[-5:]]
+    prompt = (
+        f"PROFILE: {json.dumps(_profile(c), ensure_ascii=False)}\n"
+        f"SKILLS: {json.dumps(skills, ensure_ascii=False)}\n"
+        f"SCREEN: {json.dumps(_screen(c), ensure_ascii=False)}\n"
+        f"CONVERSATION SO FAR: {json.dumps(history, ensure_ascii=False)[:2500]}\n"
+        f"LANGUAGE CODES: {codes}\n\n"
+        f"OWNER JUST SAID: {said}\n\n"
+        'Return {"understood": what the owner wants, in English, "reply_language": code, '
+        '"tool": name, "args": {...}}'
+    )
+    system = ("You are the planner of SpeakBook, a voice assistant that keeps the books of a small "
+              "Indian business and helps the owner with messages on their phone. " + TOOLS_DOC + RULES)
+    data = await gemini.json_call(system, prompt, max_tokens=1200)
+    if not isinstance(data, dict) or not data.get("tool"):
+        raise gemini.GeminiError("planner returned no tool")
+    lang = str(data.get("reply_language") or "").strip()
+    if lang not in {p["code"] for p in all_packs()}:
+        lang = c.lang
+    p = Plan(tool=str(data["tool"]), args=data.get("args") or {}, reply_language=lang,
+             understood=str(data.get("understood") or ""))
+    log.info("brain: %s -> %s %s (%s)", p.understood, p.tool, json.dumps(p.args, ensure_ascii=False)[:200],
+             p.reply_language)
+    return p
+
+
+def lang_name(code: str) -> str:
+    return pack(code).name

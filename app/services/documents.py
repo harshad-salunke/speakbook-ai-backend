@@ -1,0 +1,173 @@
+"""Bills, statements, labour bills and order slips → PDF (WeasyPrint + Jinja2 + Noto fonts).
+
+When WeasyPrint is not installed (plain Windows dev) the same page is stored as HTML, which
+still opens and shares fine. Files go to Supabase Storage when SUPABASE_SERVICE_KEY is set,
+otherwise to STORAGE_DIR. Public links are short and signed: /d/<id>.<sig>.
+"""
+
+import hashlib
+import hmac
+import logging
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import quote
+
+import httpx
+import segno
+from jinja2 import Environment, select_autoescape
+
+from app.core.config import get_settings
+from app.services.calc import IST
+from app.services.numbers import fmt_money, fmt_num
+
+settings = get_settings()
+log = logging.getLogger("speakbook")
+
+try:  # optional: needs Pango
+    from weasyprint import HTML as _WeasyHTML  # type: ignore
+except Exception:  # pragma: no cover - depends on host libraries
+    _WeasyHTML = None
+
+TITLES = {
+    "bill": {"hi": "बिल", "mr": "बिल", "en": "Bill"},
+    "slip": {"hi": "ऑर्डर पर्ची", "mr": "ऑर्डर पावती", "en": "Order slip"},
+    "statement": {"hi": "हिसाब", "mr": "हिशोब", "en": "Statement"},
+    "labour_bill": {"hi": "मजदूरी बिल", "mr": "मजुरी बिल", "en": "Labour bill"},
+}
+LABELS = {
+    "item": {"hi": "सामान", "mr": "माल", "en": "Item"}, "qty": {"hi": "मात्रा", "mr": "नग", "en": "Qty"},
+    "rate": {"hi": "रेट", "mr": "दर", "en": "Rate"}, "amount": {"hi": "रकम", "mr": "रक्कम", "en": "Amount"},
+    "total": {"hi": "कुल", "mr": "एकूण", "en": "Total"}, "paid": {"hi": "जमा", "mr": "जमा", "en": "Paid"},
+    "due": {"hi": "बाकी", "mr": "बाकी", "en": "Due"}, "date": {"hi": "तारीख", "mr": "तारीख", "en": "Date"},
+    "pay_upi": {"hi": "UPI से भुगतान करें", "mr": "UPI ने पैसे भरा", "en": "Pay by UPI"},
+}
+
+_TEMPLATE = """<!doctype html><html lang="{{ lang }}" dir="{{ 'rtl' if rtl else 'ltr' }}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ title }} · {{ shop }}</title>
+<style>
+@page { size: A5; margin: 14mm; }
+* { box-sizing: border-box; }
+body { font-family: 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Noto Sans Gujarati',
+  'Noto Sans Gurmukhi', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Kannada', 'Noto Sans Malayalam',
+  'Noto Sans Oriya', 'Noto Nastaliq Urdu', 'Plus Jakarta Sans', sans-serif; color: #14213D; margin: 0;
+  background: #FBF7EF; }
+.sheet { max-width: 560px; margin: 0 auto; padding: 24px; background: #FBF7EF;
+  background-image: repeating-linear-gradient(#FBF7EF 0 31px, #E9E1D2 31px 32px); }
+h1 { font-size: 22px; margin: 0; } .muted { color: #5B6475; font-size: 13px; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #14213D;
+  padding-bottom: 10px; margin-bottom: 14px; }
+.tag { background: #F2A71B; color: #14213D; border-radius: 999px; padding: 4px 12px; font-weight: 700; font-size: 13px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; color: #5B6475; font-weight: 600; border-bottom: 1px solid #E9E1D2; padding: 6px 4px; }
+td { padding: 7px 4px; border-bottom: 1px solid #E9E1D2; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.totals td { border: none; padding: 4px; } .grand { font-size: 20px; font-weight: 800; }
+.due { color: #C2410C; } .paid { color: #2E7D4F; }
+.formula { margin-top: 10px; font-size: 13px; color: #5B6475; font-variant-numeric: tabular-nums; }
+.qr { margin-top: 18px; display: flex; gap: 14px; align-items: center; }
+.qr img { width: 120px; height: 120px; background: #fff; padding: 6px; border-radius: 12px; }
+.foot { margin-top: 18px; font-size: 11px; color: #5B6475; text-align: center; }
+</style></head><body><div class="sheet">
+<div class="head"><div><h1>{{ shop }}</h1><div class="muted">{{ place }}{% if phone %} · {{ phone }}{% endif %}</div></div>
+<div class="tag">{{ title }}</div></div>
+<div class="muted">{{ person_label }} <b style="color:#14213D">{{ person or '-' }}</b> · {{ date_label }} {{ date }}{% if period %} · {{ period }}{% endif %}</div>
+<table style="margin-top:12px"><thead><tr>{% for h in headers %}<th class="{{ 'num' if loop.index > 1 else '' }}">{{ h }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in rows %}<tr>{% for c in row %}<td class="{{ 'num' if loop.index > 1 else '' }}">{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+<table class="totals" style="margin-top:8px">
+{% if gross is not none %}<tr><td>{{ L.total }}</td><td class="num">{{ gross }}</td></tr>{% endif %}
+{% if paid %}<tr><td class="paid">{{ L.paid }}</td><td class="num paid">{{ paid }}</td></tr>{% endif %}
+<tr><td class="grand {{ 'due' if due_positive else '' }}">{{ L.due }}</td><td class="num grand {{ 'due' if due_positive else '' }}">{{ due }}</td></tr>
+</table>
+{% if formula %}<div class="formula">{{ formula }}</div>{% endif %}
+{% if qr %}<div class="qr"><img src="{{ qr }}" alt="UPI QR"><div><b>{{ L.pay_upi }}</b><div class="muted">{{ upi }}</div></div></div>{% endif %}
+<div class="foot">SpeakBook AI</div></div></body></html>"""
+
+_env = Environment(autoescape=select_autoescape(["html"]))
+_tpl = _env.from_string(_TEMPLATE)
+
+
+def _l(d: dict, lang: str) -> str:
+    return d.get(lang) or d.get("hi" if lang in ("mai", "doi", "brx", "sa", "ne", "kok") else "en") or d["en"]
+
+
+def upi_qr_data_uri(upi_id: str, name: str, amount: float) -> str:
+    if not upi_id or amount <= 0:
+        return ""
+    uri = f"upi://pay?pa={upi_id}&pn={quote(name[:40])}&am={amount:.2f}&cu=INR"
+    return segno.make(uri, error="m").svg_data_uri(scale=4, dark="#14213D")
+
+
+def render_html(doc_type: str, lang: str, rtl: bool, business: dict, person: str, period: str,
+                headers: list[str], rows: list[list[str]], gross: float | None, paid: float, due: float,
+                formula: str) -> str:
+    L = {k: _l(v, lang) for k, v in LABELS.items()}
+    return _tpl.render(
+        lang=lang, rtl=rtl, title=_l(TITLES.get(doc_type, TITLES["bill"]), lang), shop=business.get("name") or "",
+        place=", ".join(x for x in (business.get("city"), business.get("state")) if x), phone=business.get("phone"),
+        person=person, person_label={"hi": "नाम", "mr": "नाव", "en": "To"}.get(lang, "Name"),
+        date_label=L["date"], date=datetime.now(IST).strftime("%d %b %Y"), period=period,
+        headers=headers, rows=rows, gross=fmt_money(gross) if gross is not None else None,
+        paid=fmt_money(paid) if paid else "", due=fmt_money(due), due_positive=due > 0, formula=formula,
+        qr=upi_qr_data_uri(business.get("upi_id") or "", business.get("name") or "", due),
+        upi=business.get("upi_id"), L=L,
+    )
+
+
+def bill_table(lines: list[dict], lang: str) -> tuple[list[str], list[list[str]]]:
+    headers = [_l(LABELS[k], lang) for k in ("item", "qty", "rate", "amount")]
+    rows = [[l["name"], f"{fmt_num(l['qty'])} {l.get('unit') or ''}".strip(), fmt_money(l["price"]),
+             fmt_money(l["amount"])] for l in lines]
+    return headers, rows
+
+
+def sign(doc_id: str) -> str:
+    return hmac.new(settings.app_secret.encode(), doc_id.encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def public_url(doc_id: str) -> str:
+    return f"{settings.public_base_url.rstrip('/')}/d/{doc_id}.{sign(doc_id)}"
+
+
+def verify(token: str) -> str | None:
+    doc_id, _, sig = token.partition(".")
+    return doc_id if doc_id and hmac.compare_digest(sign(doc_id), sig) else None
+
+
+async def store(doc_id: str, html: str) -> str:
+    """Render and save. Returns the storage path ('local:<file>' or 'supabase:<object>')."""
+    data, ext, mime = html.encode("utf-8"), "html", "text/html; charset=utf-8"
+    if _WeasyHTML is not None:
+        try:
+            data, ext, mime = _WeasyHTML(string=html).write_pdf(), "pdf", "application/pdf"
+        except Exception:
+            log.warning("pdf render failed; storing html", exc_info=True)
+    name = f"{doc_id}.{ext}"
+    if settings.supabase_url and settings.supabase_service_key:
+        url = f"{settings.supabase_url.rstrip('/')}/storage/v1/object/{settings.supabase_storage_bucket}/{name}"
+        try:
+            async with httpx.AsyncClient(timeout=20) as client:
+                r = await client.post(url, content=data, headers={
+                    "Authorization": f"Bearer {settings.supabase_service_key}", "apikey": settings.supabase_service_key,
+                    "Content-Type": mime, "x-upsert": "true"})
+            if r.status_code < 300:
+                return f"supabase:{name}"
+            log.warning("supabase storage upload -> HTTP %s; storing locally", r.status_code)
+        except httpx.HTTPError:
+            log.warning("supabase storage unreachable; storing locally")
+    folder = Path(settings.storage_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_bytes(data)
+    return f"local:{name}"
+
+
+async def load(storage_path: str) -> tuple[bytes, str]:
+    kind, _, name = storage_path.partition(":")
+    mime = "application/pdf" if name.endswith(".pdf") else "text/html; charset=utf-8"
+    if kind == "supabase":
+        url = f"{settings.supabase_url.rstrip('/')}/storage/v1/object/{settings.supabase_storage_bucket}/{name}"
+        async with httpx.AsyncClient(timeout=20) as client:
+            r = await client.get(url, headers={"Authorization": f"Bearer {settings.supabase_service_key}",
+                                               "apikey": settings.supabase_service_key})
+        r.raise_for_status()
+        return r.content, mime
+    return (Path(settings.storage_dir) / name).read_bytes(), mime
