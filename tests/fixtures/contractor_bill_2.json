@@ -1,0 +1,33 @@
+{
+ "doc_type": "supplier_bill",
+ "supplier": {
+  "name": "Balaji Building Material",
+  "phone": "",
+  "gstin": ""
+ },
+ "bill_no": "BBM-322",
+ "bill_date": "2026-12-06",
+ "lines": [
+  {
+   "raw_text": "Cement 20 bag x 380",
+   "item": "Cement",
+   "qty": 20,
+   "unit": "bag",
+   "rate": 380,
+   "amount": 7600,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Bricks 3000 pc x 8",
+   "item": "Bricks",
+   "qty": 3000,
+   "unit": "pc",
+   "rate": 8,
+   "amount": 24000,
+   "confidence": 0.92
+  }
+ ],
+ "bill_total": 31600,
+ "paid": null,
+ "overall_confidence": 0.9
+}

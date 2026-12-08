@@ -16,6 +16,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+COPY profiles ./profiles
 
 # Never run as root.
 RUN useradd --create-home --uid 10001 speakbook && mkdir -p /srv/storage && chown -R speakbook /srv/storage

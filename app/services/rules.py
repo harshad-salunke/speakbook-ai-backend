@@ -45,7 +45,16 @@ UNDO_PHRASES = ["galat ho gaya", "galat hua", "wapas karo", "wapas lo", "undo", 
 BILL_WORDS = {"bill", "बिल", "slip", "parchi", "पर्ची", "पावती", "invoice", "receipt"}
 STATEMENT_WORDS = {"statement", "स्टेटमेंट", "khata", "खाता", "hisaab bhejo", "report", "रिपोर्ट"}
 PAID_WORDS = {"advance", "एडवांस", "ॲडव्हान्स", "jama", "जमा", "paid", "mila", "mile", "मिले", "diye", "दिए"}
-RATE_WORDS = {"rate", "bhav", "dar", "रेट", "भाव", "दर", "rs/", "per"}
+RATE_WORDS = {"rate", "bhav", "dar", "रेट", "भाव", "दर", "rs/", "per", "price", "prices", "mrp", "daam", "dam",
+              "keemat", "kimat", "kimmat", "दाम", "कीमत", "किंमत", "मूल्य", "cost", "selling"}
+RATE_AFTER = {"each", "per", "rs/", "prati", "pratyek", "प्रति", "har", "ek"}  # "10 each", "10 per packet"
+QTY_WORDS = {"quantity", "qty", "quantities", "nag", "नग", "मात्रा", "sankhya", "संख्या", "count"}
+# Words that describe stock but are never the item's name ("inventory of biscuit with price 10").
+STOCK_HINTS = {"inventory", "inventry", "stock", "maal", "माल", "स्टॉक", "इन्वेंटरी", "item", "items", "product",
+               "products", "saman", "samaan", "सामान"}
+ITEM_NOISE = STOCK_HINTS | QTY_WORDS | {"i", "i'm", "im", "have", "having", "has", "had", "with", "add", "added",
+                                        "new", "purchase", "purchased", "bought", "buy", "got", "is", "are",
+                                        "and", "of", "the", "our", "we", "shop", "store", "dukan", "dukaan"}
 DATE_WORDS = {"tarikh", "taarikh", "tareekh", "date", "तारीख", "तारखेला", "tak", "तक", "पर्यंत"}
 REGISTER_ADD = ["naya register", "new register", "register banao", "register bana", "नया रजिस्टर", "नवीन रजिस्टर"]
 REGISTER_REMOVE = ["register hata", "register delete", "register remove", "रजिस्टर हटा", "रजिस्टर काढ"]
@@ -180,7 +189,7 @@ class Vocab:
     def __init__(self, regs: list[RegSpec]):
         words = set(STOPWORDS) | CONJ | Q_WORDS | OWE_WORDS | PAY_WORDS | BILL_WORDS | PAID_WORDS | RATE_WORDS
         words |= DATE_WORDS | DAY_SUMMARY_WORDS | LOW_STOCK_WORDS | DELIVERY_WORDS | SALARY_WORDS | CONTEXT_PRONOUNS
-        words |= CASE_MARKERS | set(UNIT_WORDS)
+        words |= CASE_MARKERS | set(UNIT_WORDS) | ITEM_NOISE | RATE_AFTER - {"ek"}
         for group in P.PERIOD_WORDS.values():
             words |= {w.lower() for w in group}
         for phrase in P.MONEY_IN_WORDS + P.MONEY_OUT_WORDS + P.CREDIT_WORDS:
@@ -276,7 +285,15 @@ def score_register(r: RegSpec, text: str, words: set[str]) -> float:
             s += 1.0
     if r.kind == "measure":
         s += sum(0.8 for f in r.spec.get("fields", []) if any(sounds_like(w, f.get("words", [])) for w in words))
-    if r.kind == "quantity":
+    if r.kind == "quantity" and not r.spec.get("daily"):
+        known = {it.lower() for it in r.spec.get("items", [])} | {str(k).lower() for k in
+                                                                   ((r.settings or {}).get("prices") or {})}
+        s += sum(0.9 for it in known if it in words)
+        if any(UNIT_WORDS.get(w) for w in words):
+            s += 0.3
+        if words & STOCK_HINTS or (words & QTY_WORDS and words & RATE_WORDS):
+            s += 1.0
+    elif r.kind == "quantity":
         s += sum(0.9 for it in r.spec.get("items", []) if it.lower() in words)
         if any(UNIT_WORDS.get(w) for w in words):
             s += 0.3
@@ -362,7 +379,10 @@ def _clauses(toks: list[Tok], regs: list[RegSpec] | None = None) -> list[list[To
     different register ("12 mazdoor aaye, cement 40 bori") — "chhati 34, kamar 28" and
     "6 litre, fat 4.2" stay one clause."""
     out, cur = [], []
-    for t in toks:
+    for i, t in enumerate(toks):
+        nxt = toks[i + 1].text if i + 1 < len(toks) else ""
+        if t.text in CONJ and (nxt in RATE_WORDS or nxt in QTY_WORDS) and cur:
+            continue  # "biscuit, price 10 and quantity 50": one entry, not two
         if t.text in CONJ:
             if cur:
                 out.append(cur)
@@ -521,16 +541,41 @@ def _quantity(reg, toks, text, words, vocab, person, hit) -> Intent | None:
     nums = [(i, t) for i, t in enumerate(toks) if t.is_num]
     if not nums:
         return None
-    items = [it.lower() for it in reg.spec.get("items", [])]
+    items = [it.lower() for it in reg.spec.get("items", [])] +         [str(k).lower() for k in ((reg.settings or {}).get("prices") or {})]
     item = next((t.raw for t in toks if t.text in items), None)
     if not item:
-        cand = [t.raw for t in toks if not t.is_num and not vocab.is_vocab(t.text) and t.raw != person]
-        item = cand[0] if cand else (reg.spec.get("items") or [""])[0] if reg.spec.get("daily") else None
+        # A name only blocks a word when it was marked as a person ("Ramesh ko"); "Parle G 40
+        # packet" is an item. Adjacent unknown words form one name ("Parle G", "Good Day").
+        skip = person if hit.marker else None
+        ok = [not t.is_num and not vocab.is_vocab(t.text) and t.raw != skip and t.text not in ITEM_NOISE
+              and t.text not in RATE_WORDS and t.text not in (",", ":", "।", "-") for t in toks]
+        run: list[str] = []
+        for i, t in enumerate(toks):
+            if ok[i]:
+                run.append(t.raw)
+            elif run:
+                break
+        item = " ".join(run) if run else (reg.spec.get("items") or [""])[0] if reg.spec.get("daily") else None
     unit, qty, rate = "", None, None
+
+    def before(i: int) -> set[str]:
+        # the two words before a number, skipping fillers: "price is 10", "quantity of 50"
+        out, j = set(), i - 1
+        while j >= 0 and len(out) < 2:
+            if toks[j].is_num:
+                break
+            if toks[j].text not in ("is", "of", "hai", "=", ":", "-", "the", "rs", "₹"):
+                out.add(toks[j].text)
+            j -= 1
+        return out
+
     for i, t in nums:
         nxt = toks[i + 1].text if i + 1 < len(toks) else ""
-        prev = toks[i - 1].text if i > 0 else ""
-        if t.money or prev in RATE_WORDS or nxt in ("per", "rs/"):
+        prev = before(i)
+        if prev & QTY_WORDS and not prev & RATE_WORDS:
+            qty = t.num
+            unit = UNIT_WORDS.get(nxt, unit)
+        elif t.money or prev & RATE_WORDS or nxt in RATE_AFTER - {"ek"}:
             rate = t.num
         elif qty is None:
             qty = t.num

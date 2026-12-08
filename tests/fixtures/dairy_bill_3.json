@@ -1,0 +1,24 @@
+{
+ "doc_type": "supplier_bill",
+ "supplier": {
+  "name": "Godrej Agrovet Dealer",
+  "phone": "",
+  "gstin": ""
+ },
+ "bill_no": "GA-533",
+ "bill_date": "2026-12-07",
+ "lines": [
+  {
+   "raw_text": "Pashu aahar 30 bag x 1340",
+   "item": "Pashu aahar",
+   "qty": 30,
+   "unit": "bag",
+   "rate": 1340,
+   "amount": 40200,
+   "confidence": 0.92
+  }
+ ],
+ "bill_total": 40200,
+ "paid": null,
+ "overall_confidence": 0.9
+}

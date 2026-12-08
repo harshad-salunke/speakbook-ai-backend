@@ -1,0 +1,33 @@
+{
+ "doc_type": "supplier_bill",
+ "supplier": {
+  "name": "Om Tiles",
+  "phone": "",
+  "gstin": ""
+ },
+ "bill_no": "OT-77",
+ "bill_date": "2026-12-07",
+ "lines": [
+  {
+   "raw_text": "Floor tiles 45 box x 720",
+   "item": "Floor tiles",
+   "qty": 45,
+   "unit": "box",
+   "rate": 720,
+   "amount": 32400,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "PVC pipe 30 pc x 210",
+   "item": "PVC pipe",
+   "qty": 30,
+   "unit": "pc",
+   "rate": 210,
+   "amount": 6300,
+   "confidence": 0.92
+  }
+ ],
+ "bill_total": 38700,
+ "paid": null,
+ "overall_confidence": 0.9
+}

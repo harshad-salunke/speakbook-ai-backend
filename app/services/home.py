@@ -132,3 +132,16 @@ async def briefing(c: C) -> dict:
     short = " · ".join(p.split(":")[0] for p in parts[:2]) if parts else text
     return {"text": text, "short": short, "lines": parts, "date": calc.now_ist().astimezone(IST).date().isoformat(),
             "period": period_label("today", c.lang)}
+
+
+async def ledger_totals(c: C) -> dict:
+    """The two columns of the bahi-khata for Home: what others owe us and what we owe them.
+    Same rule as the briefing: a person's balance is the sum of their entries' deltas."""
+    bals: dict[str, float] = {}
+    for e in await store.entries(c.db, c.biz.id):
+        if e.person_id:
+            bals[e.person_id] = bals.get(e.person_id, 0) + (e.delta or 0)
+    owed = [v for v in bals.values() if v > 0.5]
+    payable = [-v for v in bals.values() if v < -0.5]
+    return {"receivable": round(sum(owed), 2), "receivable_display": fmt_money(sum(owed)), "receivable_people": len(owed),
+            "payable": round(sum(payable), 2), "payable_display": fmt_money(sum(payable)), "payable_people": len(payable)}

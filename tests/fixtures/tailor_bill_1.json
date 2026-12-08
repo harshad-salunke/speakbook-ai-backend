@@ -1,0 +1,42 @@
+{
+ "doc_type": "supplier_bill",
+ "supplier": {
+  "name": "Shree Fabrics",
+  "phone": "",
+  "gstin": ""
+ },
+ "bill_no": "SF-88",
+ "bill_date": "2026-12-02",
+ "lines": [
+  {
+   "raw_text": "Cotton kapda 40 m x 120",
+   "item": "Cotton kapda",
+   "qty": 40,
+   "unit": "m",
+   "rate": 120,
+   "amount": 4800,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Lining 30 m x 45",
+   "item": "Lining",
+   "qty": 30,
+   "unit": "m",
+   "rate": 45,
+   "amount": 1350,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Buttons 200 pc x 2",
+   "item": "Buttons",
+   "qty": 200,
+   "unit": "pc",
+   "rate": 2,
+   "amount": 400,
+   "confidence": 0.92
+  }
+ ],
+ "bill_total": 6550,
+ "paid": null,
+ "overall_confidence": 0.9
+}

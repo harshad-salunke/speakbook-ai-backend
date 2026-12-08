@@ -1,0 +1,42 @@
+{
+ "doc_type": "supplier_bill",
+ "supplier": {
+  "name": "Balaji Building Material",
+  "phone": "",
+  "gstin": ""
+ },
+ "bill_no": "BBM-301",
+ "bill_date": "2026-12-03",
+ "lines": [
+  {
+   "raw_text": "UltraTech cement 40 bag x 380",
+   "item": "UltraTech cement",
+   "qty": 40,
+   "unit": "bag",
+   "rate": 380,
+   "amount": 15200,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Reti 2 brass x 6500",
+   "item": "Reti",
+   "qty": 2,
+   "unit": "brass",
+   "rate": 6500,
+   "amount": 13000,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "TMT sariya 500 kg x 62",
+   "item": "TMT sariya",
+   "qty": 500,
+   "unit": "kg",
+   "rate": 62,
+   "amount": 31000,
+   "confidence": 0.92
+  }
+ ],
+ "bill_total": 59200,
+ "paid": null,
+ "overall_confidence": 0.9
+}

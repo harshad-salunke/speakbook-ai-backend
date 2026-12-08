@@ -1,0 +1,42 @@
+{
+ "doc_type": "supplier_bill",
+ "supplier": {
+  "name": "Shree Fabrics",
+  "phone": "",
+  "gstin": ""
+ },
+ "bill_no": "SF-96",
+ "bill_date": "2026-12-05",
+ "lines": [
+  {
+   "raw_text": "Silk fabric 15 m x 350",
+   "item": "Silk fabric",
+   "qty": 15,
+   "unit": "m",
+   "rate": 350,
+   "amount": 5250,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Dhaga 24 roll x 15",
+   "item": "Dhaga",
+   "qty": 24,
+   "unit": "roll",
+   "rate": 15,
+   "amount": 360,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Zip 50 pc x 8",
+   "item": "Zip",
+   "qty": 50,
+   "unit": "pc",
+   "rate": 8,
+   "amount": 400,
+   "confidence": 0.92
+  }
+ ],
+ "bill_total": 6010,
+ "paid": null,
+ "overall_confidence": 0.9
+}

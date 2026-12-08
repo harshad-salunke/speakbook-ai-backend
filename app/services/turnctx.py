@@ -40,6 +40,12 @@ class ScreenContext:
     password: bool = False
     surface: str = "app"  # app | bubble
     register_key: str = ""  # mic scoped to a register screen
+    # Finale (screen-aware bubble): visible text nodes of the screen (top to bottom), and the id
+    # of a screenshot / photo uploaded for this turn (POST /v1/scan). Used for this turn only.
+    visible_text: str = ""
+    image_id: str = ""
+    package: str = ""
+    focused_text: str = ""
 
     MAX_TEXT = 4000  # screen text per field; prompts truncate further
 
@@ -57,6 +63,10 @@ class ScreenContext:
                 v = bool(v)
             kw[k] = v
         c = cls(**kw)
+        if c.package and not c.app:
+            c.app = c.package
+        if c.focused_text and not c.box_text:
+            c.box_text = c.focused_text
         if not c.app_type:
             c.app_type = ("messaging" if c.app in MESSAGING_APPS else "email" if c.app in EMAIL_APPS
                           else "self" if c.surface == "app" else "other")
@@ -69,7 +79,7 @@ class ScreenContext:
 
     @property
     def incoming(self) -> str:
-        return self.selected_text or self.clipboard or self.last_message or ""
+        return self.selected_text or self.clipboard or self.last_message or self.visible_text or ""
 
 
 # ── Sessions ──────────────────────────────────────────────────────────────────────────────

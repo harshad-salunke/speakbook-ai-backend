@@ -11,7 +11,7 @@ from urllib.parse import quote
 from sqlalchemy import delete, select
 
 from app.models import Document, Entry, Person, Register, Sheet
-from app.services import calc, documents, sheets, store
+from app.services import calc, documents, inventory, sheets, store
 from app.services.calc import IST
 from app.services.messages import (ALL_WORD, NEW_WORD, base_lang, join_options, period_label, say, word)
 from app.services.numbers import fmt_money, fmt_num
@@ -178,6 +178,8 @@ def needs_confirm(items: list[dict], c: C) -> bool:
 
 async def propose_entries(c: C, items: list[dict], spoken_check: bool = False) -> Out:
     """Read back money / measurement entries and wait for haan / ho / yes; save the rest."""
+    from app.services import finale_voice
+    finale_voice.apply_rate_chart(c, items)  # dairy: rate from the fat chart
     lines = [readback_line(c, it) for it in items]
     if not needs_confirm(items, c):
         return await save_entries(c, items)
@@ -237,9 +239,18 @@ async def save_entries(c: C, items: list[dict]) -> Out:
             card["person_id"] = p.id
             card["tone"] = "owed" if bal.value > 0 else "received"
     entries_json = [store.entry_json(e, c.reg_models.get(e.register_id), c.person_by_id(e.person_id)) for e in saved]
+    extra_actions = []
+    if any(c.reg_by_id(it["register_id"]) and c.reg_by_id(it["register_id"]).kind == "quantity" for it in items):
+        from app.services import finale_voice
+        note = await finale_voice.negative_stock_note(c, items)
+        if note:
+            card["lines"] = [*card.get("lines", []), note]
+            extra_actions.append({"id": "open_route", "route": "/scan",
+                                  "label": word({"hi": "बिल स्कैन करें", "mr": "बिल स्कॅन करा", "en": "Scan a bill"}, c.lang)})
     # Spoken: "सेव हो गया: Ramesh ₹500" — short, so the owner hears what was written.
     heard = ", ".join(f"{l['label']} {l['value']}".replace("+", "").replace("−", "") for l in lines[:2])
-    return Out("entries_saved", output_mode="card", card=card, actions=[action(c, "undo")], entries=entries_json,
+    return Out("entries_saved", output_mode="card", card=card, actions=[action(c, "undo"), *extra_actions],
+               entries=entries_json,
                chime=True, speak_text=f"{say('saved', c.lang)}: {heard}" if heard else say("saved", c.lang))
 
 
@@ -466,30 +477,63 @@ async def deliveries(c: C, today_only: bool = True) -> Out:
 async def make_document(c: C, doc_type: str, person: Person | None, period: str, headers: list[str],
                         rows: list[list[str]], gross: float | None, paid: float, due: float, formula: str,
                         data: dict) -> dict:
+    number = ""
+    if doc_type in ("bill", "slip"):
+        # Invoice numbers run per business: INV-0001, INV-0002…
+        from sqlalchemy import func
+        count = (await c.db.execute(select(func.count(Document.id)).where(
+            Document.business_id == c.biz.id, Document.type.in_(("bill", "slip"))))).scalar() or 0
+        number = f"INV-{count + 1:04d}"
+        data = {**data, "number": number}
     doc = Document(business_id=c.biz.id, type=doc_type, person_id=person.id if person else None, period=period,
                    total=due, data_json=data)
+    if doc_type in ("bill", "slip") and data.get("items"):
+        # Finale bill agent: the same document can be previewed, edited by voice and shared.
+        doc.kind = "order_slip" if doc_type == "slip" else "sale_bill"
+        doc.status, doc.version = "final", 1
+        doc.lines_json = [{"name": i.get("name", ""), "qty": float(i.get("qty") or 1), "unit": i.get("unit") or "",
+                           "rate": float(i.get("price") or 0)} for i in data["items"] if i.get("name")]
+        doc.paid, doc.discount, doc.advance, doc.due = float(paid or 0), 0.0, 0.0, due
+        doc.booked_batch = data.get("booked_batch")
     c.db.add(doc)
     await c.db.flush()
     biz = {"name": c.biz.name, "city": c.biz.city, "state": c.biz.state, "phone": c.biz.phone, "upi_id": c.biz.upi_id}
     html = documents.render_html(doc_type, base_lang(c.lang), c.rtl, biz, person.name if person else "", period,
-                                 headers, rows, gross, paid, due, formula)
+                                 headers, rows, gross, paid, due, formula, number=number)
     doc.storage_path = await documents.store(doc.id, html)
     await c.db.commit()
     url = documents.public_url(doc.id)
     return {"id": doc.id, "type": doc_type, "url": url, "total": due, "person_id": doc.person_id,
             "format": "pdf" if doc.storage_path.endswith(".pdf") else "html", "headers": headers, "rows": rows,
-            "gross": gross, "paid": paid, "formula": formula, "period": period,
+            "gross": gross, "paid": paid, "formula": formula, "period": period, "number": number,
             "person_name": person.name if person else ""}
 
 
-def doc_out(c: C, intent: str, doc: dict, person: Person | None, speak: str) -> Out:
+def doc_out(c: C, intent: str, doc: dict, person: Person | None, speak: str, lines: list[dict] | None = None,
+            shown: float | None = None) -> Out:
     rlang = c.recipient_lang(person)
     msg = say("reply_bill", rlang, greeting=_greeting(c, rlang), name=(person.name.split()[0] if person else ""),
               amount=fmt_money(doc["total"]), link=doc["url"])
     acts = [action(c, "download", url=doc["url"])] + send_actions(c, person, msg, doc["url"])
-    card = {"title": speak, "value": fmt_money(doc["total"]), "working": doc.get("formula", ""),
-            "tone": "owed" if doc["total"] > 0 else "neutral", "document_id": doc["id"]}
+    # Preview · Print · Share on every document card (bubble and app).
+    acts = [{"id": "preview", "label": word({"hi": "देखें", "mr": "पहा", "en": "Preview"}, c.lang), "document_id": doc["id"]},
+            {"id": "print", "label": word({"hi": "प्रिंट", "mr": "प्रिंट", "en": "Print"}, c.lang), "document_id": doc["id"]},
+            *[{**a, "document_id": doc["id"]} for a in acts]]
+    c.session["doc"] = doc["id"]
+    card = {"title": speak, "value": fmt_money(doc["total"] if shown is None else shown),
+            "working": doc.get("formula", ""), "tone": "owed" if doc["total"] > 0 else "received",
+            "document_id": doc["id"]}
+    if doc.get("number"):
+        card["caption"] = doc["number"] + ("" if doc["total"] > 0 else f" · {word(PAID_LABEL, c.lang)}")
+    if lines:
+        card["lines"] = lines
     return Out(intent, output_mode="card", speak_text=speak, card=card, actions=acts, document=doc, chime=True)
+
+
+STOCK_SHORT = {"hi": "स्टॉक में सिर्फ़ {qty} {item}", "mr": "स्टॉकमध्ये फक्त {qty} {item}",
+               "en": "Only {qty} {item} in stock"}
+STOCK_LEFT = {"hi": "{qty} बचा", "mr": "{qty} शिल्लक", "en": "{qty} left"}
+PAID_LABEL = {"hi": "भुगतान हो गया", "mr": "पैसे मिळाले", "en": "Paid"}
 
 
 def _item_price(c: C, name: str) -> float | None:
@@ -501,9 +545,44 @@ def _item_price(c: C, name: str) -> float | None:
     return None
 
 
+def price_items(c: C, items: list[dict], stock: list[dict]) -> str | None:
+    """Fill each item's price from what the owner said, else the stock price. Returns the
+    first item that still has no price (it is asked, never guessed)."""
+    for it in items:
+        m = inventory.match(stock, it.get("name", ""))
+        if m and not it.get("unit"):
+            it["unit"] = m["unit"]
+        if it.get("price") is None:
+            price = _item_price(c, it["name"])
+            if price is None and m and m["price"]:
+                price = m["price"]
+            if price is None:
+                return it["name"]
+            it["price"] = float(price)
+    return None
+
+
+def stock_notes(c: C, lines: list[dict], stock: list[dict], after_sale: bool = False) -> list[dict]:
+    """Short lines for the bill card: an item the stock cannot cover, or what is left after the sale."""
+    notes = []
+    for line in lines:
+        m = inventory.match(stock, line.get("name", ""))
+        if not m:
+            continue
+        if after_sale:
+            notes.append({"label": m["name"], "value": word(STOCK_LEFT, c.lang).format(
+                qty=f"{fmt_num(m['qty'])} {m['unit']}".strip()), "tone": "owed" if m["status"] != "ok" else "neutral"})
+        elif float(line.get("qty") or 0) > m["qty"]:
+            notes.append({"label": word(STOCK_SHORT, c.lang).format(
+                qty=f"{fmt_num(max(m['qty'], 0))} {m['unit']}".strip(), item=m["name"]), "value": "", "tone": "owed"})
+    return notes
+
+
 async def make_bill(c: C, person_name: str | None, is_context: bool, items: list[dict], paid: float,
                     stage: dict | None = None) -> Out:
-    """Spoken items → priced bill. Missing prices are asked once and remembered."""
+    """Spoken items → priced invoice. Prices come from what the owner said or the stock; a
+    missing price is asked once and remembered. A walk-in sale (no customer) is paid at the
+    counter: the sale is recorded and the goods leave the stock at once."""
     stage = stage or {}
     pending = {"type": "bill", "items": items, "paid": paid, "person": person_name, "is_context": is_context, **stage}
     person = None
@@ -513,14 +592,12 @@ async def make_bill(c: C, person_name: str | None, is_context: bool, items: list
             return ask
         if person is None and person_name:
             person = await store.get_or_create_person(c.db, c.biz, person_name, c.people)
-    for it in items:
-        if it.get("price") is None:
-            price = _item_price(c, it["name"])
-            if price is None:
-                c.session["pending"] = {**pending, "slot": "price", "item": it["name"]}
-                q = say("ask_rate", c.lang, item=it["name"])
-                return followup(c, "ask_price", q, [])
-            it["price"] = price
+    stock = await inventory.items(c)
+    missing = price_items(c, items, stock)
+    if missing:
+        c.session["pending"] = {**pending, "slot": "price", "item": missing}
+        q = say("ask_rate", c.lang, item=missing)
+        return followup(c, "ask_price", q, [])
     res = calc.bill(items, paid)
     lines = [l for l in res.lines if "name" in l]
     gross = res.lines[-1]["gross"]
@@ -538,40 +615,105 @@ async def make_bill(c: C, person_name: str | None, is_context: bool, items: list
                                       "amount": paid, "delta": -paid, "values": {"flow": "in", "note": "advance"}})
             await save_entries(c, items_to_save)
         elif ledger and person:
-            c.session["pending"] = {**pending, "slot": "bill_paid", "items": lines, "total": res.value}
+            c.session["pending"] = {**pending, "slot": "bill_paid", "items": lines, "total": gross,
+                                    "paid_now": paid, "person": person.name}
             q = say("bill_total_paid_q", c.lang, amount=fmt_money(res.value))
             opts = [word(LEDGER_FLOW_LABELS["credit"], c.lang), word(LEDGER_FLOW_LABELS["paid"], c.lang)]
             return followup(c, "ask_bill_paid", q, opts,
                             card={"title": fmt_money(res.value), "working": res.working,
-                                  "lines": [{"label": l["name"], "value": fmt_money(l["amount"])} for l in lines]})
+                                  "lines": [{"label": f"{fmt_num(l['qty'])} × {l['name']}", "value": fmt_money(l["amount"])}
+                                            for l in lines] + stock_notes(c, lines, stock)})
+        else:
+            # Walk-in customer: paid at the counter.
+            return await settle_bill(c, {"items": lines, "total": gross, "person": None, "walk_in": True},
+                                     on_credit=False)
     headers, rows = documents.bill_table(lines, base_lang(c.lang))
     doc = await make_document(c, "slip" if orders else "bill", person, "", headers, rows, gross, paid, res.value,
-                              f"{res.working} = {fmt_num(res.value)}", {"items": lines})
+                              f"{res.working} = {fmt_num(gross)}", {"items": lines, "gross": gross, "paid": paid,
+                                                                   "on_credit": res.value > 0,
+                                                                   "booked_batch": stage.get("booked_batch"),
+                                                                   "payment": stage.get("payment", "")})
     c.session["pending"] = None
-    return doc_out(c, "bill", doc, person, say("bill_ready", c.lang, amount=fmt_money(res.value)))
+    notes = stock_notes(c, lines, stock, after_sale=bool(stage.get("settled")))
+    speak = say("bill_ready", c.lang, amount=fmt_money(gross))
+    return doc_out(c, "bill", doc, person, speak, notes, shown=gross if res.value <= 0 else None)
 
 
 async def settle_bill(c: C, pending: dict, on_credit: bool) -> Out:
-    lines, total = pending["items"], pending["total"]
-    person = store.match_people(pending.get("person") or c.ctx.chat_title or "", c.people)
-    pname = person[0].name if person else pending.get("person")
+    """Book a priced bill: on credit (customer ledger) or paid (sales), and take the sold
+    goods out of stock, all in one batch so Undo removes the whole bill."""
+    lines, total = pending["items"], float(pending["total"])
+    paid_now = float(pending.get("paid_now") or 0)
+    pname = pending.get("person")
+    if not pname and not pending.get("walk_in"):
+        found = store.match_people(c.ctx.chat_title or "", c.people)
+        pname = found[0].name if found else None
+    elif pname:
+        found = store.match_people(pname, c.people)
+        pname = found[0].name if found else pname
     ledger = c.reg("udhaar") or next(iter(c.kinds("ledger")), None)
-    sales = c.reg("sales") or next(iter(c.kinds("money")), None)
-    if on_credit and ledger:
-        await save_entries(c, [{"register_id": ledger.id, "person": pname, "amount": total, "delta": total,
-                                "values": {"flow": "credit", "note": "bill"}}])
+    sales = c.reg("sales") or next((r for r in c.kinds("money") if r.key != "expenses"), None)
+    batch: list[dict] = []
+    if on_credit and ledger and pname:
+        batch.append({"register_id": ledger.id, "person": pname, "amount": total, "delta": total,
+                      "values": {"flow": "credit", "note": "bill"}})
+        if paid_now:
+            batch.append({"register_id": ledger.id, "person": pname, "amount": paid_now, "delta": -paid_now,
+                          "values": {"flow": "in", "note": "bill"}})
     elif sales:
-        await save_entries(c, [{"register_id": sales.id, "person": None, "amount": total, "delta": 0,
-                                "values": {"note": f"bill {pname or ''}".strip()}}])
-    for reg in c.kinds("quantity"):  # sold goods leave the stock register
-        names = [i.lower() for i in reg.spec.get("items", [])]
-        out_items = [{"register_id": reg.id, "amount": 0, "delta": 0,
-                      "values": {"item": l["name"], "qty": -l["qty"], "unit": l.get("unit", "")}}
-                     for l in lines if l["name"].lower() in names]
-        if out_items:
-            await save_entries(c, out_items)
-        break
-    return await make_bill(c, pname, False, lines, 0.0, {"settled": True})
+        batch.append({"register_id": sales.id, "person": None, "amount": total, "delta": 0,
+                      "values": {"note": f"bill {pname or ''}".strip()}})
+    stock = await inventory.items(c)
+    for line in lines:  # sold goods leave the stock register they are kept in
+        m = inventory.match(stock, line["name"])
+        if m:
+            batch.append({"register_id": m["register_id"], "amount": 0, "delta": 0,
+                          "values": {"item": m["name"], "qty": -float(line["qty"]), "unit": m["unit"] or line.get("unit", ""),
+                                     "sale": True}})
+    booked = None
+    if batch:
+        saved = await save_entries(c, batch)
+        if saved.entries:
+            first = await c.db.get(Entry, saved.entries[0]["id"])
+            booked = (first.values_json or {}).get("batch") if first else None
+    out = await make_bill(c, pname, False, lines, paid_now if on_credit else total,
+                          {"settled": True, "booked_batch": booked, "payment": "credit" if on_credit else "cash"})
+    from app.services import finale_voice
+    note = await finale_voice.negative_stock_note(c, [b for b in batch if (b.get("values") or {}).get("sale")])
+    if note and out.card is not None:
+        out.card["lines"] = [*(out.card.get("lines") or []), note]
+        out.actions.append({"id": "open_route", "route": "/scan",
+                            "label": word({"hi": "बिल स्कैन करें", "mr": "बिल स्कॅन करा", "en": "Scan a bill"}, c.lang)})
+    return out
+
+
+async def create_invoice(c: C, person_name: str | None, items: list[dict], on_credit: bool,
+                         paid: float = 0.0) -> Out:
+    """The app's invoice screen (spoken or typed cart): price, book and print in one step."""
+    clean = []
+    for it in items:
+        name = str(it.get("name") or "").strip()
+        qty = float(it.get("qty") or 0)
+        if not name or qty <= 0:
+            continue
+        price = it.get("price")
+        clean.append({"name": name, "qty": qty, "unit": str(it.get("unit") or ""),
+                      "price": float(price) if price not in (None, "") else None})
+    if not clean:
+        raise sheets.SheetError("Add at least one item")
+    if on_credit and not (person_name or "").strip():
+        raise sheets.SheetError("Customer name is needed for a credit bill")
+    stock = await inventory.items(c)
+    missing = price_items(c, clean, stock)
+    if missing:
+        raise sheets.SheetError(f"Price missing for {missing}")
+    res = calc.bill(clean, 0)
+    lines = [l for l in res.lines if "name" in l]
+    person = (person_name or "").strip() or None
+    if person:
+        person = (await store.get_or_create_person(c.db, c.biz, person, c.people)).name  # adds to c.people
+    return await settle_bill(c, {"items": lines, "total": res.lines[-1]["gross"], "person": person,
+                                 "walk_in": not person, "paid_now": min(paid, res.lines[-1]["gross"])}, on_credit)
 
 
 async def statement(c: C, person_name: str | None, is_context: bool, period: str, month: int | None) -> Out:

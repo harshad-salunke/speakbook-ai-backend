@@ -1,0 +1,33 @@
+{
+ "doc_type": "supplier_bill",
+ "supplier": {
+  "name": "Godrej Agrovet Dealer",
+  "phone": "",
+  "gstin": ""
+ },
+ "bill_no": "GA-501",
+ "bill_date": "2026-12-01",
+ "lines": [
+  {
+   "raw_text": "Godrej cattle feed 50kg 20 bag x 1350",
+   "item": "Godrej cattle feed 50kg",
+   "qty": 20,
+   "unit": "bag",
+   "rate": 1350,
+   "amount": 27000,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Mineral mixture 25 kg x 90",
+   "item": "Mineral mixture",
+   "qty": 25,
+   "unit": "kg",
+   "rate": 90,
+   "amount": 2250,
+   "confidence": 0.92
+  }
+ ],
+ "bill_total": 29250,
+ "paid": null,
+ "overall_confidence": 0.9
+}

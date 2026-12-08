@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="236" viewBox="0 0 560 236">
+<rect width="100%" height="100%" fill="#fffdf7"/><text x="20" y="34" font-size="22" font-weight="bold">Kisan Krishi Kendra</text>
+<text x="20" y="58" font-size="14">Bill No: KK-23   Date: 2026-12-04</text>
+<text x="20" y="86" font-size="14" font-weight="bold">Item</text><text x="300" y="86" font-size="14" font-weight="bold">Qty</text><text x="380" y="86" font-size="14" font-weight="bold">Rate</text><text x="470" y="86" font-size="14" font-weight="bold">Amount</text>
+<text x="20" y="110" font-size="15">Khal</text><text x="300" y="110" font-size="15">200 kg</text><text x="380" y="110" font-size="15">32</text><text x="470" y="110" font-size="15">6400.00</text><text x="20" y="138" font-size="15">Bhusa</text><text x="300" y="138" font-size="15">500 kg</text><text x="380" y="138" font-size="15">9</text><text x="470" y="138" font-size="15">4500.00</text>
+<text x="300" y="206" font-size="18" font-weight="bold">Total: 10900.00</text></svg>

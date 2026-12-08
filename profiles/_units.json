@@ -1,0 +1,16 @@
+{
+  "kg": ["kg", "kgs", "kilo", "kilos", "kilogram", "किलो", "किग्रा", "kilu"],
+  "g": ["g", "gm", "gram", "grams", "ग्राम"],
+  "L": ["l", "ltr", "litre", "liter", "litres", "liters", "लीटर", "लिटर"],
+  "ml": ["ml", "मिली"],
+  "bag": ["bag", "bags", "bori", "bora", "boriya", "gooni", "goni", "बोरी", "बोरा", "गोणी", "पोते"],
+  "m": ["m", "meter", "metre", "meters", "mtr", "मीटर", "मिटर"],
+  "pc": ["pc", "pcs", "piece", "pieces", "nag", "nos", "पीस", "नग"],
+  "pkt": ["pkt", "packet", "packets", "pack", "पैकेट", "पाकीट"],
+  "dozen": ["dozen", "darjan", "दर्जन", "डझन"],
+  "box": ["box", "dabba", "डब्बा", "बॉक्स"],
+  "brass": ["brass", "ब्रास"],
+  "ton": ["ton", "tonne", "टन"],
+  "trip": ["trip", "trolley", "ट्रॉली", "फेरी"],
+  "roll": ["roll", "than", "थान", "रोल"]
+}

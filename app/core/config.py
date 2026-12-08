@@ -54,6 +54,18 @@ class Settings(BaseSettings):
     # 0 turns the limit off. In-process: each worker counts on its own.
     ai_rate_limit_per_min: int = 30
 
+    # Protects POST /v1/jobs/* (daily scheme check, insight rebuild) called by a cron.
+    jobs_token: str = ""
+    # Official feeds the daily scheme job reads (comma separated https URLs). Default: the
+    # Press Information Bureau (Government of India) press-release RSS feed. Override with the
+    # SCHEME_SOURCES env var to add or replace sources.
+    scheme_sources: str = "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3"
+    # Firebase Cloud Messaging server key (legacy HTTP API). Empty = notifications are stored and
+    # shown in the app / by the phone's daily check instead of being pushed.
+    fcm_server_key: str = ""
+    # Screenshots / bill photos the owner did not save are deleted after this many days.
+    scan_retention_days: int = 30
+
     @property
     def ai_enabled(self) -> bool:
         return bool(self.gemini_api_key)
