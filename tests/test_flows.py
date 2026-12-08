@@ -105,6 +105,46 @@ async def test_voice_bill_asks_prices_once(client, auth):
     assert out["intent"] == "ask_bill_paid"
 
 
+async def test_bill_price_answer_in_words_and_with_quantity(client, auth):
+    await onboard(client, auth, business_type="kirana")
+    s = {"id": ""}
+    out = await say(client, auth, "Ramesh ka bill: aata 5 kilo, tel 1 litre", s)
+    assert out["intent"] == "ask_price"
+    out = await say(client, auth, "शंभर", s)  # "100" said as a word answers the question
+    assert out["intent"] == "ask_price"
+    out = await say(client, auth, "1 litre tel 200 rupaye", s)  # the rupee amount, not the 1
+    assert out["speak_text"] == "कुल ₹700. उधार या पैसे मिले?"
+
+
+async def test_replanned_bill_keeps_prices_said_earlier(client, auth, monkeypatch):
+    """The planner re-plans a bill on a follow-up turn ("tel 100 ka, bill banao") with the
+    prices from earlier turns and stock labels in the names: nothing is asked again."""
+    from app.services import brain, orchestrator
+
+    await onboard(client, auth, business_type="kirana")
+    s = {"id": ""}
+    plans = iter([
+        brain.Plan("make_bill", {"person": "Harshad", "items": [
+            {"name": "chawal (1 pc)", "qty": 2, "unit": "kg", "price": 50},
+            {"name": "tel (2 pc)", "qty": 1, "unit": "pc", "price": 80}], "paid": 0}),
+        brain.Plan("make_bill", {"person": "Harshad", "items": [
+            {"name": "chawal", "qty": 2, "unit": "kg", "price": 50},
+            {"name": "tel", "qty": 1, "unit": "pc", "price": 100}], "paid": 0}),
+    ])
+
+    async def fake_plan(c, said, skills):
+        return next(plans)
+
+    monkeypatch.setattr(orchestrator.brain, "plan", fake_plan)
+    out = await say(client, auth, "Harshad la 2 kilo chawal 50 rupaye kilo ani 1 litre tel 80", s)
+    assert out["intent"] == "ask_bill_paid" and out["card"]["title"] == "₹180"
+    assert not any("(" in l["label"] for l in out["card"]["lines"])  # stock label stripped
+    # Not "credit or paid" but a correction: the re-planned bill keeps chawal's 50 from turn 1.
+    out = await say(client, auth, "tel 100 rupaye cha ahe", s)
+    assert out["intent"] == "ask_bill_paid", out["speak_text"]
+    assert out["card"]["title"] == "₹200"
+
+
 async def test_contractor_labour_bill(client, auth):
     await onboard(client, auth, business_type="contractor", business_name="Patil Constructions")
     s = {"id": ""}
