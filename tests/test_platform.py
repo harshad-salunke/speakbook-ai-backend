@@ -272,4 +272,4 @@ async def test_extract_drafts_without_ai_and_routing(client, auth):
     r = await client.post("/v1/agent", json={"text": "Ramesh 250 udhaar"}, headers=auth)
     assert r.json()["routed_to"] == "operations" and r.json()["data"]["turn"]["intent"] == "entries_saved"
     agents = (await client.get("/v1/agents")).json()["agents"]
-    assert {a["name"] for a in agents} == {"configuration", "data", "operations", "intelligence", "actions"}
+    assert {a["name"] for a in agents} == {"configuration", "data", "operations", "intelligence", "actions", "reasoning"}

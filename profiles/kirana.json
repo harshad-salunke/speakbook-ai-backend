@@ -1,0 +1,39 @@
+{
+  "persona": "kirana",
+  "active": true,
+  "capabilities": {
+    "stock": true, "purchase_scan": true, "sale_deducts_stock": true, "customer_credit": true,
+    "supplier_payable": true, "orders_with_measurements": false, "labour_attendance": false,
+    "sites": false, "milk_collection": false, "quotation": false, "appointments": false
+  },
+  "business_tab": {"key": "stock", "icon": "inventory_2", "label": {"en": "Stock", "hi": "स्टॉक", "mr": "माल"}},
+  "words": {
+    "customer": {"en": "Customer", "hi": "ग्राहक", "mr": "ग्राहक"},
+    "supplier": {"en": "Supplier", "hi": "सप्लायर", "mr": "पुरवठादार"},
+    "inventory": {"en": "Shop items", "hi": "दुकान का सामान", "mr": "दुकानाचा माल"}
+  },
+  "people_roles": ["customer", "supplier"],
+  "doc_kinds": ["sale_bill"],
+  "default_doc": "sale_bill",
+  "stock_register": "stock",
+  "stock_out_on": "sale",
+  "catalog": [
+    {"name": "aata", "aliases": ["atta", "आटा", "पीठ", "gehun ka aata", "flour", "wheat flour", "chakki atta"], "unit": "kg", "category": "grocery"},
+    {"name": "chawal", "aliases": ["rice", "चावल", "तांदूळ", "basmati"], "unit": "kg", "category": "grocery"},
+    {"name": "dal", "aliases": ["daal", "दाल", "डाळ", "toor dal", "arhar", "moong dal"], "unit": "kg", "category": "grocery"},
+    {"name": "tel", "aliases": ["oil", "तेल", "fortune tel", "fortune oil", "soyabean oil", "sunflower oil", "mustard oil", "sarson tel"], "unit": "L", "category": "grocery"},
+    {"name": "cheeni", "aliases": ["sugar", "चीनी", "साखर", "shakkar"], "unit": "kg", "category": "grocery"},
+    {"name": "namak", "aliases": ["salt", "नमक", "मीठ", "tata namak"], "unit": "pkt", "category": "grocery"},
+    {"name": "chai patti", "aliases": ["chai", "tea", "चाय", "चहा", "tea powder"], "unit": "pkt", "category": "grocery"},
+    {"name": "sabun", "aliases": ["soap", "साबुन", "साबण", "lux", "lifebuoy"], "unit": "pc", "category": "home care"},
+    {"name": "biscuit", "aliases": ["biscuits", "बिस्कुट", "बिस्किट"], "unit": "pkt", "category": "snacks"},
+    {"name": "ghee", "aliases": ["घी", "तूप", "desi ghee"], "unit": "kg", "category": "grocery"}
+  ],
+  "validation": {"qty": [0.001, 100000], "rate": [0, 1000000], "line_amount": [0, 10000000]},
+  "insight_rules": ["collect", "low_stock", "lapsed_customer", "profit_week", "supplier_due", "scheme"],
+  "examples": {
+    "hi": ["रमेश 250 उधार", "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर", "10 बोरी आटा आया", "आटा का स्टॉक 25 किलो कर दो", "गल्ले में 8450 है"],
+    "mr": ["रमेश 250 उधारी", "रमेशचे बिल: पीठ 5 किलो, तेल 1 लिटर", "10 पोती पीठ आले", "गल्ल्यात 8450 आहेत"],
+    "en": ["Ramesh 250 udhaar", "Ramesh ka bill: aata 5 kilo, tel 1 litre", "10 bags of aata came", "Set aata stock to 25 kilo", "Galle mein 8450 hai"]
+  }
+}

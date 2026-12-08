@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import now_ist
 from app.models import Business, Entry, Person, Register
 from app.services.calc import IST
 
@@ -66,17 +67,24 @@ def name_score(a: str, b: str) -> float:
     return ratio
 
 
-def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+def now() -> datetime:
+    """Now, in IST (the only clock the app uses)."""
+    return now_ist()
 
 
 def new_batch() -> str:
     return uuid.uuid4().hex[:12]
 
 
-async def registers(db: AsyncSession, biz: Business) -> list[Register]:
+def is_archived(reg: Register) -> bool:
+    return bool((reg.settings_json or {}).get("archived_at"))
+
+
+async def registers(db: AsyncSession, biz: Business, include_archived: bool = False) -> list[Register]:
+    """The business's registers in order. Archived (removed by voice) registers are hidden
+    unless asked for: their entries are kept so re-adding the register restores them."""
     rows = await db.execute(select(Register).where(Register.business_id == biz.id).order_by(Register.position))
-    return list(rows.scalars())
+    return [r for r in rows.scalars() if include_archived or not is_archived(r)]
 
 
 async def people(db: AsyncSession, biz: Business) -> list[Person]:
@@ -104,9 +112,32 @@ def match_people(name: str, candidates: list[Person], threshold: float = 0.82) -
     return [p for _, p in scored]
 
 
-async def get_or_create_person(db: AsyncSession, biz: Business, name: str, all_people: list[Person]) -> Person:
+MAX_ALIASES = 10
+
+
+def learn_alias(person: Person, spoken: str, trusted: bool = False) -> bool:
+    """Self-learning: remember how this owner says / writes a person's name, so next time it is
+    an exact match instead of a guess. Learned only when unambiguous: the whole spoken name is
+    already a close match (≥ 0.9, e.g. "Sureshbhai", "सुरेश"), or `trusted` (the open WhatsApp
+    chat IS this person: "Suresh Patil"). Never from a first-name-only match."""
+    s = " ".join(spoken.split()).strip()
+    if len(s) < 3 or len(s) > 60 or any(ch.isdigit() for ch in s):
+        return False
+    known = [person.name, *(person.aliases or [])]
+    if any(k.strip().lower() == s.lower() for k in known) or len(person.aliases or []) >= MAX_ALIASES:
+        return False
+    if not trusted and max(name_score(s, k) for k in known) < 0.9:
+        return False
+    person.aliases = [*(person.aliases or []), s]  # reassigned so the JSON change is saved
+    return True
+
+
+async def get_or_create_person(db: AsyncSession, biz: Business, name: str, all_people: list[Person],
+                               trusted_alias: bool = False) -> Person:
     found = match_people(name, all_people)
     if found:
+        if len(found) == 1:
+            learn_alias(found[0], name, trusted=trusted_alias)
         return found[0]
     p = Person(business_id=biz.id, name=name.strip().title() if name.isascii() else name.strip())
     db.add(p)
@@ -124,6 +155,12 @@ async def entries(
     end: datetime | None = None,
     limit: int | None = None,
 ) -> list[Entry]:
+    # Everything is IST (app/core/clock.py): bounds are compared in IST, the zone timestamps are
+    # saved in (SQLite, the test database, compares the stored wall-clock text).
+    if start is not None and start.tzinfo is not None:
+        start = start.astimezone(IST)
+    if end is not None and end.tzinfo is not None:
+        end = end.astimezone(IST)
     q = select(Entry).where(Entry.business_id == biz_id, Entry.deleted_at.is_(None))
     if register_ids:
         q = q.where(Entry.register_id.in_(register_ids))
@@ -142,7 +179,7 @@ async def entries(
 def as_dict(e: Entry) -> dict:
     occurred = e.occurred_at
     if occurred.tzinfo is None:  # SQLite returns naive datetimes
-        occurred = occurred.replace(tzinfo=timezone.utc)
+        occurred = occurred.replace(tzinfo=IST)
     return {"id": e.id, "amount": e.amount or 0.0, "delta": e.delta or 0.0, "values": e.values_json or {},
             "occurred_at": occurred, "person_id": e.person_id, "register_id": e.register_id}
 
@@ -169,7 +206,7 @@ async def undo_last_batch(db: AsyncSession, biz: Business) -> list[Entry]:
     if batch:
         recent = await entries(db, biz.id, limit=20)
         victims = [e for e in recent if (e.values_json or {}).get("batch") == batch]
-    now = utcnow()
+    now = now_ist()
     for e in victims:
         e.deleted_at = now
     await db.commit()

@@ -16,6 +16,7 @@ import httpx
 import segno
 from jinja2 import Environment, select_autoescape
 
+from app.core.clock import now_ist
 from app.core.config import get_settings
 from app.services.calc import IST
 from app.services.numbers import fmt_money, fmt_num
@@ -33,6 +34,14 @@ TITLES = {
     "slip": {"hi": "ऑर्डर पर्ची", "mr": "ऑर्डर पावती", "en": "Order slip"},
     "statement": {"hi": "हिसाब", "mr": "हिशोब", "en": "Statement"},
     "labour_bill": {"hi": "मजदूरी बिल", "mr": "मजुरी बिल", "en": "Labour bill"},
+    "sale_bill": {"hi": "बिल", "mr": "बिल", "en": "Bill"},
+    "buyer_bill": {"hi": "दूध बिल", "mr": "दूध बिल", "en": "Milk bill"},
+    "tailor_bill": {"hi": "सिलाई बिल", "mr": "शिलाई बिल", "en": "Stitching bill"},
+    "order_slip": {"hi": "ऑर्डर पर्ची", "mr": "ऑर्डर पावती", "en": "Order slip"},
+    "quotation": {"hi": "कोटेशन", "mr": "कोटेशन", "en": "Quotation"},
+    "client_bill": {"hi": "रनिंग बिल", "mr": "रनिंग बिल", "en": "Running bill"},
+    "farmer_statement": {"hi": "किसान हिसाब", "mr": "शेतकरी हिशोब", "en": "Farmer statement"},
+    "monthly_report": {"hi": "मासिक रिपोर्ट", "mr": "मासिक अहवाल", "en": "Monthly report"},
 }
 LABELS = {
     "item": {"hi": "सामान", "mr": "माल", "en": "Item"}, "qty": {"hi": "मात्रा", "mr": "नग", "en": "Qty"},
@@ -69,16 +78,18 @@ td { padding: 7px 4px; border-bottom: 1px solid #E9E1D2; }
 .foot { margin-top: 18px; font-size: 11px; color: #5B6475; text-align: center; }
 </style></head><body><div class="sheet">
 <div class="head"><div><h1>{{ shop }}</h1><div class="muted">{{ place }}{% if phone %} · {{ phone }}{% endif %}</div></div>
-<div class="tag">{{ title }}</div></div>
+<div class="tag">{{ title }}{% if number %} {{ number }}{% endif %}</div></div>
 <div class="muted">{{ person_label }} <b style="color:#14213D">{{ person or '-' }}</b> · {{ date_label }} {{ date }}{% if period %} · {{ period }}{% endif %}</div>
 <table style="margin-top:12px"><thead><tr>{% for h in headers %}<th class="{{ 'num' if loop.index > 1 else '' }}">{{ h }}</th>{% endfor %}</tr></thead>
 <tbody>{% for row in rows %}<tr>{% for c in row %}<td class="{{ 'num' if loop.index > 1 else '' }}">{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
 <table class="totals" style="margin-top:8px">
 {% if gross is not none %}<tr><td>{{ L.total }}</td><td class="num">{{ gross }}</td></tr>{% endif %}
+{% for label, value in extras %}<tr><td>{{ label }}</td><td class="num">{{ value }}</td></tr>{% endfor %}
 {% if paid %}<tr><td class="paid">{{ L.paid }}</td><td class="num paid">{{ paid }}</td></tr>{% endif %}
 <tr><td class="grand {{ 'due' if due_positive else '' }}">{{ L.due }}</td><td class="num grand {{ 'due' if due_positive else '' }}">{{ due }}</td></tr>
 </table>
 {% if formula %}<div class="formula">{{ formula }}</div>{% endif %}
+{% for n in notes %}<div class="muted" style="margin-top:6px">{{ n }}</div>{% endfor %}
 {% if qr %}<div class="qr"><img src="{{ qr }}" alt="UPI QR"><div><b>{{ L.pay_upi }}</b><div class="muted">{{ upi }}</div></div></div>{% endif %}
 <div class="foot">SpeakBook AI</div></div></body></html>"""
 
@@ -99,17 +110,19 @@ def upi_qr_data_uri(upi_id: str, name: str, amount: float) -> str:
 
 def render_html(doc_type: str, lang: str, rtl: bool, business: dict, person: str, period: str,
                 headers: list[str], rows: list[list[str]], gross: float | None, paid: float, due: float,
-                formula: str) -> str:
+                formula: str, number: str = "", extras: list | None = None, notes: list | None = None,
+                title: str = "") -> str:
     L = {k: _l(v, lang) for k, v in LABELS.items()}
     return _tpl.render(
-        lang=lang, rtl=rtl, title=_l(TITLES.get(doc_type, TITLES["bill"]), lang), shop=business.get("name") or "",
+        lang=lang, rtl=rtl, title=title or _l(TITLES.get(doc_type, TITLES["bill"]), lang),
+        extras=extras or [], notes=notes or [], shop=business.get("name") or "",
         place=", ".join(x for x in (business.get("city"), business.get("state")) if x), phone=business.get("phone"),
         person=person, person_label={"hi": "नाम", "mr": "नाव", "en": "To"}.get(lang, "Name"),
-        date_label=L["date"], date=datetime.now(IST).strftime("%d %b %Y"), period=period,
+        date_label=L["date"], date=now_ist().strftime("%d %b %Y"), period=period,
         headers=headers, rows=rows, gross=fmt_money(gross) if gross is not None else None,
         paid=fmt_money(paid) if paid else "", due=fmt_money(due), due_positive=due > 0, formula=formula,
         qr=upi_qr_data_uri(business.get("upi_id") or "", business.get("name") or "", due),
-        upi=business.get("upi_id"), L=L,
+        upi=business.get("upi_id"), L=L, number=number,
     )
 
 
@@ -171,3 +184,66 @@ async def load(storage_path: str) -> tuple[bytes, str]:
         r.raise_for_status()
         return r.content, mime
     return (Path(settings.storage_dir) / name).read_bytes(), mime
+
+
+async def remove(storage_paths: list[str]) -> int:
+    """Delete stored files (business deletion, gap G6). Best effort: a file that is already
+    gone is not an error. Returns how many were removed. Only bare file names are accepted,
+    so a stored path can never reach outside STORAGE_DIR."""
+    local, remote = [], []
+    for sp in storage_paths:
+        kind, _, name = (sp or "").partition(":")
+        if not name or Path(name).name != name:
+            continue
+        (remote if kind == "supabase" else local if kind == "local" else []).append(name)
+    removed = 0
+    folder = Path(settings.storage_dir)
+    for name in local:
+        try:
+            (folder / name).unlink()
+            removed += 1
+        except FileNotFoundError:
+            pass
+        except OSError:
+            log.warning("could not delete a local document file")
+    if remote and settings.supabase_url and settings.supabase_service_key:
+        url = f"{settings.supabase_url.rstrip('/')}/storage/v1/object/{settings.supabase_storage_bucket}"
+        try:
+            async with httpx.AsyncClient(timeout=20) as client:
+                r = await client.request("DELETE", url, json={"prefixes": remote}, headers={
+                    "Authorization": f"Bearer {settings.supabase_service_key}", "apikey": settings.supabase_service_key})
+            if r.status_code < 300:
+                removed += len(remote)
+            else:
+                log.warning("supabase storage delete -> HTTP %s", r.status_code)
+        except httpx.HTTPError:
+            log.warning("supabase storage unreachable; document files not deleted")
+    return removed
+
+
+async def store_bytes(name: str, data: bytes, mime: str) -> str:
+    """Save an uploaded file (bill photo, screenshot, PDF). Same places as documents:
+    Supabase Storage when configured, else STORAGE_DIR. Returns 'local:<name>' / 'supabase:<name>'."""
+    if Path(name).name != name:
+        raise ValueError("bad file name")
+    if settings.supabase_url and settings.supabase_service_key:
+        url = f"{settings.supabase_url.rstrip('/')}/storage/v1/object/{settings.supabase_storage_bucket}/{name}"
+        try:
+            async with httpx.AsyncClient(timeout=30) as client:
+                r = await client.post(url, content=data, headers={
+                    "Authorization": f"Bearer {settings.supabase_service_key}", "apikey": settings.supabase_service_key,
+                    "Content-Type": mime, "x-upsert": "true"})
+            if r.status_code < 300:
+                return f"supabase:{name}"
+            log.warning("supabase storage upload -> HTTP %s; storing locally", r.status_code)
+        except httpx.HTTPError:
+            log.warning("supabase storage unreachable; storing locally")
+    folder = Path(settings.storage_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_bytes(data)
+    return f"local:{name}"
+
+
+async def load_raw(storage_path: str) -> bytes:
+    data, _ = await load(storage_path)
+    return data

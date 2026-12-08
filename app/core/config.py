@@ -43,13 +43,60 @@ class Settings(BaseSettings):
     # Where generated PDFs/HTML live when Supabase Storage is not configured.
     storage_dir: str = "./storage"
 
-    # A voice session's in-memory state (pending confirmation, follow-up slot) lives this long.
+    # A voice session's state (pending confirmation, follow-up slot) lives this long.
     session_ttl_seconds: int = 900
+    # Where that state lives: "db" (voice_sessions table; works with many workers/replicas)
+    # or "memory" (one process only, slightly faster).
+    session_store: str = "db"
     conversation_retention_days: int = 30
+
+    # Per user, per minute, on routes that call Gemini (voice turns, agents, extraction…).
+    # 0 turns the limit off. In-process: each worker counts on its own.
+    ai_rate_limit_per_min: int = 30
+
+    # Protects POST /v1/jobs/* (daily scheme check, insight rebuild) called by a cron.
+    jobs_token: str = ""
+    # Official feeds the daily scheme job reads (comma separated https URLs). Default: the
+    # Press Information Bureau (Government of India) press-release RSS feed. Override with the
+    # SCHEME_SOURCES env var to add or replace sources.
+    scheme_sources: str = "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3"
+    # Firebase Cloud Messaging server key (legacy HTTP API). Empty = notifications are stored and
+    # shown in the app / by the phone's daily check instead of being pushed.
+    fcm_server_key: str = ""
+    # Screenshots / bill photos the owner did not save are deleted after this many days.
+    scan_retention_days: int = 30
 
     @property
     def ai_enabled(self) -> bool:
         return bool(self.gemini_api_key)
+
+    @property
+    def is_prod(self) -> bool:
+        return self.app_env == "prod"
+
+    @property
+    def jwks_url(self) -> str:
+        """SUPABASE_JWKS_URL, or the project's standard JWKS endpoint from SUPABASE_URL."""
+        if self.supabase_jwks_url:
+            return self.supabase_jwks_url
+        if self.supabase_url.startswith("http"):
+            return self.supabase_url.rstrip("/") + "/auth/v1/.well-known/jwks.json"
+        return ""
+
+    def problems(self) -> list[str]:
+        """Settings that make a deployment unsafe. In prod the server refuses to start with any."""
+        out = []
+        if self.app_env not in ("dev", "test", "prod"):
+            out.append(f"APP_ENV must be dev, test or prod (got {self.app_env!r})")
+        if self.is_prod:
+            if self.app_secret in ("", "dev-secret-change-me") or len(self.app_secret) < 32:
+                out.append("APP_SECRET must be a random string of at least 32 characters "
+                           "(it signs public document links)")
+            if not self.jwks_url.startswith("https://"):
+                out.append("SUPABASE_URL or SUPABASE_JWKS_URL (https) is required to verify sign-ins")
+            if self.database_url.startswith("sqlite"):
+                out.append("DATABASE_URL must be the Supabase Postgres connection string")
+        return out
 
     @property
     def is_dev(self) -> bool:

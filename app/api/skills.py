@@ -179,7 +179,7 @@ class TestIn(BaseModel):
 async def test_skill(body: TestIn, user: CurrentUser = Depends(get_current_user), biz: Business = Depends(get_business),
                      db: AsyncSession = Depends(get_db)):
     """Runs a draft recipe on a sample message before saving."""
-    _, session = turnctx.get_session("")
+    session = turnctx.scratch_session()
     c = await turnctx.load(db, biz, user.id, {"surface": "app", "chat_title": body.chat_name,
                                               "selected_text": body.sample_message}, session)
     fake = Skill(business_id=biz.id, key="test", name="test", recipe_json={"prompt": body.prompt, "output": body.output})

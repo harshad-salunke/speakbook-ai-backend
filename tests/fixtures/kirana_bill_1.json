@@ -1,0 +1,87 @@
+{
+ "doc_type": "supplier_bill",
+ "supplier": {
+  "name": "Sharma Traders",
+  "phone": "",
+  "gstin": ""
+ },
+ "bill_no": "ST-1041",
+ "bill_date": "2026-12-05",
+ "lines": [
+  {
+   "raw_text": "Fortune tel 1L 12 L x 145",
+   "item": "Fortune tel 1L",
+   "qty": 12,
+   "unit": "L",
+   "rate": 145,
+   "amount": 1740,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Aata chakki 10kg 8 kg x 38",
+   "item": "Aata chakki 10kg",
+   "qty": 8,
+   "unit": "kg",
+   "rate": 38,
+   "amount": 304,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Cheeni 25 kg x 42",
+   "item": "Cheeni",
+   "qty": 25,
+   "unit": "kg",
+   "rate": 42,
+   "amount": 1050,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Toor dal 10 kg x 128",
+   "item": "Toor dal",
+   "qty": 10,
+   "unit": "kg",
+   "rate": 128,
+   "amount": 1280,
+   "confidence": 0.55
+  },
+  {
+   "raw_text": "Chawal basmati 20 kg x 72",
+   "item": "Chawal basmati",
+   "qty": 20,
+   "unit": "kg",
+   "rate": 72,
+   "amount": 1440,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Tata namak 24 pkt x 22",
+   "item": "Tata namak",
+   "qty": 24,
+   "unit": "pkt",
+   "rate": 22,
+   "amount": 528,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Parle-G 48 pkt x 5",
+   "item": "Parle-G",
+   "qty": 48,
+   "unit": "pkt",
+   "rate": 5,
+   "amount": 250,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Lux sabun 36 pc x 28",
+   "item": "Lux sabun",
+   "qty": 36,
+   "unit": "pc",
+   "rate": 28,
+   "amount": 1008,
+   "confidence": 0.92
+  }
+ ],
+ "bill_total": 7590,
+ "paid": null,
+ "overall_confidence": 0.9
+}

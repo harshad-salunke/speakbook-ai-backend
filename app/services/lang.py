@@ -2,8 +2,9 @@
 
 A pack configures the agent for one language: speech locale, TTS locale, script + font,
 direction, yes/no words, and the state(s) where it is spoken (used to order the language
-grid at onboarding). UI strings live in the app (assets/lang/*.json) and are generated for
-missing languages by GET /v1/language-packs/{code} (Gemini translation, cached).
+grid at onboarding). UI strings live in the app (app/lib/utils/strings.dart, hi/mr/en) and
+are generated for other languages by POST /v1/language-packs/{code} (Gemini translation,
+cached under STORAGE_DIR/lang).
 """
 
 from dataclasses import asdict, dataclass, field

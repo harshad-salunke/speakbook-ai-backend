@@ -6,7 +6,7 @@ business can never read or change another's sheets, rows, changes or tasks.
 """
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents import orchestrator, registry
@@ -33,7 +33,7 @@ def _lang(biz: Business) -> str:
 
 # ── agents ────────────────────────────────────────────────────────────────────────────────
 class AgentIn(BaseModel):
-    text: str = ""
+    text: str = Field("", max_length=4000)
     intent: str = ""
     agent: str = ""
     payload: dict = {}
@@ -72,13 +72,18 @@ async def suggestions(user: CurrentUser = Depends(get_current_user), biz: Busine
 
 
 class ProposeIn(BaseModel):
-    text: str
+    text: str = Field("", max_length=1000)
+    # Structured alternative to text, e.g. from the sheet editor:
+    # {"kind": "remove_column" | "update_column" | "delete_sheet" | "add_column" | "add_sheet", "sheet": key, ...}
+    change: dict = {}
 
 
 @router.post("/config/propose")
 async def propose(body: ProposeIn, user: CurrentUser = Depends(get_current_user), biz: Business = Depends(get_business),
                   db: AsyncSession = Depends(get_db)):
-    out = await _run(db, biz, user, intent="config.propose", text=body.text)
+    if not body.text.strip() and not body.change:
+        raise HTTPException(422, "Say what you want to change")
+    out = await _run(db, biz, user, intent="config.propose", text=body.text, payload=body.change)
     if not out["ok"]:
         raise HTTPException(422, out["error"])
     return {"suggestions": out["proposals"]}

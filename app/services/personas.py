@@ -354,6 +354,10 @@ PERSONAS: dict[str, dict] = {
             measure_register(),
             order_register(),
             udhaar_register("payments", t("Payments", "भुगतान", "पेमेंट")),
+            stock_register("materials", t("Materials", "सामग्री", "साहित्य"),
+                           ["material", "materials", "kapda", "fabric", "lining", "सामग्री", "कपड़ा", "कापड"],
+                           ["kapda", "fabric", "lining", "button", "dhaga", "thread", "zip", "lace", "कपड़ा", "धागा",
+                            "बटन", "अस्तर"], icon="inventory_2"),
         ],
         "skills": ["order_slip", "delivery_reminder", "ready_pickup", "pay_reminder", "explain", "pro_reply",
                    "today_summary", "to_english", "to_mine", "thank_you"],
@@ -380,6 +384,13 @@ PERSONAS: dict[str, dict] = {
              "fields": [{"key": "rate", "type": "money", "label": t("Rate / litre", "रेट / लीटर", "दर / लिटर"),
                          "min": 10, "max": 500}],
              "person_required": False, "big_figure": "current_rate"},
+            money_register("milk_sales", t("Milk sales", "दूध बिक्री", "दूध विक्री"),
+                           ["doodh becha", "dudh becha", "milk sale", "milk sold", "दूध बेचा", "दूध बिक्री", "दूध विक्री",
+                            "dairy ko diya", "sangh"], "local_drink"),
+            stock_register("feed", t("Cattle feed", "पशु आहार", "पशुखाद्य"),
+                           ["feed", "pashu aahar", "dana", "khal", "पशु आहार", "दाना", "खल", "पशुखाद्य", "पेंड"],
+                           ["pashu aahar", "feed", "dana", "khal", "bhusa", "mineral", "पशु आहार", "दाना", "खल", "भूसा"],
+                           icon="grass"),
         ],
         "skills": ["farmer_statement", "payment_due", "rate_update", "pro_reply", "explain", "today_summary",
                    "to_english", "to_mine", "make_bill"],
@@ -519,10 +530,12 @@ def build_profile(persona: str, words_answer: str = "") -> dict:
     """Profile JSON for a persona. 'custom' builds registers from the owner's answer to
     "Aap roz kya-kya likhte ho?" (each named thing becomes a money register)."""
     if persona in PERSONAS:
+        from app.services import profiles  # finale capabilities, units, catalog (profiles/*.json)
+
         p = copy.deepcopy(PERSONAS[persona])
         p.pop("keywords", None)
         p["persona"] = persona
-        return p
+        return profiles.enrich(p, persona)
     names = [w.strip() for w in re.split(r",|aur|and|और|आणि|\n", words_answer or "") if w.strip()]
     registers = []
     for i, name in enumerate(names[:6]):

@@ -1,0 +1,51 @@
+{
+ "doc_type": "supplier_bill",
+ "supplier": {
+  "name": "Sharma Traders",
+  "phone": "",
+  "gstin": ""
+ },
+ "bill_no": "ST-1067",
+ "bill_date": "2026-12-07",
+ "lines": [
+  {
+   "raw_text": "Sugar 50 kg x 41",
+   "item": "Sugar",
+   "qty": 50,
+   "unit": "kg",
+   "rate": 41,
+   "amount": 2050,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Mustard oil 10 L x 160",
+   "item": "Mustard oil",
+   "qty": 10,
+   "unit": "L",
+   "rate": 160,
+   "amount": 1600,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Rice 25 kg x 48",
+   "item": "Rice",
+   "qty": 25,
+   "unit": "kg",
+   "rate": 48,
+   "amount": 1200,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Moong dal 5 kg x 110",
+   "item": "Moong dal",
+   "qty": 5,
+   "unit": "kg",
+   "rate": 110,
+   "amount": 550,
+   "confidence": 0.92
+  }
+ ],
+ "bill_total": 5400,
+ "paid": null,
+ "overall_confidence": 0.9
+}

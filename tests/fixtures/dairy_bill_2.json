@@ -1,0 +1,33 @@
+{
+ "doc_type": "supplier_bill",
+ "supplier": {
+  "name": "Kisan Krishi Kendra",
+  "phone": "",
+  "gstin": ""
+ },
+ "bill_no": "KK-23",
+ "bill_date": "2026-12-04",
+ "lines": [
+  {
+   "raw_text": "Khal 200 kg x 32",
+   "item": "Khal",
+   "qty": 200,
+   "unit": "kg",
+   "rate": 32,
+   "amount": 6400,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Bhusa 500 kg x 9",
+   "item": "Bhusa",
+   "qty": 500,
+   "unit": "kg",
+   "rate": 9,
+   "amount": 4500,
+   "confidence": 0.92
+  }
+ ],
+ "bill_total": 10900,
+ "paid": null,
+ "overall_confidence": 0.9
+}

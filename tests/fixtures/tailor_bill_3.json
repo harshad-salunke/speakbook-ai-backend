@@ -1,0 +1,33 @@
+{
+ "doc_type": "supplier_bill",
+ "supplier": {
+  "name": "Mehta Lace House",
+  "phone": "",
+  "gstin": ""
+ },
+ "bill_no": "ML-12",
+ "bill_date": "2026-12-06",
+ "lines": [
+  {
+   "raw_text": "Lace border 60 m x 18",
+   "item": "Lace border",
+   "qty": 60,
+   "unit": "m",
+   "rate": 18,
+   "amount": 1080,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Lining 20 m x 45",
+   "item": "Lining",
+   "qty": 20,
+   "unit": "m",
+   "rate": 45,
+   "amount": 900,
+   "confidence": 0.92
+  }
+ ],
+ "bill_total": 1980,
+ "paid": null,
+ "overall_confidence": 0.9
+}

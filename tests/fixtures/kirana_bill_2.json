@@ -1,0 +1,42 @@
+{
+ "doc_type": "supplier_bill",
+ "supplier": {
+  "name": "Gupta Wholesale",
+  "phone": "",
+  "gstin": ""
+ },
+ "bill_no": "GW-552",
+ "bill_date": "2026-12-06",
+ "lines": [
+  {
+   "raw_text": "Ghee 1kg 6 kg x 560",
+   "item": "Ghee 1kg",
+   "qty": 6,
+   "unit": "kg",
+   "rate": 560,
+   "amount": 3360,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Chai patti 250g 20 pkt x 95",
+   "item": "Chai patti 250g",
+   "qty": 20,
+   "unit": "pkt",
+   "rate": 95,
+   "amount": 1900,
+   "confidence": 0.92
+  },
+  {
+   "raw_text": "Biscuit Marie 30 pkt x 20",
+   "item": "Biscuit Marie",
+   "qty": 30,
+   "unit": "pkt",
+   "rate": 20,
+   "amount": 600,
+   "confidence": 0.92
+  }
+ ],
+ "bill_total": 5860,
+ "paid": null,
+ "overall_confidence": 0.9
+}

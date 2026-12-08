@@ -8,9 +8,10 @@ business are never visible to another.
 import re
 from datetime import date, datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import now_ist
 from app.models import Business, Person, Register, Sheet, SheetRow
 from app.services import catalog, store
 from app.services.calc import IST
@@ -67,14 +68,16 @@ async def configure(db: AsyncSession, biz: Business, modules: list[str] | None =
     are never touched; only missing ones are added. Runs at onboarding and, for businesses made
     before the platform existed, on first use."""
     existing = await sheets(db, biz)
-    if (biz.profile_json or {}).get("platform_version") == PLATFORM_VERSION and existing and modules is None:
+    regs = await store.registers(db, biz)
+    have = {s.key for s in existing}
+    configured = (biz.profile_json or {}).get("platform_version") == PLATFORM_VERSION and existing
+    # A register added by voice after setup still needs its register-view sheet (gap G4).
+    if configured and modules is None and all(r.key in have for r in regs):
         return existing
     mods = catalog.resolve_modules(modules if modules is not None
                                    else active_modules(biz) or catalog.business_type(biz.persona)["essential"])
-    have = {s.key for s in existing}
     pos = max([s.position for s in existing], default=-1) + 1
     added: list[Sheet] = []
-    regs = await store.registers(db, biz)
     for reg in regs:  # every voice register is also a sheet
         if reg.key in have:
             continue
@@ -324,7 +327,7 @@ def _iso(d: datetime | None) -> str:
     if d is None:
         return ""
     if d.tzinfo is None:
-        d = d.replace(tzinfo=timezone.utc)
+        d = d.replace(tzinfo=IST)
     return d.astimezone(IST).isoformat()
 
 
@@ -368,7 +371,7 @@ async def update_row(db: AsyncSession, biz: Business, sheet: Sheet, row_id: str,
         if c.get("required") and not merged.get(c["key"]):
             raise SheetError(f"'{title_in(c['title'], 'en')}' is required")
     row.values_json = merged
-    row.updated_at = datetime.now(timezone.utc)
+    row.updated_at = now_ist()
     await db.commit()
     return {"id": row.id, "values": merged}
 
@@ -379,7 +382,7 @@ async def delete_row(db: AsyncSession, biz: Business, sheet: Sheet, row_id: str)
     row = await db.get(SheetRow, row_id)
     if row is None or row.business_id != biz.id or row.sheet_id != sheet.id:
         raise SheetError("Row not found")
-    row.deleted_at = datetime.now(timezone.utc)
+    row.deleted_at = now_ist()
     await db.commit()
 
 
@@ -424,3 +427,118 @@ async def apply_enable_module(db: AsyncSession, biz: Business, module: str) -> l
     if module not in catalog.MODULES:
         raise SheetError(f"Unknown module '{module}'")
     return await configure(db, biz, [*active_modules(biz), module])
+
+
+# ── removing and editing (owner-approved config changes) ──────────────────────────────────
+EDITABLE_COLUMN_FIELDS = ("title", "type", "options", "required", "min", "max", "target")
+
+
+async def _table_sheet(db: AsyncSession, biz: Business, sheet_key: str) -> tuple[Sheet, list[Sheet]]:
+    existing = await sheets(db, biz)
+    s = next((x for x in existing if x.key == sheet_key), None)
+    if s is None:
+        raise SheetError(f"No sheet '{sheet_key}'")
+    if s.source != "table":
+        raise SheetError("Only table sheets can be changed this way; registers change by voice")
+    return s, existing
+
+
+def _column(s: Sheet, key: str) -> dict:
+    col = next((c for c in s.columns_json or [] if c["key"] == key), None)
+    if col is None:
+        raise SheetError(f"No column '{key}' in this sheet")
+    return col
+
+
+async def check_remove_column(db: AsyncSession, biz: Business, sheet_key: str, column_key: str) -> Sheet:
+    s, _ = await _table_sheet(db, biz, sheet_key)
+    _column(s, column_key)
+    rest = [c for c in s.columns_json if c["key"] != column_key]
+    if not rest:
+        raise SheetError("A sheet needs at least one column")
+    if not any(c["type"] in ("text", "date") for c in rest):
+        raise SheetError("This is the column that names the rows; it can't be removed")
+    return s
+
+
+async def apply_remove_column(db: AsyncSession, biz: Business, sheet_key: str, column_key: str) -> Sheet:
+    """Drops the column from the sheet. Row values stay stored (hidden), so adding the
+    column back with the same key shows them again."""
+    s = await check_remove_column(db, biz, sheet_key, column_key)
+    s.columns_json = [c for c in s.columns_json if c["key"] != column_key]
+    await db.commit()
+    return s
+
+
+async def check_update_column(db: AsyncSession, biz: Business, sheet_key: str, column_key: str,
+                              changes: dict) -> tuple[Sheet, dict, dict[str, object]]:
+    """Validate an edit and every live row against it. Returns the sheet, the new column and
+    the converted value per row id (only rows whose value changes)."""
+    s, existing = await _table_sheet(db, biz, sheet_key)
+    old = _column(s, column_key)
+    unknown = [k for k in changes if k not in EDITABLE_COLUMN_FIELDS]
+    if unknown:
+        raise SheetError(f"Can't change: {', '.join(unknown)}")
+    if not changes:
+        raise SheetError("Nothing to change")
+    merged = {**{k: v for k, v in old.items() if k != "readonly"}, **changes, "key": column_key}
+    if merged.get("type") != "enum":
+        merged.pop("options", None)
+    if merged.get("type") not in ("number", "money"):
+        merged.pop("min", None)
+        merged.pop("max", None)
+    if merged.get("type") != "link":
+        merged.pop("target", None)
+    new = validate_column(merged, {x.key for x in existing if x.id != s.id})
+    rest = [c if c["key"] != column_key else new for c in s.columns_json]
+    if not any(c["type"] in ("text", "date") for c in rest):
+        raise SheetError("The sheet needs at least one text or date column to name its rows")
+    probe = Sheet(business_id=s.business_id, key=s.key, title=s.title, source="table", columns_json=[new])
+    converted: dict[str, object] = {}
+    bad = 0
+    for r in await table_rows(db, s):
+        v = (r.values_json or {}).get(column_key)
+        if v is None or (isinstance(v, str) and not v.strip()):
+            if new.get("required"):
+                bad += 1
+            continue
+        try:
+            clean = await validate_row(db, biz, probe, {column_key: v}, partial=True)
+        except SheetError:
+            bad += 1
+            continue
+        if clean.get(column_key) != v:
+            converted[r.id] = clean.get(column_key)
+    if bad:
+        raise SheetError(f"{bad} row(s) don't fit the new column; fix them first")
+    return s, new, converted
+
+
+async def apply_update_column(db: AsyncSession, biz: Business, sheet_key: str, column_key: str, changes: dict) -> Sheet:
+    s, new, converted = await check_update_column(db, biz, sheet_key, column_key, changes)
+    s.columns_json = [c if c["key"] != column_key else new for c in s.columns_json]
+    if converted:
+        for r in await table_rows(db, s):
+            if r.id in converted:
+                r.values_json = {**(r.values_json or {}), column_key: converted[r.id]}
+                r.updated_at = now_ist()
+    await db.commit()
+    return s
+
+
+async def check_delete_sheet(db: AsyncSession, biz: Business, sheet_key: str) -> tuple[Sheet, int]:
+    s, existing = await _table_sheet(db, biz, sheet_key)
+    linked = [x for x in existing if x.id != s.id
+              and any(c["type"] == "link" and c.get("target") == s.key for c in x.columns_json or [])]
+    if linked:
+        raise SheetError(f"'{title_in(linked[0].title, 'en')}' links to this sheet; change that first")
+    return s, len(await table_rows(db, s))
+
+
+async def apply_delete_sheet(db: AsyncSession, biz: Business, sheet_key: str) -> int:
+    """Deletes the sheet and its rows. Returns how many live rows went with it."""
+    s, rows = await check_delete_sheet(db, biz, sheet_key)
+    await db.execute(delete(SheetRow).where(SheetRow.sheet_id == s.id, SheetRow.business_id == biz.id))
+    await db.delete(s)
+    await db.commit()
+    return rows

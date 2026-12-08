@@ -16,7 +16,7 @@ import re
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Business, Conversation, Skill
-from app.services import ai, brain, gemini, rules, skills_engine, store, tools, turnctx
+from app.services import ai, brain, finale_voice, gemini, inventory, react, rules, skills_engine, store, tools, turnctx
 from app.services.lang import is_no, is_yes
 from app.services.messages import ALL_WORD, NEW_WORD, base_lang, say, word
 from app.services.numbers import fmt_money, numbers_in
@@ -30,16 +30,21 @@ EXPLAIN_PHRASES = ["samjhao", "samjha do", "samjhaao", "explain", "matlab kya", 
                    "kya keh raha", "समझाओ", "समझा दो", "मतलब", "समजाव", "समजावून", "अर्थ सांग", "what does this"]
 TRANSLATE_EN = ["english mein", "english me", "angrezi mein", "in english", "translate", "अंग्रेज़ी में",
                 "अंग्रेजी में", "इंग्रजीत", "इंग्रजी मध्ये"]
+# "is this in stock?" about a message on screen: the ReAct order check (rules version without AI).
+ORDER_CHECK = ["stock", "available", "hai kya", "he kya", "hai ki nahi", "check karo", "check kar", "confirm karo",
+               "maal hai", "स्टॉक", "उपलब्ध", "है क्या", "है कि नहीं", "माल है", "आहे का", "शिल्लक आहे"]
 TRANSLATE_MINE = ["hindi mein batao", "marathi mein", "meri bhasha", "हिंदी में बताओ", "मराठीत सांग"]
 DAY_WORDS = ["din", "day", "daily", "दिन", "दिवस", "रोज"]
 HOUR_WORDS = ["ghanta", "ghante", "hour", "hourly", "घंटे", "घंटा", "तास"]
 CREDIT_ANSWERS = ["udhaar", "udhar", "credit", "baaki", "उधार", "उधारी", "बाकी", "khate"]
+DOC_TURNS = {"document", "bill", "statement", "labour_bill", "ask_price", "ask_bill_paid", "quote_to_bill", "say_again",
+             "not_understood", "ask_person", "ask_items", "confirm_activity"}
 PAID_ANSWERS = ["paise mile", "mile", "mila", "paid", "cash", "nakad", "jama", "मिले", "मिळाले", "नकद", "रोख", "जमा"]
 
 
 async def handle_turn(db: AsyncSession, biz: Business, user_id: str, req: dict) -> dict:
     ctx = req.get("context") or {}
-    session_id, session = turnctx.get_session(req.get("session_id") or "")
+    session_id, session = await turnctx.open_session(db, biz.id, req.get("session_id") or "")
     c = await turnctx.load(db, biz, user_id, ctx, session,
                            source="bubble" if ctx.get("surface") == "bubble" else "voice")
     text = (req.get("transcript") or "").strip()
@@ -51,11 +56,14 @@ async def handle_turn(db: AsyncSession, biz: Business, user_id: str, req: dict) 
     except gemini.AiKeyNotSet:
         out = Out("ai_off", speak_text=say("ai_off", c.lang), ok=False)
     out = await finalize(c, out)
+    if not out.document and out.intent not in DOC_TURNS and not (session.get("pending") or {}).get("doc_id"):
+        session["doc"] = None  # an unrelated turn ends voice editing of the last bill
     answer = out.type_text or out.speak_text
     if answer and out.intent not in ("say_again", "offline", "ai_off", "ai_busy", "not_understood", "cancelled"):
         session["last_answer"] = answer
     session["history"] = (session["history"] + [{"said": text or req.get("action"), "intent": out.intent,
                                                  "reply": out.speak_text or out.type_text}])[-5:]
+    await turnctx.save_session(db, biz.id, session_id, session)
     # Screen text is used for this turn only: the log keeps the app type, never box/clipboard text.
     db.add(Conversation(business_id=biz.id, session_id=session_id,
                         turn_json={"said": text, "intent": out.intent, "reply": out.speak_text, "mode": out.output_mode},
@@ -122,6 +130,10 @@ async def handle_action(c: C, act: str, value: str, spoken: str) -> Out:
         return await skills_engine.run_skill(c, skill, spoken)
     if act == "query":
         return await handle_text(c, value)
+    if act in ("doc_final", "print", "share") and value:
+        from app.services import docflow
+        doc = await docflow.finalize(c, await docflow.get(c, value), act)
+        return docflow.doc_card(c, doc, docflow.ready_text(c, doc))
     return Out("noop")
 
 
@@ -129,6 +141,7 @@ async def handle_action(c: C, act: str, value: str, spoken: str) -> Out:
 async def handle_text(c: C, text: str) -> Out:
     if not text:
         return Out("say_again", speak_text=say("say_again", c.lang), reopen_mic=6)
+    c.extra["said"] = text
     pending = c.session.get("pending")
     if pending:
         out = await resolve_pending(c, pending, text)
@@ -137,6 +150,12 @@ async def handle_text(c: C, text: str) -> Out:
         c.session["pending"] = None  # not an answer: treat as a fresh command
 
     norm = text.lower()
+
+    # A voice edit of the bill that is open ("tel 2 litre karo"), finalising it, or the screen
+    # image the bubble just captured: follow-ups of this conversation, like pending answers.
+    fx = await finale_voice.before_plan(c, text)
+    if fx is not None:
+        return fx
 
     # The AI understands every request — entries, questions, skills, screen text, small talk.
     # No keyword shortcuts in front of it: the owner's skills (with their trigger phrases) are
@@ -153,6 +172,13 @@ async def handle_text(c: C, text: str) -> Out:
         msg = say("ai_busy", c.lang)
         return Out("ai_busy", speak_text=msg, card={"title": msg, "tone": "alert"}, reopen_mic=6, ok=False)
 
+    # Finale requests without AI: bill agent, stock correction, galla, schemes, reminders...
+    fx = await finale_voice.rules(c, text)
+    if fx is not None:
+        return fx
+
+    if (c.ctx.incoming or c.ctx.selected_text or c.ctx.box_text) and has_phrase(norm, ORDER_CHECK)             and c.kinds("quantity"):
+        return await react.offline_order_check(c, c.lang, text)
     if has_phrase(norm, EXPLAIN_PHRASES):
         return await skills_engine.explain_text(c)
     if has_phrase(norm, TRANSLATE_EN):
@@ -261,6 +287,7 @@ async def _entries(c: C, intents: list[Intent]) -> Out:
             if not person and (d.needs_person or it.person_is_context):
                 missing = missing if missing is not None else len(items)
             items.append(tools.serialize(d, person))
+    await finale_voice.attach_site(c, c.extra.get("said") or intents[0].text or "", items)
     if missing is not None:
         reg = c.reg_by_id(items[missing]["register_id"])
         return await tools.ask_person(c, {"type": "entries", "items": items, "missing": missing}, reg,
@@ -329,6 +356,8 @@ async def resolve_pending(c: C, p: dict | None, text: str) -> Out | None:
         return None
     slot = p.get("slot")
     ptype = p.get("type")
+    if str(ptype or "").startswith("fx_"):
+        return await finale_voice.resolve(c, p, text)
     yes, no = is_yes(text), is_no(text)
 
     if slot in ("confirm", "pdf"):
@@ -344,6 +373,10 @@ async def resolve_pending(c: C, p: dict | None, text: str) -> Out | None:
         if ptype == "log_order":
             c.session["pending"] = None
             return await skills_engine.log_order(c, p)
+        if ptype == "remove_register":
+            return await tools.archive_register(c, p)
+        if ptype == "react_order":
+            return await react.save_order(c, p)
         return None
 
     if slot == "person":
@@ -495,6 +528,9 @@ async def gemini_fallback(c: C, text: str) -> Out:
 async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
     """Run one planned tool. Every number shown or saved is computed here, not by the model."""
     log.info("tool=%s", name)
+    fx = await finale_voice.dispatch(c, name, args if isinstance(args, dict) else {}, text)
+    if fx is not None:
+        return fx
     person = args.get("person")
     if not isinstance(person, str):
         person = None
@@ -513,6 +549,10 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
             if reg.kind == "collection":
                 delta = -amount
             values = {k: v for k, v in (e.get("values") or {}).items() if isinstance(v, (str, int, float, bool))}
+            if reg.kind == "quantity":
+                # "biscuit, price 10, quantity 50": the price may arrive as price/mrp/amount; it is
+                # the register's `rate` (price of one unit) and must never be dropped.
+                values = inventory.normalize_stock_values(values)
             for key, val in values.items():
                 if isinstance(val, (int, float)):
                     prob = rules.check_range(reg, key, float(val))
@@ -526,11 +566,21 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
             # A number the owner did not say is the only reason to ask before saving.
             said_nums = set(numbers_in(text))
             heard = (not amount or amount in said_nums) and all(
-                v in said_nums for v in values.values() if isinstance(v, (int, float)) and not isinstance(v, bool))
+                abs(v) in said_nums for v in values.values() if isinstance(v, (int, float)) and not isinstance(v, bool))
+            if reg.kind == "quantity":
+                qty = abs(float(values.get("qty") or 0))
+                rate = float(values.get("rate") or 0)
+                if not rate and amount and qty and amount != qty:
+                    # Only a total was said ("50 biscuit 500 ka"): price per unit = total ÷ qty.
+                    values["rate"] = round(amount / qty, 2)
+                elif rate and qty and not amount:
+                    amount = round(qty * rate, 2)
+                delta = 0.0
             items.append({"register_id": reg.id, "person": p_name or (c.ctx.chat_title if is_ctx else None),
                           "amount": amount, "delta": delta, "values": values, "confidence": 0.95 if heard else 0.4})
         if not items:
             return Out("not_understood", speak_text=say("not_understood", c.lang), reopen_mic=6)
+        await finale_voice.attach_site(c, text, items)
         return await tools.propose_entries(c, items, spoken_check=True)
     if name == "get_balance":
         return await tools.get_balance(c, person, is_ctx)
@@ -572,6 +622,8 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
                                                          Skill.key == args.get("skill", "")))).scalar_one_or_none()
         if skill:
             return await skills_engine.run_skill(c, skill, "")
+    if name == "react":
+        return await react.run(c, str(args.get("goal") or text), text, lang)
     if name == "ask_followup":
         q = args.get("question") or say("say_again", c.lang)
         c.session["pending"] = {"type": "ai_followup", "slot": "free", "original": text}

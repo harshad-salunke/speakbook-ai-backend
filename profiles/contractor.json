@@ -1,0 +1,37 @@
+{
+  "persona": "contractor",
+  "active": true,
+  "capabilities": {
+    "stock": true, "purchase_scan": true, "sale_deducts_stock": false, "customer_credit": true,
+    "supplier_payable": true, "orders_with_measurements": false, "labour_attendance": true,
+    "sites": true, "milk_collection": false, "quotation": true, "appointments": false
+  },
+  "business_tab": {"key": "sites", "icon": "construction", "label": {"en": "Sites", "hi": "साइट", "mr": "साइट"}},
+  "words": {
+    "customer": {"en": "Client", "hi": "क्लाइंट / पार्टी", "mr": "क्लायंट / पार्टी"},
+    "supplier": {"en": "Material supplier", "hi": "माल सप्लायर", "mr": "माल पुरवठादार"},
+    "inventory": {"en": "Site material", "hi": "साइट का माल", "mr": "साइटवरील माल"}
+  },
+  "people_roles": ["client", "supplier", "worker"],
+  "doc_kinds": ["quotation", "client_bill", "labour_bill"],
+  "default_doc": "client_bill",
+  "stock_register": "material",
+  "stock_out_on": "usage",
+  "default_wage": 600,
+  "catalog": [
+    {"name": "cement", "aliases": ["sement", "सीमेंट", "सिमेंट", "ultratech", "acc cement", "ambuja"], "unit": "bag", "category": "material"},
+    {"name": "reti", "aliases": ["sand", "ret", "रेत", "वाळू", "balu"], "unit": "brass", "category": "material"},
+    {"name": "sariya", "aliases": ["saria", "steel", "tmt", "सरिया", "सळई", "rod"], "unit": "kg", "category": "material"},
+    {"name": "eent", "aliases": ["int", "bricks", "brick", "ईंट", "वीट", "विटा"], "unit": "pc", "category": "material"},
+    {"name": "gitti", "aliases": ["khadi", "aggregate", "गिट्टी", "खडी"], "unit": "brass", "category": "material"},
+    {"name": "tiles", "aliases": ["tile", "टाइल्स", "फरशी"], "unit": "box", "category": "finishing"},
+    {"name": "pipe", "aliases": ["pvc pipe", "पाइप"], "unit": "pc", "category": "plumbing"}
+  ],
+  "validation": {"qty": [0.01, 100000], "rate": [0, 1000000], "line_amount": [0, 50000000]},
+  "insight_rules": ["wages_due", "site_material_low", "collect", "supplier_due", "scheme"],
+  "examples": {
+    "hi": ["आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा", "40 बोरी सीमेंट साइट पे आया", "इस हफ्ते का लेबर बिल", "पाटिल जी का कोटेशन बनाओ"],
+    "mr": ["आज कोथरूडला 12 मजूर आले, सिमेंट 10 गोणी लागले", "या आठवड्याचे मजुरी बिल"],
+    "en": ["Aaj Kothrud pe 12 mazdoor aaye, cement 10 bori laga", "Is hafte ka labour bill", "Patil ji ka quotation banao"]
+  }
+}

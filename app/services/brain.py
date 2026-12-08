@@ -18,7 +18,7 @@ import logging
 from dataclasses import dataclass, field
 
 from app.core.config import get_settings
-from app.services import gemini
+from app.services import calc, gemini, store
 from app.services.lang import all_packs, pack
 from app.services.turnctx import C
 
@@ -33,10 +33,18 @@ TOOLS (pick exactly one):
     (0 if none). flow: credit = person took goods/money on credit (owes us more), in = person paid
     us, out = we paid the person, none = no money moved (measurements, attendance, stock...).
     values = the register's other fields by their KEY, e.g. {"chest": 34} or {"item": "rice", "qty": 5}.
+    STOCK (a quantity register): values = {"item", "qty", "unit", "rate"} where rate = the price of
+    ONE unit the owner said ("biscuit 50 packet, price 10" -> {"item":"biscuit","qty":50,
+    "unit":"packet","rate":10}, amount 0). If the owner said only a total for all units ("50
+    biscuit 500 ka"), put it in amount and leave rate out. qty is NEGATIVE when stock was sold,
+    used or went out, positive when it came in. Never drop a price the owner said.
 - get_balance {person}                 how much one person owes / is owed.
 - pending_list {payable: bool}         who owes us (payable=false) / whom we owe (true).
 - get_totals {register|null, period}   totals; period: today|yesterday|week|month|all.
-- make_bill {person, items:[{name, qty, unit, price}], paid}   price only if the owner said it.
+- make_bill {person, items:[{name, qty, unit, price}], paid}   An invoice / bill for a customer
+    (also a walk-in customer: person null). Use the STOCK ITEMS spelling for each item. price
+    only if the owner said it, else null: the price is taken from the stock automatically and the
+    sold quantity leaves the stock. "Ramesh ko 2 biscuit aur 1 kilo cheeni ka bill" -> make_bill.
 - statement {person, period}           account statement PDF for a person.
 - labour_bill {person, period}         labour/salary bill PDF.
 - undo_last {}                         remove the last saved entry.
@@ -50,6 +58,10 @@ TOOLS (pick exactly one):
     it, to type in the box) | rewrite (improve / make professional the owner's own draft in the box)
     | summarize | say_again (repeat SpeakBook's own answer, e.g. in another language).
     instruction = the owner's request restated in English.
+- react {goal}                         SEVERAL steps over business data, e.g. a customer's order in
+    the chat: explain it, check the stock of each item (or a balance), then answer and/or draft
+    the reply. goal = the owner's request restated in English. Use it only when one tool is not
+    enough; it reads data, never saves or sends.
 - ask_followup {question, options}     ONE short question when something essential is missing.
 - answer {text}                        small talk / general help that needs no business data
                                        (never state amounts or counts here).
@@ -68,6 +80,11 @@ HOW TO THINK:
   "मराठीत सांग" -> mr). If they do not ask, use the language they spoke in (Hinglish = hi), else
   the business's primary language. Text typed into the box keeps the language of that chat
   unless a translation was asked.
+- A customer's message on screen that asks for items, availability, prices or dues ("5 kilo
+  aata bhej do", "tel hai kya?", "kitna baaki hai?"), when the owner asks what it says, whether
+  we have it, or what to answer: use react. It reads the message, checks STOCK ITEMS / balances
+  in the books and drafts a reply. Use text_task only for pure language work (read, translate,
+  explain a message that needs no business data).
 - Prefer acting over asking. Ask only when an entry has no person or a required number is missing.
 - Never invent numbers, dates, prices or promises.
 Return ONLY the JSON object.
@@ -93,20 +110,40 @@ def _profile(c: C) -> dict:
             "languages": c.langs, "registers": regs, "people": [p.name for p in c.people[:60]]}
 
 
+async def stock_items(c: C, limit: int = 40) -> list[str]:
+    """Item names the shop actually keeps (with their level), so the planner knows that a
+    message naming them is about stock."""
+    out: list[str] = []
+    for reg in c.kinds("quantity"):
+        rows = [store.as_dict(e) for e in await store.entries(c.db, c.biz.id, [reg.id], limit=500)]
+        prices = {str(k).lower(): v for k, v in ((reg.settings or {}).get("prices") or {}).items()}
+        for item, lv in calc.stock_levels(rows).items():
+            price = prices.get(item) or lv.get("rate")
+            label = f"{lv['qty']:g} {lv.get('unit') or ''}".strip() + (f", ₹{float(price):g} each" if price else "")
+            out.append(f"{item} ({label})")
+    return out[:limit]
+
+
 def _screen(c: C) -> dict:
     x = c.ctx
     s = {"surface": x.surface, "app": x.app_type or x.app, "chat_with": x.chat_title,
          "message_box": x.box_text[:1500] if x.box_focused or x.box_text else "",
          "can_type_into_box": x.can_type, "selected": x.selected_text[:1500],
-         "last_message": x.last_message[:1500], "clipboard": x.clipboard[:600]}
+         "last_message": x.last_message[:1500], "clipboard": x.clipboard[:600],
+         "visible_text": x.visible_text[:2500], "has_image": bool(x.image_id)}
     return {k: v for k, v in s.items() if v not in ("", None, False)}
 
 
 async def plan(c: C, said: str, skills: list[dict]) -> Plan:
+    if not settings.ai_enabled:
+        raise gemini.AiKeyNotSet("AI key not set")  # before any work: the rules engine takes over
     codes = ", ".join(f"{p['code']}={p['name']}" for p in all_packs())
     history = [{"owner": h.get("said"), "speakbook": h.get("reply")} for h in c.session.get("history", [])[-5:]]
+    profile = _profile(c)
+    if c.kinds("quantity"):
+        profile["stock_items"] = await stock_items(c)
     prompt = (
-        f"PROFILE: {json.dumps(_profile(c), ensure_ascii=False)}\n"
+        f"PROFILE: {json.dumps(profile, ensure_ascii=False)}\n"
         f"SKILLS: {json.dumps(skills, ensure_ascii=False)}\n"
         f"SCREEN: {json.dumps(_screen(c), ensure_ascii=False)}\n"
         f"CONVERSATION SO FAR: {json.dumps(history, ensure_ascii=False)[:2500]}\n"
@@ -115,8 +152,13 @@ async def plan(c: C, said: str, skills: list[dict]) -> Plan:
         'Return {"understood": what the owner wants, in English, "reply_language": code, '
         '"tool": name, "args": {...}}'
     )
+    from app.services import finale_voice  # the finale tools (bill agent, stock, screen, Paisa, Yojana)
+
     system = ("You are the planner of SpeakBook, a voice assistant that keeps the books of a small "
-              "Indian business and helps the owner with messages on their phone. " + TOOLS_DOC + RULES)
+              "Indian business and helps the owner with messages on their phone. " + TOOLS_DOC
+              + finale_voice.TOOLS_DOC + RULES)
+    if c.session.get("doc"):
+        system += "\nA bill is open on the owner's screen: a change to it is edit_document."
     data = None
     try:
         data = await gemini.json_call(system, prompt, max_tokens=1200)

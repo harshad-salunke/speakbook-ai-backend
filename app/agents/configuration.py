@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
+from app.core.clock import now_ist
 from app.agents.base import Agent, AgentContext, AgentRequest, AgentResult
 from app.agents.registry import register
 from app.models import ConfigChange, Conversation, Entry
@@ -27,6 +28,24 @@ _ADD_COLUMN = re.compile(
 _NEW_SHEET = re.compile(
     r"(?:new|naya|nayi|नया|नवीन|create|make|banao)\s+(?:sheet|register|शीट)\s*(?:banao|बनाओ|for|:)?\s*['\"]?"
     r"(?P<name>[\w\s]+?)['\"]?(?:\s+(?:with(?:\s+columns?)?|columns?|jisme|जिसमें)\s*:?\s*(?P<cols>.+))?$", re.IGNORECASE)
+
+
+_REMOVE_WORDS = r"(?:remove|delete|drop|hatao|hata\s+do|nikalo|हटाओ|हटा\s+दो|काढा)"
+_COL_WORDS = r"(?:column|field|कॉलम)"
+_SHEET_NAME = r"(?:the\s+)?['\"]?(?P<sheet>[\w\s]+?)['\"]?(?:\s+sheet)?"
+_REMOVE_COLUMN = re.compile(
+    rf"{_REMOVE_WORDS}\s+(?:the\s+)?{_COL_WORDS}\s+['\"]?(?P<col>[\w\s]+?)['\"]?\s+(?:from|se|से|मधून)\s+"
+    rf"{_SHEET_NAME}\s*$", re.IGNORECASE)
+_DELETE_SHEET = re.compile(
+    rf"(?:{_REMOVE_WORDS}\s+(?:the\s+)?(?:sheet|शीट)\s+['\"]?(?P<a>[\w\s]+?)['\"]?"
+    rf"|['\"]?(?P<b>[\w\s]+?)['\"]?\s+(?:sheet|शीट)\s+{_REMOVE_WORDS})\s*$", re.IGNORECASE)
+_RENAME_COLUMN = re.compile(
+    rf"rename\s+(?:the\s+)?{_COL_WORDS}\s+['\"]?(?P<col>[\w\s]+?)['\"]?\s+(?:in|of)\s+{_SHEET_NAME}\s+to\s+"
+    r"['\"]?(?P<new>[\w\s]+?)['\"]?\s*$", re.IGNORECASE)
+_RETYPE_COLUMN = re.compile(
+    rf"(?:change|make|set)\s+(?:the\s+)?{_COL_WORDS}\s+['\"]?(?P<col>[\w\s]+?)['\"]?\s+(?:in|of)\s+{_SHEET_NAME}\s+"
+    r"(?:to|into)\s+(?:a\s+)?(?P<type>text|number|money|date|phone|bool)(?:\s+column)?\s*$", re.IGNORECASE)
+CHANGE_KINDS = ("enable_module", "add_sheet", "add_column", "remove_column", "update_column", "delete_sheet")
 
 
 def slug(s: str) -> str:
@@ -65,7 +84,10 @@ class ConfigurationAgent(Agent):
                                speak_text=_tx(ctx.lang, len(props)))
         if intent == "config.propose":
             try:
-                props = await self.propose(ctx, req.text)
+                if req.payload.get("kind"):
+                    props = await self.propose_structured(ctx, req.payload)
+                else:
+                    props = await self.propose(ctx, req.text)
             except sheet_svc.SheetError as e:
                 return AgentResult(self.name, intent, ok=False, error=str(e), speak_text=str(e))
             return AgentResult(self.name, intent, proposals=props, needs_approval=bool(props),
@@ -135,6 +157,9 @@ class ConfigurationAgent(Agent):
         text = (text or "").strip()
         if not text:
             raise sheet_svc.SheetError("Say what you want to track")
+        edit = await self._propose_edit(ctx, text, existing)
+        if edit is not None:
+            return edit
         m = _ADD_COLUMN.search(text)
         if m:
             sheet = _find_sheet(existing, m.group("sheet"), ctx.lang)
@@ -166,6 +191,78 @@ class ConfigurationAgent(Agent):
             return [change_json(ch, ctx.lang)]
         return [change_json(await self._propose_sheet(ctx, spec.get("sheet") or spec, keys, spec.get("reason") or text),
                             ctx.lang)]
+
+    async def _propose_edit(self, ctx: AgentContext, text: str, existing) -> list[dict] | None:
+        """Remove a column, delete a sheet, rename or retype a column, from the owner's words."""
+        m = _REMOVE_COLUMN.search(text)
+        if m:
+            sheet = _require_sheet(existing, m.group("sheet"), ctx.lang)
+            col = _require_column(sheet, m.group("col"), ctx.lang)
+            return await self.propose_structured(ctx, {"kind": "remove_column", "sheet": sheet.key, "column": col["key"]})
+        m = _RENAME_COLUMN.search(text)
+        if m:
+            sheet = _require_sheet(existing, m.group("sheet"), ctx.lang)
+            col = _require_column(sheet, m.group("col"), ctx.lang)
+            new = m.group("new").strip()
+            return await self.propose_structured(ctx, {"kind": "update_column", "sheet": sheet.key, "column": col["key"],
+                                                       "changes": {"title": {**col["title"], ctx.lang: new, "en": new}}})
+        m = _RETYPE_COLUMN.search(text)
+        if m:
+            sheet = _require_sheet(existing, m.group("sheet"), ctx.lang)
+            col = _require_column(sheet, m.group("col"), ctx.lang)
+            return await self.propose_structured(ctx, {"kind": "update_column", "sheet": sheet.key, "column": col["key"],
+                                                       "changes": {"type": m.group("type").lower()}})
+        m = _DELETE_SHEET.search(text)
+        if m:
+            sheet = _require_sheet(existing, m.group("a") or m.group("b"), ctx.lang)
+            return await self.propose_structured(ctx, {"kind": "delete_sheet", "sheet": sheet.key})
+        return None
+
+    async def propose_structured(self, ctx: AgentContext, p: dict) -> list[dict]:
+        """A change described as data (from the app's sheet editor or the text parser above).
+        Dry-run validated now; validated again when the owner approves it."""
+        kind = str(p.get("kind") or "")
+        sheet_key = str(p.get("sheet") or "")
+        if kind == "remove_column":
+            col_key = str(p.get("column") or "")
+            s = await sheet_svc.check_remove_column(ctx.db, ctx.biz, sheet_key, col_key)
+            col = sheet_svc._column(s, col_key)
+            reason = title_in(t("Remove '{c}' from {s}. Saved values stay hidden and come back if it is added again.",
+                                "{s} से '{c}' हटाएँ। पुरानी वैल्यू छिपी रहेंगी, फिर जोड़ने पर वापस आएँगी।",
+                                "{s} मधून '{c}' काढा. जुन्या नोंदी लपतील, पुन्हा जोडल्यास परत येतील."), ctx.lang)
+            payload = {"sheet": sheet_key, "column": col_key}
+            reason = reason.format(c=title_in(col["title"], ctx.lang), s=title_in(s.title, ctx.lang))
+        elif kind == "update_column":
+            col_key = str(p.get("column") or "")
+            changes = p.get("changes") or {}
+            if not isinstance(changes, dict):
+                raise sheet_svc.SheetError("Changes must be an object")
+            s, new, converted = await sheet_svc.check_update_column(ctx.db, ctx.biz, sheet_key, col_key, changes)
+            payload = {"sheet": sheet_key, "column": col_key, "changes": changes}
+            reason = title_in(t("Change '{c}' in {s}", "{s} में '{c}' बदलें", "{s} मध्ये '{c}' बदला"), ctx.lang).format(
+                c=title_in(new["title"], ctx.lang), s=title_in(s.title, ctx.lang))
+            if converted:
+                reason += f" ({len(converted)} row(s) converted)"
+        elif kind == "delete_sheet":
+            s, rows = await sheet_svc.check_delete_sheet(ctx.db, ctx.biz, sheet_key)
+            payload = {"sheet": sheet_key}
+            reason = title_in(t("Delete sheet {s} and its {n} row(s).", "शीट {s} और उसकी {n} लाइनें हटाएँ।",
+                                "शीट {s} आणि तिच्या {n} ओळी काढा."), ctx.lang).format(s=title_in(s.title, ctx.lang), n=rows)
+        elif kind == "add_column":
+            existing = await ctx.sheets()
+            sheet_svc.validate_column(p.get("column") or {}, {x.key for x in existing})
+            payload = {"sheet": sheet_key, "column": p.get("column")}
+            reason = str(p.get("reason") or "Add a column")
+        elif kind == "add_sheet":
+            existing = await ctx.sheets()
+            spec = p.get("spec") or {}
+            return [change_json(await self._propose_sheet(ctx, spec, {x.key for x in existing},
+                                                          str(p.get("reason") or "New sheet")), ctx.lang)]
+        else:
+            raise sheet_svc.SheetError(f"Unknown change '{kind}'")
+        ctx.note(f"propose:{kind}")
+        ch = await self._save(ctx, kind, payload, reason, force=True)
+        return [change_json(ch, ctx.lang)]
 
     async def _propose_sheet(self, ctx: AgentContext, spec: dict, keys: set[str], reason: str) -> ConfigChange:
         clean = sheet_svc.validate_sheet_spec(spec, keys)  # dry run; raises with a readable message
@@ -220,12 +317,36 @@ class ConfigurationAgent(Agent):
                 await sheet_svc.apply_add_sheet(ctx.db, ctx.biz, p, origin="ai")
             elif ch.kind == "add_column":
                 await sheet_svc.apply_add_column(ctx.db, ctx.biz, p.get("sheet", ""), p.get("column") or {})
+            elif ch.kind == "remove_column":
+                await sheet_svc.apply_remove_column(ctx.db, ctx.biz, p.get("sheet", ""), p.get("column", ""))
+            elif ch.kind == "update_column":
+                await sheet_svc.apply_update_column(ctx.db, ctx.biz, p.get("sheet", ""), p.get("column", ""),
+                                                    p.get("changes") or {})
+            elif ch.kind == "delete_sheet":
+                await sheet_svc.apply_delete_sheet(ctx.db, ctx.biz, p.get("sheet", ""))
             else:
                 raise sheet_svc.SheetError("Unknown change")
+        ctx.note(f"{'apply' if approve else 'reject'}:{ch.kind}")
         ch.status = "applied" if approve else "rejected"
-        ch.decided_at = datetime.now(timezone.utc)
+        ch.decided_at = now_ist()
         await ctx.db.commit()
         return ch
+
+
+def _require_sheet(existing, name: str, lang: str):
+    sheet = _find_sheet(existing, name, lang)
+    if sheet is None:
+        raise sheet_svc.SheetError(f"No sheet called '{name.strip()}'")
+    return sheet
+
+
+def _require_column(sheet, name: str, lang: str) -> dict:
+    n = name.strip().lower()
+    col = next((c for c in sheet.columns_json or [] if c["key"] == slug(n) or title_in(c["title"], lang).lower() == n
+                or title_in(c["title"], "en").lower() == n), None)
+    if col is None:
+        raise sheet_svc.SheetError(f"No column called '{name.strip()}' in {title_in(sheet.title, lang)}")
+    return col
 
 
 def _find_sheet(existing, name: str, lang: str):
@@ -256,8 +377,20 @@ def change_json(ch: ConfigChange, lang: str) -> dict:
     elif ch.kind == "add_sheet":
         title = title_in(p.get("title", {}), lang)
         adds = [title_in(c.get("title", {}), lang) for c in p.get("columns", [])]
-    else:
+    elif ch.kind == "add_column":
         title = f"{p.get('sheet', '')} + {title_in((p.get('column') or {}).get('title', {}), lang)}"
         adds = [title_in((p.get("column") or {}).get("title", {}), lang)]
+    elif ch.kind == "remove_column":
+        title = f"{p.get('sheet', '')} − {p.get('column', '')}"
+        adds = []
+    elif ch.kind == "update_column":
+        changes = p.get("changes") or {}
+        title = f"{p.get('sheet', '')} · {p.get('column', '')}"
+        adds = [f"{k}: {title_in(v, lang) if isinstance(v, dict) else v}" for k, v in changes.items()]
+    elif ch.kind == "delete_sheet":
+        title = f"− {p.get('sheet', '')}"
+        adds = []
+    else:
+        title, adds = ch.kind, []
     return {"id": ch.id, "kind": ch.kind, "title": title, "adds": adds, "reason": ch.reason, "status": ch.status,
             "payload": p, "agent": ch.agent}

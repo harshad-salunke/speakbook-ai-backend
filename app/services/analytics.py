@@ -54,6 +54,7 @@ class Data:
     collections: list[dict] = field(default_factory=list)  # {day, litres, fat, amount, person_id}
     supplier_paid: dict[str, float] = field(default_factory=dict)  # person_id -> paid to them (all time)
     last_entry: date | None = None
+    entry_days: set = field(default_factory=set)  # days with any record (Guardian: record-keeping habit)
 
 
 def order_due(day: date, due) -> date | None:

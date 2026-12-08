@@ -6,10 +6,11 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import now_ist
 from app.core.security import CurrentUser, get_business, get_current_user
 from app.db import get_db
 from app.models import Business, Document, Entry, Import, Person
@@ -23,14 +24,14 @@ public = APIRouter()
 
 
 async def _ctx(db, biz, user, context=None, session_id="", source="app"):
-    sid, session = turnctx.get_session(session_id)
+    sid, session = await turnctx.open_session(db, biz.id, session_id)
     return sid, await turnctx.load(db, biz, user.id, context, session, source=source)
 
 
 # ── voice turn ────────────────────────────────────────────────────────────────────────────
 class TurnIn(BaseModel):
-    transcript: str = ""
-    session_id: str = ""
+    transcript: str = Field("", max_length=2000)  # a spoken sentence; far longer is abuse
+    session_id: str = Field("", max_length=64)
     context: dict = {}
     action: str = ""  # confirm | cancel | undo | option | skill | query
     value: str = ""
@@ -80,7 +81,7 @@ async def add_entries(body: EntriesIn, user: CurrentUser = Depends(get_current_u
         values = {**e.values, "batch": batch, **({"client_id": e.client_id} if e.client_id else {})}
         row = Entry(business_id=biz.id, register_id=reg.id, person_id=person.id if person else None,
                     values_json=values, amount=e.amount, delta=e.delta, source=e.source, created_by=user.id,
-                    occurred_at=e.occurred_at or datetime.now(timezone.utc))
+                    occurred_at=e.occurred_at or now_ist())
         db.add(row)
         saved.append((row, reg, person))
     await db.commit()
@@ -99,7 +100,7 @@ async def delete_entry(entry_id: str, biz: Business = Depends(get_business), db:
     e = await db.get(Entry, entry_id)
     if e is None or e.business_id != biz.id:
         raise HTTPException(404, "Entry not found")
-    e.deleted_at = datetime.now(timezone.utc)
+    e.deleted_at = now_ist()
     await db.commit()
     return {"deleted": entry_id}
 
@@ -275,6 +276,9 @@ async def make_doc(body: DocIn, user: CurrentUser = Depends(get_current_user), b
         out = await tools.labour_bill(c, name or None, False, body.period, None, {"everyone": not name})
     else:
         out = await tools.statement(c, name or None, False, body.period, None)
+    if c.session.get("pending"):  # a follow-up ("price?") continues in the voice session
+        await turnctx.save_session(db, biz.id, sid, c.session)
+        await db.commit()
     return out.to_json(sid, c.lang)
 
 
@@ -334,7 +338,7 @@ async def export_xlsx(user: CurrentUser = Depends(get_current_user), biz: Busine
 @router.post("/import/notebook")
 async def import_notebook(image: UploadFile = File(...), user: CurrentUser = Depends(get_current_user),
                           biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
-    data = await image.read()
+    data = await image.read(12 * 1024 * 1024 + 1)  # never buffer more than the limit
     if len(data) > 12 * 1024 * 1024:
         raise HTTPException(413, "Photo too large")
     _, c = await _ctx(db, biz, user)

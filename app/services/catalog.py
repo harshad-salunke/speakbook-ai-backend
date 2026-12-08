@@ -152,7 +152,7 @@ MODULES: dict[str, dict] = {
     "site_management": {"layer": "business", "title": t("Sites", "साइट", "साइट"), "sheets": ["sites"],
                         "registers": ["labour", "material"], "workflows": ["reorder_low_stock"]},
     "milk_collection": {"layer": "business", "title": t("Milk collection", "दूध संकलन", "दूध संकलन"),
-                        "registers": ["collection", "rates"], "workflows": []},
+                        "registers": ["milk", "rates"], "workflows": []},
     "classes": {"layer": "business", "title": t("Students & fees", "छात्र और फीस", "विद्यार्थी व फी"),
                 "sheets": ["students"], "registers": ["attendance"], "workflows": ["collect_dues"]},
     "household": {"layer": "business", "title": t("Home accounts", "घर का हिसाब", "घरचा हिशोब"),

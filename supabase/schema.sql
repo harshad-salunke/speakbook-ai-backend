@@ -164,6 +164,17 @@ create table if not exists tasks (
 );
 create index if not exists ix_tasks_business on tasks(business_id);
 
+-- Voice sessions: pending confirmation / follow-up between turns, so any worker can continue
+-- a conversation. Short-lived (SESSION_TTL_SECONDS); purged by the backend at startup.
+create table if not exists voice_sessions (
+  id varchar(64) primary key,
+  business_id varchar(36) references businesses(id) on delete cascade,
+  data_json jsonb default '{}'::jsonb,
+  updated_at timestamptz default now()
+);
+create index if not exists ix_voice_sessions_business on voice_sessions(business_id);
+create index if not exists ix_voice_sessions_updated on voice_sessions(updated_at);
+
 -- ── Row Level Security ──────────────────────────────────────────────────────────────────
 alter table businesses enable row level security;
 alter table registers enable row level security;
@@ -177,6 +188,7 @@ alter table sheets enable row level security;
 alter table sheet_rows enable row level security;
 alter table config_changes enable row level security;
 alter table tasks enable row level security;
+alter table voice_sessions enable row level security;
 
 create or replace function public.owns_business(bid varchar) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -191,7 +203,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['registers','people','entries','conversations','documents','imports',
-                         'sheets','sheet_rows','config_changes','tasks'] loop
+                         'sheets','sheet_rows','config_changes','tasks','voice_sessions'] loop
     execute format('drop policy if exists own_rows on %I', t);
     execute format('create policy own_rows on %I for all using (public.owns_business(business_id)) '
                    'with check (public.owns_business(business_id))', t);
@@ -204,9 +216,139 @@ drop policy if exists own_skills_write on skills;
 create policy own_skills_write on skills for all using (public.owns_business(business_id))
   with check (public.owns_business(business_id));
 
--- Realtime: the app listens for entry changes to refresh Home.
-alter publication supabase_realtime add table entries;
+-- Realtime: the app listens for entry changes to refresh Home. Idempotent: adding a table
+-- that is already in the publication is an error, so check first.
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables
+                 where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'entries') then
+    alter publication supabase_realtime add table entries;
+  end if;
+end $$;
 
 -- Conversations older than 30 days are deleted by the backend at startup; optionally also:
 -- select cron.schedule('speakbook-retention', '0 3 * * *',
 --   $$delete from conversations where created_at < now() - interval '30 days'$$);
+
+-- ══ Finale additions (additive; safe to re-run) ═════════════════════════════════════════
+alter table people add column if not exists role varchar(20) default '';
+alter table documents add column if not exists status varchar(20);
+alter table documents add column if not exists kind varchar(30);
+alter table documents add column if not exists version integer;
+alter table documents add column if not exists parent_id varchar(36);
+alter table documents add column if not exists lines_json jsonb;
+alter table documents add column if not exists discount double precision;
+alter table documents add column if not exists advance double precision;
+alter table documents add column if not exists paid double precision;
+alter table documents add column if not exists due double precision;
+alter table documents add column if not exists site_id varchar(36);
+alter table documents add column if not exists booked_batch varchar(20);
+alter table documents add column if not exists updated_at timestamptz;
+
+create table if not exists sites (
+  id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
+  name varchar(120) not null, aliases jsonb default '[]'::jsonb, client_person_id varchar(36),
+  status varchar(20) default 'active', created_at timestamptz default now());
+create index if not exists ix_sites_business on sites(business_id);
+
+create table if not exists items (
+  id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
+  site_id varchar(36), register_id varchar(36), name varchar(120) not null, key varchar(120) default '',
+  aliases jsonb default '[]'::jsonb, unit varchar(20) default '', sell_price double precision,
+  last_buy_price double precision, min_qty double precision, category varchar(60) default '',
+  active integer default 1, created_at timestamptz default now());
+create index if not exists ix_items_business on items(business_id);
+
+create table if not exists stock_movements (
+  id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
+  item_id varchar(36) not null references items(id) on delete cascade, site_id varchar(36),
+  qty double precision default 0, set_to double precision, type varchar(10) default 'in',
+  source varchar(20) default 'manual', source_id varchar(36), entry_id varchar(36) unique,
+  note varchar(200) default '', created_by varchar(64) default '', occurred_at timestamptz default now(),
+  created_at timestamptz default now());
+create index if not exists ix_moves_biz_item on stock_movements(business_id, item_id);
+
+create table if not exists purchases (
+  id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
+  supplier_person_id varchar(36), site_id varchar(36), bill_no varchar(60) default '', bill_date varchar(10) default '',
+  total_computed double precision default 0, total_on_bill double precision, paid_amount double precision default 0,
+  image_path varchar(300) default '', image_hash varchar(64) default '', status varchar(20) default 'confirmed',
+  batch varchar(20) default '', created_at timestamptz default now());
+create index if not exists ix_purchases_business on purchases(business_id);
+create index if not exists ix_purchases_hash on purchases(image_hash);
+
+create table if not exists purchase_lines (
+  id varchar(36) primary key, purchase_id varchar(36) not null references purchases(id) on delete cascade,
+  business_id varchar(36) not null, item_id varchar(36), raw_text varchar(200) default '',
+  qty double precision default 0, unit varchar(20) default '', rate double precision default 0,
+  amount double precision default 0, confidence double precision default 1);
+create index if not exists ix_purchase_lines_purchase on purchase_lines(purchase_id);
+
+create table if not exists scans (
+  id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
+  storage_path varchar(300) default '', mime varchar(60) default '', image_hash varchar(64) default '',
+  source varchar(20) default 'upload', doc_type varchar(30) default '', extraction_json jsonb default '{}'::jsonb,
+  kept integer default 0, created_at timestamptz default now());
+create index if not exists ix_scans_business on scans(business_id);
+
+create table if not exists insights (
+  id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
+  type varchar(40) not null, priority integer default 50, facts_json jsonb default '{}'::jsonb,
+  text_by_language_json jsonb default '{}'::jsonb, action jsonb default '{}'::jsonb,
+  valid_until timestamptz, created_at timestamptz default now());
+create index if not exists ix_insights_business on insights(business_id);
+
+create table if not exists schemes (
+  id varchar(60) primary key, name jsonb default '{}'::jsonb, ministry varchar(200) default '',
+  official_url varchar(300) default '', business_types jsonb default '[]'::jsonb, states jsonb default '[]'::jsonb,
+  who_can_apply jsonb default '{}'::jsonb, benefit jsonb default '{}'::jsonb, documents jsonb default '{}'::jsonb,
+  how_to_apply jsonb default '{}'::jsonb, eligibility_json jsonb default '{}'::jsonb, source_url varchar(300) default '',
+  last_verified_at varchar(10) default '', verified integer default 1, created_at timestamptz default now());
+
+create table if not exists scheme_updates (
+  id varchar(36) primary key, scheme_id varchar(60), title varchar(300) default '',
+  summary_json jsonb default '{}'::jsonb, business_types jsonb default '[]'::jsonb, source_url varchar(300) default '',
+  content_hash varchar(64) default '', found_at timestamptz default now());
+
+create table if not exists business_scheme_status (
+  id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
+  scheme_id varchar(60) not null, status varchar(20) default 'seen', updated_at timestamptz default now());
+
+create table if not exists payment_inbox (
+  id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
+  source_app varchar(80) default '', amount double precision default 0, payer_name varchar(120) default '',
+  raw_text varchar(300) default '', received_at timestamptz default now(), matched_person_id varchar(36),
+  status varchar(20) default 'new', entry_batch varchar(20) default '', fingerprint varchar(64) default '');
+create index if not exists ix_payment_inbox_business on payment_inbox(business_id);
+
+create table if not exists reminders (
+  id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
+  person_id varchar(36), schedule varchar(40) default '', template varchar(40) default 'payment',
+  next_run_at timestamptz, active integer default 1, created_at timestamptz default now());
+
+create table if not exists notifications (
+  id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
+  kind varchar(30) default 'info', title varchar(200) default '', body text default '', link varchar(300) default '',
+  data_json jsonb default '{}'::jsonb, read_at timestamptz, created_at timestamptz default now());
+create index if not exists ix_notifications_business on notifications(business_id);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['sites','items','stock_movements','purchases','purchase_lines','scans','insights',
+                         'business_scheme_status','payment_inbox','reminders','notifications'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('drop policy if exists own_rows on %I', t);
+    execute format('create policy own_rows on %I for all using (public.owns_business(business_id)) '
+                   'with check (public.owns_business(business_id))', t);
+  end loop;
+end $$;
+
+-- Schemes and scheme updates are public reference data: anyone signed in may read, only the
+-- backend (service role) writes.
+alter table schemes enable row level security;
+alter table scheme_updates enable row level security;
+drop policy if exists read_all on schemes;
+create policy read_all on schemes for select using (auth.role() = 'authenticated');
+drop policy if exists read_all on scheme_updates;
+create policy read_all on scheme_updates for select using (auth.role() = 'authenticated');

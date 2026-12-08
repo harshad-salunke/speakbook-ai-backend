@@ -9,9 +9,10 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
+from app.core.clock import IST  # re-exported: calc.IST
+from app.core.clock import now_ist as _clock_now
 from app.services.numbers import fmt_money, fmt_num
 
-IST = timezone(timedelta(hours=5, minutes=30))
 
 MONTHS = {
     "january": 1, "jan": 1, "जनवरी": 1, "जानेवारी": 1, "february": 2, "feb": 2, "फरवरी": 2, "फेब्रुवारी": 2,
@@ -24,7 +25,7 @@ MONTHS = {
 
 
 def now_ist() -> datetime:
-    return datetime.now(IST)
+    return _clock_now()
 
 
 def period_range(period: str, now: datetime | None = None, month: int | None = None) -> tuple[datetime, datetime]:
@@ -207,3 +208,164 @@ def series_7d(entries: list[dict], key: str = "amount", now: datetime | None = N
             else:
                 out[6 - d] += abs(_val(e, key))
     return [round(v, 2) for v in out]
+
+
+# ══ Finale: documents, purchases, stock ledger, ageing, profit, galla, milk rate ═════════════
+def doc_totals(lines: list[dict], discount: float = 0.0, advance: float = 0.0, paid: float = 0.0) -> Result:
+    """A bill: each line amount = qty × rate (recomputed), gross, − discount = net,
+    − advance − paid = due. lines: [{name, qty, rate}] (rate per unit; `price` is accepted too)."""
+    out, gross = [], 0.0
+    for l in lines:
+        qty = float(l.get("qty") if l.get("qty") not in (None, "") else 1)
+        rate = l.get("rate") if l.get("rate") is not None else l.get("price")
+        rate = float(rate or 0)
+        amount = round(qty * rate, 2)
+        gross += amount
+        out.append({**l, "qty": qty, "rate": rate, "amount": amount})
+    gross = round(gross, 2)
+    discount = round(max(float(discount or 0), 0.0), 2)
+    net = round(gross - discount, 2)
+    advance = round(float(advance or 0), 2)
+    paid = round(float(paid or 0), 2)
+    due = round(net - advance - paid, 2)
+    parts = [" + ".join(f"{fmt_num(l['qty'])} × {fmt_num(l['rate'])}" for l in out)] if out else ["0"]
+    if discount:
+        parts.append(f"− {fmt_num(discount)}")
+    if advance:
+        parts.append(f"− {fmt_num(advance)}")
+    if paid:
+        parts.append(f"− {fmt_num(paid)}")
+    return Result(due, " ".join(parts) + f" = {fmt_num(due)}",
+                  out + [{"gross": gross, "discount": discount, "net": net, "advance": advance, "paid": paid,
+                          "due": due}])
+
+
+def doc_summary(res: Result) -> dict:
+    return res.lines[-1]
+
+
+def purchase_check(lines: list[dict], bill_total: float | None, tolerance: float = 1.0) -> dict:
+    """Recompute every line (qty × rate) and the bill total; Gemini's own amounts are kept only
+    for comparison. A line whose printed amount differs from qty × rate by more than ₹1, or a sum
+    that differs from the printed total by more than ₹1, is flagged."""
+    out, total = [], 0.0
+    for l in lines:
+        qty = float(l.get("qty") or 0)
+        rate = float(l.get("rate") or 0)
+        printed = l.get("amount")
+        try:
+            printed = float(printed) if printed not in (None, "") else None
+        except (TypeError, ValueError):
+            printed = None
+        if not rate and printed and qty:
+            rate = round(printed / qty, 2)  # only the line total was printed
+        amount = round(qty * rate, 2)
+        total += amount
+        out.append({**l, "qty": qty, "rate": rate, "amount": amount, "printed_amount": printed,
+                    "amount_mismatch": printed is not None and abs(printed - amount) > tolerance})
+    total = round(total, 2)
+    diff = round(total - float(bill_total), 2) if bill_total not in (None, "", 0) else 0.0
+    return {"lines": out, "total": total, "bill_total": bill_total, "difference": diff,
+            "total_mismatch": abs(diff) > tolerance}
+
+
+def stock_level(moves: list[dict]) -> float:
+    """Running level from signed movements; an adjust with set_to resets the level (a count)."""
+    level = 0.0
+    for m in sorted(moves, key=lambda x: x["occurred_at"]):
+        if m.get("type") == "adjust" and m.get("set_to") is not None:
+            level = float(m["set_to"])
+        else:
+            level += float(m.get("qty") or 0)
+    return round(level, 3)
+
+
+def learned_min_qty(out_moves: list[dict], now: datetime | None = None, days: int = 14, cover_days: int = 3) -> float | None:
+    """Default low-stock line: average daily use over the last 14 days × 3 days. None if unused."""
+    now = (now or now_ist()).astimezone(IST)
+    since = now - timedelta(days=days)
+    used = sum(-float(m["qty"]) for m in out_moves if m["occurred_at"].astimezone(IST) >= since and float(m["qty"]) < 0)
+    if used <= 0:
+        return None
+    return round(used / days * cover_days, 2)
+
+
+def ageing(entries: list[dict], now: datetime | None = None) -> dict:
+    """Dues of ONE person, paid oldest first (FIFO): what is still open and for how long.
+    entries: that person's entries (delta > 0 = took on credit, < 0 = paid).
+    Returns {"due", "open": [{date, amount, days}], "buckets": {"0-7", "8-30", "30+"}, "oldest_days"}."""
+    now = (now or now_ist()).astimezone(IST)
+    credits = [{"at": e["occurred_at"], "left": float(e["delta"])} for e in sorted(entries, key=lambda x: x["occurred_at"])
+               if float(e.get("delta") or 0) > 0]
+    paid = sum(-float(e["delta"]) for e in entries if float(e.get("delta") or 0) < 0)
+    for c in credits:
+        take = min(c["left"], paid)
+        c["left"] = round(c["left"] - take, 2)
+        paid = round(paid - take, 2)
+    open_ = [{"date": c["at"].astimezone(IST).date().isoformat(), "amount": c["left"],
+              "days": (now.date() - c["at"].astimezone(IST).date()).days} for c in credits if c["left"] > 0.004]
+    buckets = {"0-7": 0.0, "8-30": 0.0, "30+": 0.0}
+    for o in open_:
+        key = "0-7" if o["days"] <= 7 else "8-30" if o["days"] <= 30 else "30+"
+        buckets[key] = round(buckets[key] + o["amount"], 2)
+    due = round(sum(o["amount"] for o in open_), 2)
+    return {"due": due, "open": open_, "buckets": buckets, "advance": round(paid, 2),
+            "oldest_days": max((o["days"] for o in open_), default=0)}
+
+
+def profit(sales: float, cogs: float, expenses: float) -> Result:
+    """Profit = sales − cost of goods sold (purchase prices) − expenses."""
+    value = round(sales - cogs - expenses, 2)
+    return Result(value, f"{fmt_num(sales)} − {fmt_num(cogs)} − {fmt_num(expenses)} = {fmt_num(value)}")
+
+
+def cogs(sold: list[dict]) -> Result:
+    """sold: [{qty, buy_price}] -> cost of the goods sold. Lines without a buy price are skipped
+    and counted, so the screen can say the profit is incomplete."""
+    total, missing = 0.0, 0
+    for s in sold:
+        bp = s.get("buy_price")
+        if bp in (None, 0):
+            missing += 1
+            continue
+        total += abs(float(s.get("qty") or 0)) * float(bp)
+    return Result(round(total, 2), fmt_num(round(total, 2)), [{"missing_cost": missing}])
+
+
+def galla(opening: float, cash_sales: float, cash_received: float, cash_expenses: float, counted: float) -> Result:
+    """End of day: expected cash = opening + cash sales + cash received − cash expenses.
+    value = counted − expected (negative = cash short)."""
+    expected = round(opening + cash_sales + cash_received - cash_expenses, 2)
+    diff = round(counted - expected, 2)
+    working = (f"{fmt_num(opening)} + {fmt_num(cash_sales)} + {fmt_num(cash_received)} − {fmt_num(cash_expenses)}"
+               f" = {fmt_num(expected)}")
+    return Result(diff, working, [{"expected": expected, "counted": counted, "difference": diff}])
+
+
+def milk_rate(chart: list[dict], fat: float | None, flat: float = 0.0) -> float:
+    """Rate per litre from the fat rate chart (the highest row whose fat ≤ the sample's fat).
+    No fat said or no chart: the flat rate."""
+    if not chart or fat in (None, 0):
+        return float(flat or 0)
+    rows = sorted(chart, key=lambda r: float(r["fat"]))
+    rate = float(rows[0]["rate"])
+    for r in rows:
+        if float(fat) + 1e-9 >= float(r["fat"]):
+            rate = float(r["rate"])
+    return rate
+
+
+def weekly_labour(rows: list[dict], wage: float, advances: dict[str, float] | None = None) -> Result:
+    """rows: [{worker, full, half}] per worker for the period. Pay = full × wage + half × wage/2 − advance."""
+    advances = advances or {}
+    out, total = [], 0.0
+    for r in rows:
+        w = float(r.get("wage") or wage)
+        gross = round(float(r.get("full") or 0) * w + float(r.get("half") or 0) * w / 2, 2)
+        adv = round(float(advances.get(r["worker"], 0)), 2)
+        pay = round(gross - adv, 2)
+        total += pay
+        out.append({**r, "wage": w, "gross": gross, "advance": adv, "pay": pay})
+    total = round(total, 2)
+    return Result(total, " + ".join(fmt_num(o["pay"]) for o in out) if 1 < len(out) <= 6 else fmt_num(total),
+                  out)

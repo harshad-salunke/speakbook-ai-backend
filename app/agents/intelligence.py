@@ -7,12 +7,13 @@ used whenever AI is off or fails.
 """
 
 import json
+import re
 from datetime import date, timedelta
 
 from app.agents.base import Agent, AgentContext, AgentRequest, AgentResult
 from app.agents.registry import register
 from app.core.config import get_settings
-from app.services import analytics, calc, catalog, gemini, store
+from app.services import analytics, calc, catalog, gemini, guardian, inventory, store
 from app.services import sheets as sheet_svc
 from app.services.calc import IST
 
@@ -124,7 +125,8 @@ async def load_data(ctx: AgentContext) -> analytics.Data:
                           entry_count=len(entries) + sum(1 for _ in expiry) + len(appts),
                           attendance=attendance, orders=orders, collections=collections,
                           supplier_paid=supplier_paid,
-                          last_entry=max((day(e) for e in entries), default=None))
+                          last_entry=max((day(e) for e in entries), default=None),
+                          entry_days={day(e) for e in entries})
 
 
 def plain_summary(result: dict) -> str:
@@ -141,10 +143,11 @@ class IntelligenceAgent(Agent):
     name = "intelligence"
     title = "Business Intelligence Agent"
     description = "Finds trends, risks, opportunities and operational issues across all business data; builds the dashboard."
-    intents = ("bi.dashboard", "bi.ask", "bi.preview")
+    intents = ("bi.dashboard", "bi.ask", "bi.preview", "bi.guardian")
     keywords = ("insight", "analysis", "trend", "kaisa chal", "kaise chal", "business kaisa", "suggestion", "sujhav",
                 "salah", "सुझाव", "सलाह", "कैसा चल", "forecast", "anuman", "अनुमान", "growth", "profit", "munafa", "मुनाफ़ा",
-                "मुनाफा", "report card", "health")
+                "मुनाफा", "report card", "health", "guardian", "recommend", "recommendation", "kya karu",
+                "kya karun", "क्या करूँ", "काय करू")
     priority = 3
 
     async def handle(self, ctx: AgentContext, req: AgentRequest) -> AgentResult:
@@ -153,6 +156,8 @@ class IntelligenceAgent(Agent):
         if period not in analytics.PERIODS:
             period = "month"
         data = await load_data(ctx)
+        if intent == "bi.guardian" or (intent == "bi.ask" and guardian_words(req.text)):
+            return await self._guardian(ctx, data, intent)
         result = analytics.analyze(data, period, ctx.lang, ctx.modules, catalog.insight_lens(ctx.biz.persona))
         summary = plain_summary(result)
         if intent in ("bi.dashboard", "bi.ask") and req.payload.get("ai_summary", True) and settings.ai_enabled \
@@ -176,3 +181,39 @@ class IntelligenceAgent(Agent):
             return (await gemini.text(system, json.dumps(facts, ensure_ascii=False), max_tokens=220)).strip()
         except gemini.GeminiError:
             return ""
+
+    async def _guardian(self, ctx: AgentContext, data: analytics.Data, intent: str) -> AgentResult:
+        bi = analytics.analyze(data, "month", ctx.lang, ctx.modules, catalog.insight_lens(ctx.biz.persona))
+        stock = await inventory.items(await ctx.c())
+        result = guardian.assess(data, bi, stock, ctx.lang)
+        result["ai_summary"] = False
+        if settings.ai_enabled and result["score"] is not None:
+            text = await self._guardian_summary(ctx, result)
+            if text:
+                result["summary"], result["ai_summary"] = text, True
+        return AgentResult(self.name, intent, speak_text=result["summary"], data=result)
+
+    async def _guardian_summary(self, ctx: AgentContext, result: dict) -> str:
+        """Two short sentences from the computed results. Any number not in the facts → dropped."""
+        facts = {"score": result["score"], "label": result["label"],
+                 "pillars": [{k: p[k] for k in ("label", "score", "reason")} for p in result["pillars"]],
+                 "next_steps": [{"title": r["title"], "detail": r["detail"]} for r in result["recommendations"][:4]],
+                 "language": ctx.lang}
+        system = ("You are the business health guardian of a small Indian shop. In the owner's language write two "
+                  "short sentences: how the business is doing and the single most useful next step. Use ONLY the "
+                  "numbers given, copied exactly. No greetings.")
+        raw = json.dumps(facts, ensure_ascii=False)
+        try:
+            text = (await gemini.text(system, raw, max_tokens=200)).strip()
+        except gemini.GeminiError:
+            return ""
+        nums = re.findall(r"\d[\d,]*(?:\.\d+)?", text)
+        if any(n not in raw and n.replace(",", "") not in raw for n in nums):
+            return ""
+        return text
+
+
+def guardian_words(text: str) -> bool:
+    low = (text or "").lower()
+    return any(w in low for w in ("guardian", "health", "recommend", "kya karu", "kya karun", "क्या करूँ", "काय करू",
+                                  "sehat", "सेहत"))
