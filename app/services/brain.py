@@ -42,9 +42,10 @@ TOOLS (pick exactly one):
 - pending_list {payable: bool}         who owes us (payable=false) / whom we owe (true).
 - get_totals {register|null, period}   totals; period: today|yesterday|week|month|all.
 - make_bill {person, items:[{name, qty, unit, price}], paid}   An invoice / bill for a customer
-    (also a walk-in customer: person null). Use the STOCK ITEMS spelling for each item. price
-    only if the owner said it, else null: the price is taken from the stock automatically and the
-    sold quantity leaves the stock. "Ramesh ko 2 biscuit aur 1 kilo cheeni ka bill" -> make_bill.
+    (also a walk-in customer: person null). Use the STOCK ITEMS spelling for each item: the
+    name only, never the bracketed stock level ("tel (2 pc)" -> "tel"). price only if the owner
+    said it (now or earlier in the conversation), else null: the price is taken from the stock
+    automatically and the sold quantity leaves the stock. "Ramesh ko 2 biscuit aur 1 kilo cheeni ka bill" -> make_bill.
 - statement {person, period}           account statement PDF for a person.
 - labour_bill {person, period}         labour/salary bill PDF.
 - undo_last {}                         remove the last saved entry.

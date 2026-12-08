@@ -67,6 +67,10 @@ for w in ("lakh", "lac", "lakhs", "लाख"):
     MULTIPLIERS[w] = 100000
 for w in ("crore", "karod", "करोड़", "करोड", "कोटी"):
     MULTIPLIERS[w] = 10000000
+# Said on their own they already mean one of them: "शंभर रुपये" = 100, "hazaar ka" = 1000.
+# ("so", "she", "k" are everyday words and stay multipliers only.)
+STANDALONE_MULTIPLIERS = {"sau", "सौ", "hundred", "shambhar", "शंभर", "hazaar", "hazar", "hajar", "thousand",
+                          "हजार", "हज़ार", "lakh", "lac", "लाख", "crore", "karod", "करोड़", "करोड", "कोटी"}
 
 # Fraction words. "standalone" values are used when no number follows (e.g. "dedh kilo").
 STANDALONE_FRACTIONS = {
@@ -222,6 +226,8 @@ def _parse_number_phrase(words: list[str], i: int) -> tuple[float | None, int]:
             seen_any = True
             j += 1
             continue
+        if w in STANDALONE_MULTIPLIERS and not seen_any and not pending_prefix:
+            current, seen_any = 1.0, True  # "shambhar" = "ek shambhar"; the multiplier applies below
         if w in MULTIPLIERS and seen_any and not last_was_mult:
             mult = MULTIPLIERS[w]
             base = current + offset

@@ -19,6 +19,15 @@ def test_give_is_not_two():
     assert numbers_in("Ramesh ko 100 de do") == [100]
 
 
+@pytest.mark.parametrize("spoken,values", [
+    ("तेल शंभर रुपये", [100]), ("tel shambhar rupaye", [100]), ("tel sau rupaye", [100]),
+    ("hazaar ka maal", [1000]), ("sau pachaas", [150]), ("एक लिटर तेल शंभर रुपयाला", [1, 100]),
+    ("sau do", [100]), ("so tell me", []), ("she said", []),
+])
+def test_number_word_said_alone(spoken, values):
+    assert numbers_in(spoken) == values
+
+
 def test_indian_grouping():
     assert fmt_money(123456) == "₹1,23,456"
     assert fmt_money(16450) == "₹16,450"

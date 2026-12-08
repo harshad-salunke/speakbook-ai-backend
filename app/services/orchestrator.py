@@ -39,6 +39,7 @@ HOUR_WORDS = ["ghanta", "ghante", "hour", "hourly", "घंटे", "घंट�
 CREDIT_ANSWERS = ["udhaar", "udhar", "credit", "baaki", "उधार", "उधारी", "बाकी", "khate"]
 DOC_TURNS = {"document", "bill", "statement", "labour_bill", "ask_price", "ask_bill_paid", "quote_to_bill", "say_again",
              "not_understood", "ask_person", "ask_items", "confirm_activity"}
+_STOCK_LABEL = re.compile(r"\s*\([^()]*\)\s*$")  # "tel (2 pc, ₹100 each)" -> "tel"
 PAID_ANSWERS = ["paise mile", "mile", "mila", "paid", "cash", "nakad", "jama", "मिले", "मिळाले", "नकद", "रोख", "जमा"]
 
 
@@ -147,6 +148,7 @@ async def handle_text(c: C, text: str) -> Out:
         out = await resolve_pending(c, pending, text)
         if out is not None:
             return out
+        c.extra["prev_pending"] = pending  # a re-said bill keeps the prices already given
         c.session["pending"] = None  # not an answer: treat as a fresh command
 
     norm = text.lower()
@@ -437,10 +439,11 @@ async def resolve_pending(c: C, p: dict | None, text: str) -> Out | None:
         return await _ask_register_answered(c, p, p["options"][idx])
 
     if slot == "price":
-        nums = numbers_in(text)
-        if not nums:
+        toks = [t for t in rules.tokenize(text) if t.is_num]
+        if not toks:
             return None
-        price = nums[0]
+        # "1 litre tel 100 rupaye": the rupee amount (else the last number) is the price.
+        price = next((t.num for t in toks if t.money), toks[-1].num)
         item = p["item"]
         for reg in c.kinds("quantity")[:1]:
             m = c.reg_models[reg.id]
@@ -590,12 +593,31 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
             return await tools.totals(c, reg, args.get("period") or "today")
         return await tools.day_summary(c, args.get("period") or "today")
     if name == "make_bill":
-        items = [{"name": i.get("name", ""), "qty": i.get("qty") or 1, "unit": i.get("unit") or "",
-                  "price": i.get("price")} for i in args.get("items") or [] if i.get("name")]
+        # The planner sometimes copies the stock label too ("tel (2 pc)"): keep the name only.
+        items = [{"name": _STOCK_LABEL.sub("", str(i.get("name") or "")).strip(), "qty": i.get("qty") or 1,
+                  "unit": i.get("unit") or "", "price": i.get("price")}
+                 for i in args.get("items") or [] if isinstance(i, dict) and i.get("name")]
+        items = [i for i in items if i["name"]]
+        # A price counts when the owner said it: this turn or earlier in this conversation (a
+        # follow-up like "tel 100 ka, ab bill banao" re-plans the bill without repeating prices).
         said = set(numbers_in(text))
+        for h in c.session.get("history", [])[-4:]:
+            said.update(numbers_in(str(h.get("said") or "")))
+        prev = c.extra.get("prev_pending") or {}
+        known = {}
+        if prev.get("type") == "bill":
+            known = {str(i.get("name") or "").lower(): i["price"] for i in prev.get("items") or []
+                     if isinstance(i, dict) and i.get("price") is not None}
+            said.update(float(v) for v in known.values())
         for i in items:  # a price Gemini invented is dropped and asked instead
+            try:
+                i["price"] = float(i["price"]) if i["price"] not in (None, "") else None
+            except (TypeError, ValueError):
+                i["price"] = None
             if i["price"] is not None and i["price"] not in said:
                 i["price"] = None
+            if i["price"] is None:
+                i["price"] = next((v for k, v in known.items() if store.name_score(k, i["name"]) >= 0.85), None)
         return await tools.make_bill(c, person, is_ctx, items, float(args.get("paid") or 0))
     if name == "pending_list":
         return await tools.pending_list(c, payable=bool(args.get("payable")))
