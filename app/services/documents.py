@@ -171,3 +171,38 @@ async def load(storage_path: str) -> tuple[bytes, str]:
         r.raise_for_status()
         return r.content, mime
     return (Path(settings.storage_dir) / name).read_bytes(), mime
+
+
+async def remove(storage_paths: list[str]) -> int:
+    """Delete stored files (business deletion, gap G6). Best effort: a file that is already
+    gone is not an error. Returns how many were removed. Only bare file names are accepted,
+    so a stored path can never reach outside STORAGE_DIR."""
+    local, remote = [], []
+    for sp in storage_paths:
+        kind, _, name = (sp or "").partition(":")
+        if not name or Path(name).name != name:
+            continue
+        (remote if kind == "supabase" else local if kind == "local" else []).append(name)
+    removed = 0
+    folder = Path(settings.storage_dir)
+    for name in local:
+        try:
+            (folder / name).unlink()
+            removed += 1
+        except FileNotFoundError:
+            pass
+        except OSError:
+            log.warning("could not delete a local document file")
+    if remote and settings.supabase_url and settings.supabase_service_key:
+        url = f"{settings.supabase_url.rstrip('/')}/storage/v1/object/{settings.supabase_storage_bucket}"
+        try:
+            async with httpx.AsyncClient(timeout=20) as client:
+                r = await client.request("DELETE", url, json={"prefixes": remote}, headers={
+                    "Authorization": f"Bearer {settings.supabase_service_key}", "apikey": settings.supabase_service_key})
+            if r.status_code < 300:
+                removed += len(remote)
+            else:
+                log.warning("supabase storage delete -> HTTP %s", r.status_code)
+        except httpx.HTTPError:
+            log.warning("supabase storage unreachable; document files not deleted")
+    return removed

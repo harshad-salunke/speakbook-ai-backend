@@ -15,8 +15,8 @@ from app.core.config import get_settings
 from app.core.security import CurrentUser, get_business, get_current_user
 from app.db import get_db
 from app.models import (Business, ConfigChange, Conversation, Document, Entry, Import, Person, Register, Sheet,
-                        SheetRow, Skill, Task)
-from app.services import ai, gemini, home, onboarding, tts, turnctx
+                        SheetRow, Skill, Task, VoiceSession)
+from app.services import ai, documents, gemini, home, onboarding, tts, turnctx
 from app.services.lang import all_packs, suggest_for_state
 from app.services.personas import BUSINESS_TYPES, PERSONAS, title_in
 
@@ -57,7 +57,6 @@ async def _deep_check() -> dict:
 
 
 def _pdf_available() -> bool:
-    from app.services import documents
     return documents._WeasyHTML is not None
 
 
@@ -175,12 +174,15 @@ async def update_biz(body: BusinessPatch, biz: Business = Depends(get_business),
 
 @router.delete("/business")
 async def delete_biz(biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
-    """Privacy: delete everything for this business."""
-    for model in (SheetRow, Sheet, ConfigChange, Task, Entry, Conversation, Document, Import, Skill, Person, Register):
+    """Privacy: delete everything for this business, including generated document files."""
+    paths = (await db.execute(select(Document.storage_path).where(Document.business_id == biz.id))).scalars().all()
+    files_removed = await documents.remove(list(paths))
+    for model in (SheetRow, Sheet, ConfigChange, Task, Entry, Conversation, Document, Import, Skill, Person, Register,
+                  VoiceSession):
         await db.execute(delete(model).where(model.business_id == biz.id))
     await db.delete(biz)
     await db.commit()
-    return {"deleted": True}
+    return {"deleted": True, "files_removed": files_removed}
 
 
 class RegisterPatch(BaseModel):
@@ -206,7 +208,7 @@ async def update_register(reg_id: str, body: RegisterPatch, biz: Business = Depe
 @router.get("/home")
 async def home_data(user: CurrentUser = Depends(get_current_user), biz: Business = Depends(get_business),
                     db: AsyncSession = Depends(get_db)):
-    _, session = turnctx.get_session("")
+    session = turnctx.scratch_session()
     c = await turnctx.load(db, biz, user.id, None, session)
     from app.services import store
 
@@ -234,7 +236,7 @@ async def home_data(user: CurrentUser = Depends(get_current_user), biz: Business
 @router.get("/briefing")
 async def get_briefing(audio: bool = False, user: CurrentUser = Depends(get_current_user),
                        biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
-    _, session = turnctx.get_session("")
+    session = turnctx.scratch_session()
     c = await turnctx.load(db, biz, user.id, None, session)
     b = await home.briefing(c)
     if c.lang not in ("hi", "mr", "en"):

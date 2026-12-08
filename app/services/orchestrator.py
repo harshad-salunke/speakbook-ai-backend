@@ -16,7 +16,7 @@ import re
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Business, Conversation, Skill
-from app.services import ai, brain, gemini, rules, skills_engine, store, tools, turnctx
+from app.services import ai, brain, gemini, react, rules, skills_engine, store, tools, turnctx
 from app.services.lang import is_no, is_yes
 from app.services.messages import ALL_WORD, NEW_WORD, base_lang, say, word
 from app.services.numbers import fmt_money, numbers_in
@@ -30,6 +30,9 @@ EXPLAIN_PHRASES = ["samjhao", "samjha do", "samjhaao", "explain", "matlab kya", 
                    "kya keh raha", "समझाओ", "समझा दो", "मतलब", "समजाव", "समजावून", "अर्थ सांग", "what does this"]
 TRANSLATE_EN = ["english mein", "english me", "angrezi mein", "in english", "translate", "अंग्रेज़ी में",
                 "अंग्रेजी में", "इंग्रजीत", "इंग्रजी मध्ये"]
+# "is this in stock?" about a message on screen: the ReAct order check (rules version without AI).
+ORDER_CHECK = ["stock", "available", "hai kya", "he kya", "hai ki nahi", "check karo", "check kar", "confirm karo",
+               "maal hai", "स्टॉक", "उपलब्ध", "है क्या", "है कि नहीं", "माल है", "आहे का", "शिल्लक आहे"]
 TRANSLATE_MINE = ["hindi mein batao", "marathi mein", "meri bhasha", "हिंदी में बताओ", "मराठीत सांग"]
 DAY_WORDS = ["din", "day", "daily", "दिन", "दिवस", "रोज"]
 HOUR_WORDS = ["ghanta", "ghante", "hour", "hourly", "घंटे", "घंटा", "तास"]
@@ -39,7 +42,7 @@ PAID_ANSWERS = ["paise mile", "mile", "mila", "paid", "cash", "nakad", "jama", "
 
 async def handle_turn(db: AsyncSession, biz: Business, user_id: str, req: dict) -> dict:
     ctx = req.get("context") or {}
-    session_id, session = turnctx.get_session(req.get("session_id") or "")
+    session_id, session = await turnctx.open_session(db, biz.id, req.get("session_id") or "")
     c = await turnctx.load(db, biz, user_id, ctx, session,
                            source="bubble" if ctx.get("surface") == "bubble" else "voice")
     text = (req.get("transcript") or "").strip()
@@ -56,6 +59,7 @@ async def handle_turn(db: AsyncSession, biz: Business, user_id: str, req: dict) 
         session["last_answer"] = answer
     session["history"] = (session["history"] + [{"said": text or req.get("action"), "intent": out.intent,
                                                  "reply": out.speak_text or out.type_text}])[-5:]
+    await turnctx.save_session(db, biz.id, session_id, session)
     # Screen text is used for this turn only: the log keeps the app type, never box/clipboard text.
     db.add(Conversation(business_id=biz.id, session_id=session_id,
                         turn_json={"said": text, "intent": out.intent, "reply": out.speak_text, "mode": out.output_mode},
@@ -153,6 +157,8 @@ async def handle_text(c: C, text: str) -> Out:
         msg = say("ai_busy", c.lang)
         return Out("ai_busy", speak_text=msg, card={"title": msg, "tone": "alert"}, reopen_mic=6, ok=False)
 
+    if (c.ctx.incoming or c.ctx.selected_text or c.ctx.box_text) and has_phrase(norm, ORDER_CHECK)             and c.kinds("quantity"):
+        return await react.offline_order_check(c, c.lang, text)
     if has_phrase(norm, EXPLAIN_PHRASES):
         return await skills_engine.explain_text(c)
     if has_phrase(norm, TRANSLATE_EN):
@@ -344,6 +350,10 @@ async def resolve_pending(c: C, p: dict | None, text: str) -> Out | None:
         if ptype == "log_order":
             c.session["pending"] = None
             return await skills_engine.log_order(c, p)
+        if ptype == "remove_register":
+            return await tools.archive_register(c, p)
+        if ptype == "react_order":
+            return await react.save_order(c, p)
         return None
 
     if slot == "person":
@@ -572,6 +582,8 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
                                                          Skill.key == args.get("skill", "")))).scalar_one_or_none()
         if skill:
             return await skills_engine.run_skill(c, skill, "")
+    if name == "react":
+        return await react.run(c, str(args.get("goal") or text), text, lang)
     if name == "ask_followup":
         q = args.get("question") or say("say_again", c.lang)
         c.session["pending"] = {"type": "ai_followup", "slot": "free", "original": text}

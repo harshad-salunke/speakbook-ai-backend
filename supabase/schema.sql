@@ -164,6 +164,17 @@ create table if not exists tasks (
 );
 create index if not exists ix_tasks_business on tasks(business_id);
 
+-- Voice sessions: pending confirmation / follow-up between turns, so any worker can continue
+-- a conversation. Short-lived (SESSION_TTL_SECONDS); purged by the backend at startup.
+create table if not exists voice_sessions (
+  id varchar(64) primary key,
+  business_id varchar(36) references businesses(id) on delete cascade,
+  data_json jsonb default '{}'::jsonb,
+  updated_at timestamptz default now()
+);
+create index if not exists ix_voice_sessions_business on voice_sessions(business_id);
+create index if not exists ix_voice_sessions_updated on voice_sessions(updated_at);
+
 -- ── Row Level Security ──────────────────────────────────────────────────────────────────
 alter table businesses enable row level security;
 alter table registers enable row level security;
@@ -177,6 +188,7 @@ alter table sheets enable row level security;
 alter table sheet_rows enable row level security;
 alter table config_changes enable row level security;
 alter table tasks enable row level security;
+alter table voice_sessions enable row level security;
 
 create or replace function public.owns_business(bid varchar) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -191,7 +203,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['registers','people','entries','conversations','documents','imports',
-                         'sheets','sheet_rows','config_changes','tasks'] loop
+                         'sheets','sheet_rows','config_changes','tasks','voice_sessions'] loop
     execute format('drop policy if exists own_rows on %I', t);
     execute format('create policy own_rows on %I for all using (public.owns_business(business_id)) '
                    'with check (public.owns_business(business_id))', t);
@@ -204,8 +216,15 @@ drop policy if exists own_skills_write on skills;
 create policy own_skills_write on skills for all using (public.owns_business(business_id))
   with check (public.owns_business(business_id));
 
--- Realtime: the app listens for entry changes to refresh Home.
-alter publication supabase_realtime add table entries;
+-- Realtime: the app listens for entry changes to refresh Home. Idempotent: adding a table
+-- that is already in the publication is an error, so check first.
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables
+                 where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'entries') then
+    alter publication supabase_realtime add table entries;
+  end if;
+end $$;
 
 -- Conversations older than 30 days are deleted by the backend at startup; optionally also:
 -- select cron.schedule('speakbook-retention', '0 3 * * *',

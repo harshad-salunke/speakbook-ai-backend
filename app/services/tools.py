@@ -8,8 +8,10 @@ import re
 from datetime import datetime, timedelta
 from urllib.parse import quote
 
-from app.models import Document, Entry, Person, Register
-from app.services import calc, documents, store
+from sqlalchemy import delete, select
+
+from app.models import Document, Entry, Person, Register, Sheet
+from app.services import calc, documents, sheets, store
 from app.services.calc import IST
 from app.services.messages import (ALL_WORD, NEW_WORD, base_lang, join_options, period_label, say, word)
 from app.services.numbers import fmt_money, fmt_num
@@ -201,7 +203,9 @@ async def save_entries(c: C, items: list[dict]) -> Out:
             continue
         person = None
         if it.get("person"):
-            person = await store.get_or_create_person(c.db, c.biz, it["person"], c.people)
+            # The open chat's title names this person for sure: learn it as an alias.
+            chat = bool(c.ctx.chat_title) and it["person"] == c.ctx.chat_title
+            person = await store.get_or_create_person(c.db, c.biz, it["person"], c.people, trusted_alias=chat)
             touched.add(person.id)
         values = {**(it.get("values") or {}), "batch": batch}
         e = Entry(business_id=c.biz.id, register_id=reg.id, person_id=person.id if person else None,
@@ -698,19 +702,33 @@ async def salary(c: C, person_name: str | None, period: str, month: int | None) 
 
 # ── profile ───────────────────────────────────────────────────────────────────────────────
 async def update_profile(c: C, add: bool, name: str) -> Out:
+    """Add or remove a register by voice. Removing never deletes data (gap G3): the owner
+    confirms, the register is archived and its entries hidden; adding the same name again
+    brings the register and its entries back."""
     name = name.strip()
     if not name:
         return Out("update_profile", speak_text=say("not_understood", c.lang))
     key = re.sub(r"[^a-z0-9]+", "_", store.romanize(name.lower())).strip("_") or "register"
     if add:
+        all_regs = await store.registers(c.db, c.biz, include_archived=True)
+        archived = next((r for r in all_regs if store.is_archived(r) and _reg_matches(r, name, key)), None)
+        if archived is not None:
+            return await restore_register(c, archived)
+        live = next((r for r in all_regs if not store.is_archived(r) and _reg_matches(r, name, key)), None)
+        if live is not None:
+            text = say("profile_exists", c.lang, name=title_in((live.fields_json or {}).get("title") or live.title, c.lang))
+            return Out("update_profile", speak_text=text, card={"title": text})
+        if any(r.key == key for r in all_regs):
+            key = f"{key}_{len(all_regs) + 1}"
         spec = money_register(key, {"en": name.title(), "hi": name, "mr": name}, [name.lower()], "edit_note")
         reg = Register(business_id=c.biz.id, key=key, kind="money", title=name, fields_json=spec, settings_json={},
-                       position=len(c.regs))
+                       position=len(all_regs))
         c.db.add(reg)
         prof = dict(c.biz.profile_json or {})
         prof["registers"] = list(prof.get("registers", [])) + [spec]
         c.biz.profile_json = prof
         await c.db.commit()
+        await _sync_sheets(c)
         text = say("profile_added", c.lang, name=name)
         return Out("update_profile", speak_text=text, card={"title": text, "tone": "received"}, chime=True)
     target = None
@@ -721,14 +739,63 @@ async def update_profile(c: C, add: bool, name: str) -> Out:
             break
     if target is None:
         return Out("update_profile", speak_text=say("not_understood", c.lang))
-    model = c.reg_models[target.id]
-    await c.db.delete(model)
+    count = len(await store.entries(c.db, c.biz.id, [target.id]))
+    if count == 0:
+        return await archive_register(c, {"register_id": target.id})
+    c.session["pending"] = {"type": "remove_register", "slot": "confirm", "register_id": target.id}
+    q = say("profile_remove_q", c.lang, name=c.title(target), count=count)
+    return Out("update_profile", output_mode="card", speak_text=q, card={"title": q, "tone": "alert"},
+               followup={"question": q, "options": [word(ACTION_LABELS["confirm"], c.lang),
+                                                    word(ACTION_LABELS["cancel"], c.lang)], "slot": "confirm"},
+               actions=[action(c, "confirm"), action(c, "cancel")], reopen_mic=6)
+
+
+def _reg_matches(reg: Register, name: str, key: str) -> bool:
+    title = (reg.fields_json or {}).get("title")
+    names = [reg.key, reg.title, *(title.values() if isinstance(title, dict) else [])]
+    return reg.key == key or any(store.name_score(name, str(n)) >= 0.9 for n in names if n)
+
+
+async def _sync_sheets(c: C) -> None:
+    await sheets.configure(c.db, c.biz)
+
+
+async def archive_register(c: C, p: dict) -> Out:
+    """Confirmed removal: hide the register and its live entries under one archive stamp."""
+    c.session["pending"] = None
+    model = c.reg_models.get(p.get("register_id") or "")
+    if model is None or model.business_id != c.biz.id:
+        return Out("update_profile", speak_text=say("not_understood", c.lang), ok=False)
+    stamp = store.utcnow().replace(microsecond=0)
+    for e in await store.entries(c.db, c.biz.id, [model.id]):
+        e.deleted_at = stamp
+    model.settings_json = {**(model.settings_json or {}), "archived_at": stamp.isoformat()}
+    await c.db.execute(delete(Sheet).where(Sheet.business_id == c.biz.id, Sheet.register_id == model.id))
     prof = dict(c.biz.profile_json or {})
-    prof["registers"] = [r for r in prof.get("registers", []) if r.get("key") != target.key]
+    prof["registers"] = [r for r in prof.get("registers", []) if r.get("key") != model.key]
     c.biz.profile_json = prof
     await c.db.commit()
-    text = say("profile_removed", c.lang, name=c.title(target))
+    text = say("profile_removed", c.lang, name=title_in((model.fields_json or {}).get("title") or model.title, c.lang))
     return Out("update_profile", speak_text=text, card={"title": text, "tone": "alert"})
+
+
+async def restore_register(c: C, model: Register) -> Out:
+    """Bring an archived register back with exactly the entries its archive hid."""
+    stamp = datetime.fromisoformat((model.settings_json or {})["archived_at"])
+    q = select(Entry).where(Entry.business_id == c.biz.id, Entry.register_id == model.id,
+                            Entry.deleted_at >= stamp, Entry.deleted_at < stamp + timedelta(seconds=1))
+    restored = list((await c.db.execute(q)).scalars())
+    for e in restored:
+        e.deleted_at = None
+    model.settings_json = {k: v for k, v in (model.settings_json or {}).items() if k != "archived_at"}
+    prof = dict(c.biz.profile_json or {})
+    prof["registers"] = [*[r for r in prof.get("registers", []) if r.get("key") != model.key], model.fields_json or {}]
+    c.biz.profile_json = prof
+    await c.db.commit()
+    await _sync_sheets(c)
+    text = say("profile_restored", c.lang, name=title_in((model.fields_json or {}).get("title") or model.title, c.lang),
+               count=len(restored))
+    return Out("update_profile", speak_text=text, card={"title": text, "tone": "received"}, chime=True)
 
 
 def week_start() -> datetime:

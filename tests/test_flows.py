@@ -180,5 +180,5 @@ async def test_export_and_delete(client, auth):
     r = await client.get("/v1/export.xlsx", headers=auth)
     assert r.status_code == 200 and r.content[:2] == b"PK"
     r = await client.delete("/v1/business", headers=auth)
-    assert r.json() == {"deleted": True}
+    assert r.json()["deleted"] is True
     assert (await client.get("/v1/business", headers=auth)).status_code == 404

@@ -8,6 +8,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import anyio
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -78,8 +79,36 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
+def sync_columns(conn) -> list[str]:
+    """Additive schema sync (gap G9): add columns that exist in models.py but not yet in the
+    database, so a deploy with a new column needs no manual ALTER TABLE. Only ADD COLUMN,
+    nullable and without constraints; renames, drops and type changes stay manual. Returns
+    the "table.column" names it added."""
+    from sqlalchemy import inspect
+
+    insp = inspect(conn)
+    added: list[str] = []
+    for table in Base.metadata.sorted_tables:
+        if not insp.has_table(table.name):
+            continue  # create_all makes new tables
+        have = {c["name"] for c in insp.get_columns(table.name)}
+        for col in table.columns:
+            if col.name in have or col.primary_key:
+                continue
+            ddl_type = col.type.compile(dialect=conn.dialect)
+            conn.exec_driver_sql(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {ddl_type}')
+            added.append(f"{table.name}.{col.name}")
+    return added
+
+
 async def create_all() -> None:
     from app import models  # noqa: F401  (registers tables)
 
     async with engine.begin() as conn:
+        if conn.dialect.name == "postgresql":
+            # Several workers start at once: one at a time creates tables and adds columns.
+            await conn.execute(text("SELECT pg_advisory_xact_lock(7172021)"))
         await conn.run_sync(Base.metadata.create_all)
+        added = await conn.run_sync(sync_columns)
+    if added:
+        log.info("schema sync added columns: %s", ", ".join(added))

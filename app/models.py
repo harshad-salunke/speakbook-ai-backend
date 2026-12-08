@@ -1,9 +1,10 @@
-"""The SpeakBook tables (PRD "Data model and API"): the eight original ones plus sheets,
-sheet_rows, config_changes and tasks for the configurable platform.
+"""The SpeakBook tables (PRD "Data model and API"): the eight original ones, sheets,
+sheet_rows, config_changes and tasks for the configurable platform, and voice_sessions.
 
-Portable across SQLite (dev) and Supabase Postgres (prod): ids are UUID strings and list
-columns are JSON (jsonb on Postgres). backend/supabase/schema.sql is the same schema with
-Row Level Security for direct Supabase access.
+Supabase Postgres is the database in dev and prod; SQLite is used only by the pytest harness
+(APP_ENV=test). Ids are UUID strings and list columns are JSON (jsonb on Postgres).
+backend/supabase/schema.sql is the same schema with Row Level Security for direct Supabase
+access. New tables and new columns are added at startup (db.create_all + db.sync_columns).
 """
 
 import uuid
@@ -186,7 +187,7 @@ class ConfigChange(Base):
         String(36), ForeignKey("businesses.id", ondelete="CASCADE"), index=True
     )
     agent: Mapped[str] = mapped_column(String(40), default="configuration")
-    kind: Mapped[str] = mapped_column(String(30))  # enable_module | add_sheet | add_column
+    kind: Mapped[str] = mapped_column(String(30))  # see agents/configuration.py CHANGE_KINDS
     payload_json: Mapped[dict] = mapped_column(Json, default=dict)
     reason: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(20), default="pending")  # pending|applied|rejected
@@ -222,3 +223,16 @@ class Import(Base):
     rows_json: Mapped[list] = mapped_column(Json, default=list)
     status: Mapped[str] = mapped_column(String(20), default="review")  # review|imported|discarded
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class VoiceSession(Base):
+    """A voice session's short-lived state (pending confirmation or follow-up, last answers),
+    so any worker or replica can continue a conversation (gap G1). Expires after
+    SESSION_TTL_SECONDS; never holds screen text beyond the turn that used it."""
+    __tablename__ = "voice_sessions"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    business_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("businesses.id", ondelete="CASCADE"), index=True
+    )
+    data_json: Mapped[dict] = mapped_column(Json, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)

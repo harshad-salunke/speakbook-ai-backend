@@ -25,21 +25,26 @@ DEFAULT_AGENT = "operations"
 
 
 def choose(req: AgentRequest) -> str:
+    return choose_with_reason(req)[0]
+
+
+def choose_with_reason(req: AgentRequest) -> tuple[str, str]:
     if req.agent and registry.get(req.agent):
-        return req.agent
+        return req.agent, "explicit agent"
     if req.intent:
         for a in registry.AGENTS.values():
             if req.intent in a.intents:
-                return a.name
+                return a.name, f"intent {req.intent}"
     scored = sorted(((a.score(req), a.priority, a.name) for a in registry.AGENTS.values()), reverse=True)
     if scored and scored[0][0] > 0:
-        return scored[0][2]
-    return DEFAULT_AGENT
+        return scored[0][2], f"keywords score {scored[0][0]:g}"
+    return DEFAULT_AGENT, "default"
 
 
 async def route(db: AsyncSession, biz: Business, user_id: str, req: AgentRequest) -> dict:
     ctx = AgentContext(db, biz, user_id)
-    name = choose(req)
+    name, why = choose_with_reason(req)
+    ctx.note(f"route:{name} ({why})")
     agent = registry.get(name)
     started = time.perf_counter()
     try:
@@ -47,7 +52,9 @@ async def route(db: AsyncSession, biz: Business, user_id: str, req: AgentRequest
     except Exception:
         log.exception("agent %s failed", name)
         result = AgentResult(name, req.intent, ok=False, error="Something went wrong")
+    ctx.note(f"done:{result.intent or '-'} ok={result.ok}")
     out = result.to_json()
     out["routed_to"] = name
+    out["trace"] = ctx.trace
     out["ms"] = round((time.perf_counter() - started) * 1000)
     return out

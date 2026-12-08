@@ -35,7 +35,7 @@ class CurrentUser:
 def _get_jwks_client() -> jwt.PyJWKClient:
     global _jwks_client, _jwks_loaded_at
     if _jwks_client is None or time.time() - _jwks_loaded_at > 3600:
-        _jwks_client = jwt.PyJWKClient(settings.supabase_jwks_url, lifespan=3600)
+        _jwks_client = jwt.PyJWKClient(settings.jwks_url, lifespan=3600)
         _jwks_loaded_at = time.time()
     return _jwks_client
 
@@ -54,7 +54,7 @@ async def decode_token(token: str) -> dict:
             raise HTTPException(401, "Empty dev token")
         return {"sub": f"dev-{device}"[:64]}
     try:
-        if settings.supabase_jwks_url.startswith("http"):
+        if settings.jwks_url.startswith("http"):
             # Off the event loop: the hourly JWKS refetch is blocking urllib.
             return await asyncio.to_thread(_decode_verified, token)
         if settings.is_dev:
