@@ -21,6 +21,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
+from app.core.clock import now_ist
 from app.core.config import get_settings
 from app.models import Entry, Purchase, PurchaseLine, Scan
 from app.services import calc, documents, gemini, ledger, profiles, store
@@ -335,7 +336,7 @@ async def undo_purchase(c: C, purchase_id: str) -> dict:
         raise SheetError("Purchase not found")
     if p.status != "confirmed":
         return {"undone": 0}
-    now = datetime.now(timezone.utc)
+    now = now_ist()
     n = 0
     for e in (await c.db.execute(select(Entry).where(Entry.business_id == c.biz.id, Entry.deleted_at.is_(None)))).scalars():
         if (e.values_json or {}).get("purchase_id") == p.id:
@@ -357,7 +358,7 @@ async def purchases(c: C, limit: int = 50) -> list[dict]:
 
 async def purge_old(db, days: int) -> int:
     """Privacy: files of scans the owner never saved are deleted after `days` days."""
-    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    cutoff = now_ist() - timedelta(days=days)
     rows = (await db.execute(select(Scan).where(Scan.kept == 0, Scan.created_at < cutoff))).scalars().all()
     removed = await documents.remove([s.storage_path for s in rows if s.storage_path])
     for s in rows:

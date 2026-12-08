@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
+from app.core.clock import now_ist
 from app.models import Business, Document, Entry, Notification, PaymentInbox, Purchase, Reminder
 from app.services import calc, documents, ledger, store
 from app.services.calc import IST
@@ -45,7 +46,7 @@ def _w(k: str, lang: str) -> str:
 
 
 def _aware(d: datetime) -> datetime:
-    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    return d if d.tzinfo else d.replace(tzinfo=IST)
 
 
 def _flow(e: Entry) -> str:
@@ -302,7 +303,7 @@ async def monthly_report(c: C, month: int | None = None) -> Document:
                                           "expenses": round(expenses, 2), "cogs": cg.value, "profit": pr.value,
                                           "collected": round(collected, 2), "dues": rec["total"], "payables": pay["total"],
                                           "on_time_rate": rate}},
-                   updated_at=datetime.now(timezone.utc))
+                   updated_at=now_ist())
     c.db.add(doc)
     await c.db.flush()
     biz = {"name": c.biz.name, "city": c.biz.city, "state": c.biz.state, "phone": c.biz.phone, "upi_id": ""}
@@ -358,7 +359,7 @@ async def inbox_add(c: C, source_app: str, raw_text: str, received_at: datetime 
     parsed = parse_upi(raw_text) if amount is None else {"amount": amount, "payer": payer}
     if not parsed or parsed["amount"] <= 0:
         return None
-    received_at = received_at or datetime.now(timezone.utc)
+    received_at = received_at or now_ist()
     fp = hashlib.sha256(f"{c.biz.id}|{source_app}|{raw_text}|{received_at.strftime('%Y%m%d%H%M')}".encode()).hexdigest()
     dup = (await c.db.execute(select(PaymentInbox).where(PaymentInbox.business_id == c.biz.id,
                                                          PaymentInbox.fingerprint == fp))).scalar_one_or_none()
@@ -443,7 +444,7 @@ async def inbox_ignore(c: C, inbox_id: str) -> None:
 
 async def payment_came(c: C, name: str, days: int = 7) -> dict:
     """'Ramesh ka payment aaya kya?' — answered only from real payment alerts, never a screenshot."""
-    since = datetime.now(timezone.utc) - timedelta(days=days)
+    since = now_ist() - timedelta(days=days)
     rows = (await c.db.execute(select(PaymentInbox).where(PaymentInbox.business_id == c.biz.id,
                                                           PaymentInbox.received_at >= since))).scalars().all()
     found = store.match_people(name, c.people)
@@ -497,7 +498,7 @@ def next_run(schedule: str, after: datetime | None = None) -> datetime:
         if cand <= after:
             m = cand.month % 12 + 1
             cand = cand.replace(year=cand.year + (cand.month == 12), month=m)
-    return cand.astimezone(timezone.utc)
+    return cand.astimezone(IST)
 
 
 async def reminder_add(c: C, person_name: str, schedule_text: str) -> Reminder:
@@ -531,7 +532,7 @@ async def run_due_reminders(c: C, now: datetime | None = None) -> int:
     from app.services import tools
     from app.services.messages import say
 
-    now = now or datetime.now(timezone.utc)
+    now = now or now_ist()
     rows = (await c.db.execute(select(Reminder).where(Reminder.business_id == c.biz.id, Reminder.active == 1))).scalars().all()
     made = 0
     for r in rows:
@@ -577,7 +578,7 @@ async def notifications(c: C, unread_only: bool = False) -> list[dict]:
 
 
 async def mark_read(c: C, ids: list[str]) -> None:
-    now = datetime.now(timezone.utc)
+    now = now_ist()
     for n in (await c.db.execute(select(Notification).where(Notification.business_id == c.biz.id,
                                                             Notification.id.in_(ids)))).scalars():
         n.read_at = n.read_at or now

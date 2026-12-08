@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
+from app.core.clock import now_ist
 from app.models import Entry, Item, Site, StockMovement
 from app.services import calc, profiles, store
 from app.services.calc import IST
@@ -38,7 +39,7 @@ def stock_regs(c: C) -> list:
 
 
 def _aware(d: datetime) -> datetime:
-    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    return d if d.tzinfo else d.replace(tzinfo=IST)
 
 
 # ── items ─────────────────────────────────────────────────────────────────────────────────

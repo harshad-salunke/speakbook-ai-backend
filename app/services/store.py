@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import now_ist
 from app.models import Business, Entry, Person, Register
 from app.services.calc import IST
 
@@ -66,8 +67,9 @@ def name_score(a: str, b: str) -> float:
     return ratio
 
 
-def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+def now() -> datetime:
+    """Now, in IST (the only clock the app uses)."""
+    return now_ist()
 
 
 def new_batch() -> str:
@@ -153,6 +155,12 @@ async def entries(
     end: datetime | None = None,
     limit: int | None = None,
 ) -> list[Entry]:
+    # Everything is IST (app/core/clock.py): bounds are compared in IST, the zone timestamps are
+    # saved in (SQLite, the test database, compares the stored wall-clock text).
+    if start is not None and start.tzinfo is not None:
+        start = start.astimezone(IST)
+    if end is not None and end.tzinfo is not None:
+        end = end.astimezone(IST)
     q = select(Entry).where(Entry.business_id == biz_id, Entry.deleted_at.is_(None))
     if register_ids:
         q = q.where(Entry.register_id.in_(register_ids))
@@ -171,7 +179,7 @@ async def entries(
 def as_dict(e: Entry) -> dict:
     occurred = e.occurred_at
     if occurred.tzinfo is None:  # SQLite returns naive datetimes
-        occurred = occurred.replace(tzinfo=timezone.utc)
+        occurred = occurred.replace(tzinfo=IST)
     return {"id": e.id, "amount": e.amount or 0.0, "delta": e.delta or 0.0, "values": e.values_json or {},
             "occurred_at": occurred, "person_id": e.person_id, "register_id": e.register_id}
 
@@ -198,7 +206,7 @@ async def undo_last_batch(db: AsyncSession, biz: Business) -> list[Entry]:
     if batch:
         recent = await entries(db, biz.id, limit=20)
         victims = [e for e in recent if (e.values_json or {}).get("batch") == batch]
-    now = utcnow()
+    now = now_ist()
     for e in victims:
         e.deleted_at = now
     await db.commit()

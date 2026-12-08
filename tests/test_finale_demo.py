@@ -12,7 +12,8 @@ async def test_demo_business_has_insights_and_paisa(client, auth, persona):
     ins = (await client.get("/v1/home/insights", headers=auth)).json()["insights"]
     assert 2 <= len(ins) <= 5 and all(i["type"] != "start" for i in ins), ins
     assert all(i["text"] and i["action"]["label"] for i in ins)
-    s = (await client.get("/v1/finance/summary", params={"period": "month"}, headers=auth)).json()
+    # "all": right after midnight on the 1st, this month has no money yet.
+    s = (await client.get("/v1/finance/summary", params={"period": "all"}, headers=auth)).json()
     assert s["money_in"] > 0
     rec = (await client.get("/v1/finance/receivables", headers=auth)).json()
     pay = (await client.get("/v1/finance/payables", headers=auth)).json()

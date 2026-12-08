@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import now_ist
 from app.agents import orchestrator as agents
 from app.agents.base import AgentRequest
 from app.core.security import CurrentUser, get_business, get_current_user
@@ -135,12 +136,12 @@ async def invoice_list(limit: int = 50, biz: Business = Depends(get_business), d
         names = {p.id: p.name for p in (await db.execute(select(Person).where(
             Person.business_id == biz.id, Person.id.in_(pids)))).scalars()}
     out = []
-    today = datetime.now(IST).date()
+    today = now_ist().date()
     today_count, today_total = 0, 0.0
     for d in rows:
         data = d.data_json or {}
         gross = float(data.get("gross") if data.get("gross") is not None else d.total or 0)
-        created = d.created_at if d.created_at.tzinfo else d.created_at.replace(tzinfo=timezone.utc)
+        created = d.created_at if d.created_at.tzinfo else d.created_at.replace(tzinfo=IST)
         if created.astimezone(IST).date() == today:
             today_count += 1
             today_total += gross

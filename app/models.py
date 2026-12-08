@@ -14,6 +14,7 @@ from sqlalchemy import JSON, DateTime, Float, ForeignKey, Index, Integer, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.clock import now_ist
 from app.db import Base
 
 Json = JSON().with_variant(JSONB(), "postgresql")
@@ -24,7 +25,7 @@ def _id() -> str:
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return now_ist()
 
 
 class Business(Base):

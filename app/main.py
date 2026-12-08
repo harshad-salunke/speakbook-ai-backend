@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import delete
 
+from app.core.clock import now_ist
 from app.api import commerce, core, data, finale, platform, skills
 from app.core import http
 from app.core.config import get_settings
@@ -33,7 +34,7 @@ async def lifespan(_: FastAPI):
                     "" if settings.jwks_url else " and sign-in tokens are NOT verified")
     await create_all()
     # Conversations are auto-deleted after 30 days (privacy).
-    cutoff = datetime.now(timezone.utc) - timedelta(days=settings.conversation_retention_days)
+    cutoff = now_ist() - timedelta(days=settings.conversation_retention_days)
     async with session_scope() as db:
         await db.execute(delete(Conversation).where(Conversation.created_at < cutoff))
         await turnctx.purge_sessions(db)

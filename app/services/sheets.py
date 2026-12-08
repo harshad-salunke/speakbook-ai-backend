@@ -11,6 +11,7 @@ from datetime import date, datetime, timezone
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import now_ist
 from app.models import Business, Person, Register, Sheet, SheetRow
 from app.services import catalog, store
 from app.services.calc import IST
@@ -326,7 +327,7 @@ def _iso(d: datetime | None) -> str:
     if d is None:
         return ""
     if d.tzinfo is None:
-        d = d.replace(tzinfo=timezone.utc)
+        d = d.replace(tzinfo=IST)
     return d.astimezone(IST).isoformat()
 
 
@@ -370,7 +371,7 @@ async def update_row(db: AsyncSession, biz: Business, sheet: Sheet, row_id: str,
         if c.get("required") and not merged.get(c["key"]):
             raise SheetError(f"'{title_in(c['title'], 'en')}' is required")
     row.values_json = merged
-    row.updated_at = datetime.now(timezone.utc)
+    row.updated_at = now_ist()
     await db.commit()
     return {"id": row.id, "values": merged}
 
@@ -381,7 +382,7 @@ async def delete_row(db: AsyncSession, biz: Business, sheet: Sheet, row_id: str)
     row = await db.get(SheetRow, row_id)
     if row is None or row.business_id != biz.id or row.sheet_id != sheet.id:
         raise SheetError("Row not found")
-    row.deleted_at = datetime.now(timezone.utc)
+    row.deleted_at = now_ist()
     await db.commit()
 
 
@@ -520,7 +521,7 @@ async def apply_update_column(db: AsyncSession, biz: Business, sheet_key: str, c
         for r in await table_rows(db, s):
             if r.id in converted:
                 r.values_json = {**(r.values_json or {}), column_key: converted[r.id]}
-                r.updated_at = datetime.now(timezone.utc)
+                r.updated_at = now_ist()
     await db.commit()
     return s
 

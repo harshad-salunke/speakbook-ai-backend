@@ -16,6 +16,7 @@ import httpx
 import segno
 from jinja2 import Environment, select_autoescape
 
+from app.core.clock import now_ist
 from app.core.config import get_settings
 from app.services.calc import IST
 from app.services.numbers import fmt_money, fmt_num
@@ -117,7 +118,7 @@ def render_html(doc_type: str, lang: str, rtl: bool, business: dict, person: str
         extras=extras or [], notes=notes or [], shop=business.get("name") or "",
         place=", ".join(x for x in (business.get("city"), business.get("state")) if x), phone=business.get("phone"),
         person=person, person_label={"hi": "नाम", "mr": "नाव", "en": "To"}.get(lang, "Name"),
-        date_label=L["date"], date=datetime.now(IST).strftime("%d %b %Y"), period=period,
+        date_label=L["date"], date=now_ist().strftime("%d %b %Y"), period=period,
         headers=headers, rows=rows, gross=fmt_money(gross) if gross is not None else None,
         paid=fmt_money(paid) if paid else "", due=fmt_money(due), due_positive=due > 0, formula=formula,
         qr=upi_qr_data_uri(business.get("upi_id") or "", business.get("name") or "", due),

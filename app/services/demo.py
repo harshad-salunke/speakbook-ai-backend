@@ -6,6 +6,7 @@ scripts/seed_demo.py). Deterministic (fixed random seed) so a demo looks the sam
 import random
 from datetime import datetime, timedelta, timezone
 
+from app.core.clock import now_ist
 from app.models import Business, Entry, Person, Purchase, PurchaseLine, Site
 from app.services import calc, ledger, onboarding, store, turnctx
 from app.services.calc import IST
@@ -19,8 +20,8 @@ NAMES = {
 
 
 def _day(days_ago: int, hour: int = 11) -> datetime:
-    d = datetime.now(IST).replace(hour=hour, minute=random.randint(0, 59), second=0, microsecond=0)
-    return (d - timedelta(days=days_ago)).astimezone(timezone.utc)
+    d = now_ist().replace(hour=hour, minute=random.randint(0, 59), second=0, microsecond=0)
+    return (d - timedelta(days=days_ago)).astimezone(IST)
 
 
 class _W:
@@ -168,7 +169,7 @@ async def _contractor(w: _W, days: int):
                     bill_no="BBM-322")
     for d in range(days, -1, -1):
         for site in (kothrud, baner):
-            if (datetime.now(IST) - timedelta(days=d)).weekday() == 6:
+            if (now_ist() - timedelta(days=d)).weekday() == 6:
                 continue  # Sunday off
             n = random.randint(8, 14) if site is kothrud else random.randint(5, 9)
             w.add("labour", _day(d, 9), {"count": n, "status": "present", "site_id": site.id, "site": site.name})

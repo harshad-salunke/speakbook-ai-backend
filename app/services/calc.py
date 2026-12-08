@@ -9,9 +9,10 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
+from app.core.clock import IST  # re-exported: calc.IST
+from app.core.clock import now_ist as _clock_now
 from app.services.numbers import fmt_money, fmt_num
 
-IST = timezone(timedelta(hours=5, minutes=30))
 
 MONTHS = {
     "january": 1, "jan": 1, "जनवरी": 1, "जानेवारी": 1, "february": 2, "feb": 2, "फरवरी": 2, "फेब्रुवारी": 2,
@@ -24,7 +25,7 @@ MONTHS = {
 
 
 def now_ist() -> datetime:
-    return datetime.now(IST)
+    return _clock_now()
 
 
 def period_range(period: str, now: datetime | None = None, month: int | None = None) -> tuple[datetime, datetime]:

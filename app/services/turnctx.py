@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import IST, now_ist
 from app.core.config import get_settings
 from app.models import Business, Person, Register, VoiceSession
 from app.services import store
@@ -121,8 +122,8 @@ async def open_session(db: AsyncSession, biz_id: str, session_id: str) -> tuple[
         return session_id, _fresh()
     if row.business_id != biz_id:
         return _new_id(), _fresh()
-    updated = row.updated_at if row.updated_at.tzinfo else row.updated_at.replace(tzinfo=timezone.utc)
-    if (datetime.now(timezone.utc) - updated).total_seconds() > ttl:
+    updated = row.updated_at if row.updated_at.tzinfo else row.updated_at.replace(tzinfo=IST)
+    if (now_ist() - updated).total_seconds() > ttl:
         return session_id, _fresh()
     return session_id, {**_fresh(), **(row.data_json or {})}
 
@@ -134,7 +135,7 @@ async def save_session(db: AsyncSession, biz_id: str, session_id: str, data: dic
         return
     clean = json.loads(json.dumps(data, ensure_ascii=False, default=str))
     row = await db.get(VoiceSession, session_id)
-    now = datetime.now(timezone.utc)
+    now = now_ist()
     if row is None:
         db.add(VoiceSession(id=session_id, business_id=biz_id, data_json=clean, updated_at=now))
     elif row.business_id == biz_id:
@@ -143,7 +144,7 @@ async def save_session(db: AsyncSession, biz_id: str, session_id: str, data: dic
 
 
 async def purge_sessions(db: AsyncSession) -> None:
-    cutoff = datetime.now(timezone.utc) - timedelta(seconds=settings.session_ttl_seconds)
+    cutoff = now_ist() - timedelta(seconds=settings.session_ttl_seconds)
     await db.execute(delete(VoiceSession).where(VoiceSession.updated_at < cutoff))
 
 

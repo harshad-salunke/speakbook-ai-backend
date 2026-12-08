@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import now_ist
 from app.core.security import CurrentUser, get_business, get_current_user
 from app.db import get_db
 from app.models import Business, Document, Entry, Import, Person
@@ -80,7 +81,7 @@ async def add_entries(body: EntriesIn, user: CurrentUser = Depends(get_current_u
         values = {**e.values, "batch": batch, **({"client_id": e.client_id} if e.client_id else {})}
         row = Entry(business_id=biz.id, register_id=reg.id, person_id=person.id if person else None,
                     values_json=values, amount=e.amount, delta=e.delta, source=e.source, created_by=user.id,
-                    occurred_at=e.occurred_at or datetime.now(timezone.utc))
+                    occurred_at=e.occurred_at or now_ist())
         db.add(row)
         saved.append((row, reg, person))
     await db.commit()
@@ -99,7 +100,7 @@ async def delete_entry(entry_id: str, biz: Business = Depends(get_business), db:
     e = await db.get(Entry, entry_id)
     if e is None or e.business_id != biz.id:
         raise HTTPException(404, "Entry not found")
-    e.deleted_at = datetime.now(timezone.utc)
+    e.deleted_at = now_ist()
     await db.commit()
     return {"deleted": entry_id}
 

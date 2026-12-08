@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, select
 
+from app.core.clock import now_ist
 from app.core.config import get_settings
 from app.models import BusinessSchemeStatus, Entry, Insight, Scheme, SchemeUpdate
 from app.services import calc, finance, gemini, inventory, ledger, profiles, store
@@ -227,9 +228,10 @@ async def r_deliveries(c: C, langs) -> list[dict]:
                         "texts": _texts("deliveries_due", langs, when=lambda l, w=when: word(WHEN[w], l), count=len(due),
                                         list=names), "action": {"type": "open_orders"}})
             break
-    # Weekday deliveries ("Friday tak") are stored as dates: also say the next one this week.
+    # Weekday deliveries ("Friday tak") are stored as dates: also say the next one within a week
+    # (said on a Friday, "Friday tak" is 7 days away).
     if not out:
-        week = [e for e in pending if (d := due_date((e.values_json or {}).get("due"), today)) and today < d <= today + timedelta(days=6)]
+        week = [e for e in pending if (d := due_date((e.values_json or {}).get("due"), today)) and today < d <= today + timedelta(days=7)]
         if week:
             e = sorted(week, key=lambda x: due_date((x.values_json or {}).get("due"), today))[0]
             d = due_date((e.values_json or {}).get("due"), today)
@@ -314,7 +316,7 @@ async def r_farmers(c: C, langs) -> list[dict]:
 
 
 async def r_scheme(c: C, langs) -> list[dict]:
-    since = datetime.now(timezone.utc) - timedelta(days=14)
+    since = now_ist() - timedelta(days=14)
     seen = set((await c.db.execute(select(BusinessSchemeStatus.scheme_id).where(
         BusinessSchemeStatus.business_id == c.biz.id))).scalars())
     rows = (await c.db.execute(select(Scheme).where(Scheme.verified == 1))).scalars().all()
@@ -377,7 +379,7 @@ async def build(c: C, rephrase_ai: bool = True) -> list[Insight]:
     cards = cards[:5]
     await c.db.execute(delete(Insight).where(Insight.business_id == c.biz.id))
     rows = []
-    valid = datetime.now(timezone.utc) + timedelta(days=1)
+    valid = now_ist() + timedelta(days=1)
     for card in cards:
         texts = card["texts"]
         if rephrase_ai and settings.ai_enabled:
@@ -420,7 +422,7 @@ async def current(c: C, force: bool = False) -> list[dict]:
     rows = (await c.db.execute(select(Insight).where(Insight.business_id == c.biz.id))).scalars().all()
     made = max((r.created_at for r in rows), default=None)
     stale = force or not rows or (newest_entry and made and _aware(newest_entry) > _aware(made)) or \
-        any(r.valid_until and _aware(r.valid_until) < datetime.now(timezone.utc) for r in rows)
+        any(r.valid_until and _aware(r.valid_until) < now_ist() for r in rows)
     if stale and (newest_entry or force or not rows):
         rows = await build(c)
     out = [insight_json(c, r) for r in sorted(rows, key=lambda r: -r.priority)]
@@ -428,4 +430,4 @@ async def current(c: C, force: bool = False) -> list[dict]:
 
 
 def _aware(d: datetime) -> datetime:
-    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    return d if d.tzinfo else d.replace(tzinfo=IST)

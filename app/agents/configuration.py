@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
+from app.core.clock import now_ist
 from app.agents.base import Agent, AgentContext, AgentRequest, AgentResult
 from app.agents.registry import register
 from app.models import ConfigChange, Conversation, Entry
@@ -327,7 +328,7 @@ class ConfigurationAgent(Agent):
                 raise sheet_svc.SheetError("Unknown change")
         ctx.note(f"{'apply' if approve else 'reject'}:{ch.kind}")
         ch.status = "applied" if approve else "rejected"
-        ch.decided_at = datetime.now(timezone.utc)
+        ch.decided_at = now_ist()
         await ctx.db.commit()
         return ch
 

@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 
+from app.core.clock import now_ist
 from app.models import Document, Entry, Person
 from app.services import calc, documents, gemini, inventory, ledger, profiles, store
 from app.services.calc import IST, MONTHS
@@ -87,7 +88,7 @@ def _s(key: str, lang: str, **kw) -> str:
 
 
 def _aware(d: datetime) -> datetime:
-    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    return d if d.tzinfo else d.replace(tzinfo=IST)
 
 
 # ── periods: "kal", "is hafte", "December", "1 se 15 tareekh" ─────────────────────────────
@@ -283,7 +284,7 @@ async def create(c: C, kind: str, person: Person | None, lines: list[dict], stat
     doc = Document(business_id=c.biz.id, type=legacy_type(kind), kind=kind, status=status, version=1,
                    person_id=person.id if person else None, lines_json=clean, discount=discount or 0,
                    advance=advance or 0, paid=paid or 0, data_json=data, parent_id=parent_id, site_id=site_id,
-                   updated_at=datetime.now(timezone.utc))
+                   updated_at=now_ist())
     res = calc.doc_totals(clean, discount, advance, paid)
     doc.total = res.value
     doc.due = res.value
@@ -375,7 +376,7 @@ async def unbook(c: C, doc: Document) -> int:
     if not doc.booked_batch or doc.booked_batch == "none":
         doc.booked_batch = None
         return 0
-    now = datetime.now(timezone.utc)
+    now = now_ist()
     n = 0
     rows = (await c.db.execute(select(Entry).where(Entry.business_id == c.biz.id, Entry.deleted_at.is_(None)))).scalars()
     for e in rows:
@@ -397,7 +398,7 @@ async def finalize(c: C, doc: Document, how: str = "share", payment: str | None 
     data = dict(doc.data_json or {})
     data.setdefault("finalized_by", how)
     doc.data_json = data
-    doc.updated_at = datetime.now(timezone.utc)
+    doc.updated_at = now_ist()
     await c.db.commit()
     return doc
 
@@ -590,7 +591,7 @@ async def edit(c: C, doc: Document, text: str = "", ops: list[dict] | None = Non
     doc.total = doc.due = res.value
     if was_booked:
         await book(c, doc, payment)
-    doc.updated_at = datetime.now(timezone.utc)
+    doc.updated_at = now_ist()
     await render(c, doc)
     await c.db.commit()
     return doc, []
@@ -680,7 +681,7 @@ async def labour_week(c: C, period: dict, site_name: str | None = None) -> Docum
             "wage": wage}
     doc = Document(business_id=c.biz.id, type="labour_bill", kind="labour_bill", status="final", version=1,
                    lines_json=[], data_json={**data, "number": await _number(c, "labour_bill")}, total=res.value,
-                   due=res.value, site_id=site.id if site else None, updated_at=datetime.now(timezone.utc))
+                   due=res.value, site_id=site.id if site else None, updated_at=now_ist())
     c.db.add(doc)
     await c.db.flush()
     await render(c, doc)

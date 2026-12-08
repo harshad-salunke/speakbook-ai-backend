@@ -908,7 +908,7 @@ async def archive_register(c: C, p: dict) -> Out:
     model = c.reg_models.get(p.get("register_id") or "")
     if model is None or model.business_id != c.biz.id:
         return Out("update_profile", speak_text=say("not_understood", c.lang), ok=False)
-    stamp = store.utcnow().replace(microsecond=0)
+    stamp = store.now().replace(microsecond=0)
     for e in await store.entries(c.db, c.biz.id, [model.id]):
         e.deleted_at = stamp
     model.settings_json = {**(model.settings_json or {}), "archived_at": stamp.isoformat()}

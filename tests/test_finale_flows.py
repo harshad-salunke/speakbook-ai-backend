@@ -376,3 +376,26 @@ async def test_document_list_and_cancel_reverses_booking(client, auth):
     assert bal == 0
     docs = (await client.get("/v1/documents", headers=auth)).json()["documents"]
     assert docs[0]["status"] == "cancelled"
+
+
+async def test_today_range_after_ist_midnight(client, auth):
+    """Just after IST midnight (18:30–24:00 UTC): an entry made then is "today" in India.
+    Regression: day bounds and saved timestamps were in different zones."""
+    from datetime import datetime, timedelta
+
+    from app.db import session_scope
+    from app.models import Business, Entry, Register
+    from app.services import calc, store
+    from sqlalchemy import select
+
+    await onboard(client, auth, business_type="kirana")
+    async with session_scope() as db:
+        biz = (await db.execute(select(Business).order_by(Business.created_at.desc()))).scalars().first()
+        reg = (await db.execute(select(Register).where(Register.business_id == biz.id,
+                                                       Register.key == "sales"))).scalar_one()
+        ist_day = datetime(2026, 12, 9, tzinfo=calc.IST)
+        at = ist_day + timedelta(minutes=30)  # 00:30 IST = 19:00 UTC the day before
+        db.add(Entry(business_id=biz.id, register_id=reg.id, amount=8950, values_json={}, occurred_at=at))
+        await db.commit()
+        rows = await store.entries(db, biz.id, start=ist_day, end=ist_day + timedelta(days=1))
+        assert [e.amount for e in rows] == [8950]

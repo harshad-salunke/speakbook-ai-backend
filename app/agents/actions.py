@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
+from app.core.clock import now_ist
 from app.agents.base import Agent, AgentContext, AgentRequest, AgentResult
 from app.agents.intelligence import load_data
 from app.agents.registry import register
@@ -76,7 +77,7 @@ class ActionAgent(Agent):
         tk = await ctx.db.get(Task, str(p.get("task_id") or ""))
         if tk is None or tk.business_id != ctx.biz.id:
             return AgentResult(self.name, intent, ok=False, error="Task not found")
-        now = datetime.now(timezone.utc)
+        now = now_ist()
         if intent == "action.dismiss":
             tk.status, tk.decided_at = "dismissed", now
         elif intent == "action.done":

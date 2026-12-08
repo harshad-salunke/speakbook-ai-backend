@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 import httpx
 from sqlalchemy import select
 
+from app.core.clock import now_ist
 from app.core.config import get_settings
 from app.models import Business, BusinessSchemeStatus, Scheme, SchemeUpdate
 from app.services import gemini
@@ -262,7 +263,7 @@ async def set_status(c: C, scheme_id: str, status: str) -> None:
         c.db.add(BusinessSchemeStatus(business_id=c.biz.id, scheme_id=scheme_id, status=status))
     else:
         row.status = status
-        row.updated_at = datetime.now(timezone.utc)
+        row.updated_at = now_ist()
     await c.db.commit()
 
 
