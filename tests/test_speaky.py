@@ -518,3 +518,15 @@ async def test_skills_still_load_when_the_database_refuses_the_pin_move(client, 
     r = await client.get("/v1/skills", headers=auth)
     assert r.status_code == 200, r.text
     assert r.json()["pinned"] and "speaky" not in [p["key"] for p in r.json()["pinned"]]
+
+
+async def test_owner_language_follows_the_app_setting(client, auth):
+    """The owner picked Hindi in the app ("Speak in") while the business was set up in Marathi:
+    the session speaks to the owner in Hindi. Empty or unknown codes fall back to the business."""
+    await onboard(client, auth, business_type="kirana", languages=["mr"])
+    s = await start(client, auth, owner_lang="hi")
+    assert s["session"]["owner_lang"] == "hi" and "hi" in s["languages"]
+    assert any(p["lang"] == "hi" for p in s["phrases"])
+    assert (await start(client, auth))["session"]["owner_lang"] == "mr"
+    assert (await start(client, auth, owner_lang="xx"))["session"]["owner_lang"] == "mr"
+    assert (await start(client, auth, owner_lang="hi_latn"))["session"]["owner_lang"] == "hi"

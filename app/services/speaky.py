@@ -1338,9 +1338,14 @@ def apply_edits(sess: SpeakySession, ops: list[dict]) -> None:
 
 
 # ── session ───────────────────────────────────────────────────────────────────────────────
-async def open_session(c: C, mode: str = "app", person_id: str | None = None) -> SpeakySession:
+async def open_session(c: C, mode: str = "app", person_id: str | None = None,
+                       owner_lang: str = "") -> SpeakySession:
+    """owner_lang: the language the owner chose to speak in the app; the business's primary
+    language when it is empty or not one Speaky knows."""
     person = c.person_by_id(person_id) if person_id else None
-    sess = SpeakySession(business_id=c.biz.id, person_id=person.id if person else None, owner_lang=c.lang,
+    ol = (owner_lang or "").split("_")[0].lower()
+    sess = SpeakySession(business_id=c.biz.id, person_id=person.id if person else None,
+                         owner_lang=ol if ol in PACKS else c.lang,
                          customer_lang=(person.preferred_language.split("_")[0] if person and person.preferred_language
                                         else ""), mode=mode if mode in ("bubble", "app", "counter") else "app",
                          state="WELCOME", basket_json=[], context_json={})
