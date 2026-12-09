@@ -1,9 +1,12 @@
 """Skills: library, custom skills made by voice, the 5 bubble pins, run and test."""
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import CurrentUser, get_business, get_current_user
@@ -13,6 +16,7 @@ from app.services import ai, gemini, orchestrator, skills_engine, turnctx
 from app.services.onboarding import system_skill
 from app.services.personas import SKILLS, SPEAKY_KEY, title_in
 
+log = logging.getLogger("speakbook")
 router = APIRouter(prefix="/v1")
 MAX_PINS = 5  # the owner's own pins; Speaky (system, slot 1) is extra and always there
 PIN_LIMIT_MSG = "5 skills tak pin ho sakti hain"
@@ -45,9 +49,26 @@ async def _set_slots(db: AsyncSession, slots: dict[Skill, int | None]) -> None:
     await db.flush()
 
 
-async def _skills(db: AsyncSession, biz: Business) -> list[Skill]:
-    rows = list((await db.execute(select(Skill).where(Skill.business_id == biz.id)
+async def _load(db: AsyncSession, biz: Business) -> list[Skill]:
+    return list((await db.execute(select(Skill).where(Skill.business_id == biz.id)
                                   .order_by(Skill.created_at))).scalars())
+
+
+async def _skills(db: AsyncSession, biz: Business) -> list[Skill]:
+    """The business's skills, with Speaky put in slot 1 first if needed. If that repair is
+    refused by the database (e.g. an old pin-slot check), the skills are still returned as
+    they are, so the Skills screen never breaks over the bubble order."""
+    try:
+        return await _ensure_speaky(db, biz, await _load(db, biz))
+    except IntegrityError:
+        await db.rollback()
+        if biz in db:  # a rollback expires every loaded row; reload before reading biz again
+            await db.refresh(biz)
+        log.warning("could not move Speaky to bubble slot 1; returning skills unchanged", exc_info=True)
+        return await _load(db, biz)
+
+
+async def _ensure_speaky(db: AsyncSession, biz: Business, rows: list[Skill]) -> list[Skill]:
     # Speaky is pinned to slot 1 for every business, also ones made before it existed.
     speaky = next((s for s in rows if s.key == SPEAKY_KEY), None)
     if speaky is None:

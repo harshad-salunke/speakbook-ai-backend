@@ -484,3 +484,37 @@ async def test_bubble_slots_stop_at_six(client, auth):
         db.add(Skill(business_id=biz["id"], key="y", name="y", pinned_slot=7))
         with pytest.raises(sqlalchemy.exc.IntegrityError):
             await db.commit()
+
+
+async def test_startup_check_sync_compares_rules_exactly():
+    """db.sync_checks replaces the pin-slot check only when its rule differs (old 1-5 databases)."""
+    from app.db import check_matches
+
+    want = "pinned_slot BETWEEN 1 AND 6"
+    assert check_matches("CHECK (((pinned_slot >= 1) AND (pinned_slot <= 6)))", want)  # Postgres's own text
+    assert not check_matches("CHECK (((pinned_slot >= 1) AND (pinned_slot <= 5)))", want)  # old rule
+    assert not check_matches("CHECK (((pinned_slot >= 1) AND (pinned_slot <= 16)))", want)
+
+
+async def test_skills_still_load_when_the_database_refuses_the_pin_move(client, auth, monkeypatch):
+    """Phone bug 2026-12-10: an old 1-5 pin check made GET /v1/skills a 500 and the screen empty.
+    Whatever the database refuses while moving pins, the skills must still be listed."""
+    import sqlalchemy
+    from sqlalchemy import delete
+
+    from app.api import skills as skills_api
+    from app.db import session_scope
+    from app.models import Skill
+
+    biz = await onboard(client, auth, business_type="kirana")
+    async with session_scope() as db:
+        await db.execute(delete(Skill).where(Skill.business_id == biz["id"], Skill.key == "speaky"))
+        await db.commit()
+
+    async def refuse(db, slots):
+        raise sqlalchemy.exc.IntegrityError("UPDATE skills", {}, Exception("skills_pinned_slot_check"))
+
+    monkeypatch.setattr(skills_api, "_set_slots", refuse)
+    r = await client.get("/v1/skills", headers=auth)
+    assert r.status_code == 200, r.text
+    assert r.json()["pinned"] and "speaky" not in [p["key"] for p in r.json()["pinned"]]
