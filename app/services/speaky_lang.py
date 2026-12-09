@@ -722,6 +722,6 @@ BALANCE_WORDS = ("mera baaki", "mera baki", "maza baki", "majhi baki", "my balan
 ABUSE_WORDS = ("chor", "bewakoof", "pagal", "idiot", "stupid", "loot", "चोर", "बेवकूफ", "पागल", "लूट")
 REMOVE_WORDS = ("hata", "hatao", "nahi chahiye", "nako", "nakko", "cancel", "remove", "हटा", "नहीं चाहिए", "नको",
                 "ಬೇಡ", "வேண்டாம்", "వద్దు", "লাগবে না", "નથી જોઈતું", "ଦରକାର ନାହିଁ")
-# A turn that ends on one of these sounds unfinished: the phone waits 1 s more (VAD smart extension).
+# A turn that ends on one of these sounds unfinished: the same mic reopens and the next part is joined.
 UNFINISHED_ENDINGS = ("aur", "ani", "aani", "mattu", "um", "umm", "and", "और", "आणि", "ಮತ್ತು", "மற்றும்", "మరియు",
                       "আর", "અને", "ଏବଂ", "ani mag", "phir")

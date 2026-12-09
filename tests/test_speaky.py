@@ -436,3 +436,23 @@ async def test_business_made_before_speaky_gets_it_on_first_load(client, auth):
     assert pinned[0]["key"] == "speaky" and [p["pinned_slot"] for p in pinned] == [1, 2, 3, 4, 5, 6]
     r = await client.get("/v1/skills", headers=auth)  # second load: no second Speaky
     assert [p["key"] for p in r.json()["pinned"]].count("speaky") == 1
+
+
+async def test_owner_voice_answer_ending_in_a_price_is_spoken_to_the_customer(client, auth, ears):
+    """English customer asks for Parle-G (not in the catalog) → owner says "Parle-G hai, price 10"
+    → the customer must HEAR the answer (it is a complete sentence, not an unfinished one)."""
+    biz = await onboard(client, auth, business_type="kirana", languages=["hi"])
+    await seed(biz["id"])
+    sid = (await start(client, auth))["session"]["id"]
+    ears["script"].append({"transcript": "Do you have Parle-G biscuit?", "language": "en",
+                           "items": [{"phrase": "Parle-G biscuit", "catalog_hint": "Parle-G biscuit", "qty": 1,
+                                      "unit": "pkt", "question_only": True}]})
+    out = (await speak_audio(client, auth, sid, "c1", seconds=1)).json()
+    assert out["owner_question"]["type"] == "unknown" and out["next_mic"] == "owner"
+    ears["script"].append({"transcript": "Parle-G hai, price 10", "language": "hi", "answer": "yes"})
+    out = (await speak_audio(client, auth, sid, "o1", seconds=1, speaker="owner")).json()
+    assert not out.get("continue")
+    assert out["basket"]["total"] == 10 and "10" in out["ai"]["customer_text"]
+    to_customer = [sp for sp in out["speak"] if sp["to"] == "customer"]
+    assert to_customer and to_customer[0]["lang"] == "en" and "10" in to_customer[0]["text"]
+    assert out["next_mic"] == "customer"

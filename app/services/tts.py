@@ -113,6 +113,11 @@ async def synthesize_wav(text: str, voice_name: str | None = None) -> bytes:
 # ── Speaky: one voice per language, streaming, disk cache ────────────────────────────────
 # Only the sentence itself is sent: the TTS models read any instruction prefix out loud
 # ("Say as a friendly shop assistant: …" was spoken before every reply).
+async def _no_lines():
+    return
+    yield  # noqa: unreachable - makes this an (empty) async generator
+
+
 def voice_for(lang: str) -> str:
     """GEMINI_TTS_VOICE_<LANG> (process env or backend/.env), else GEMINI_TTS_VOICE."""
     import os
@@ -172,8 +177,10 @@ async def stream_pcm(text: str, lang: str):
                 await resp.aread()
                 from app.services.gemini import error_reason
                 log.warning("gemini tts stream -> HTTP %s %s", resp.status_code, error_reason(resp))
-                raise TtsError(f"TTS {resp.status_code}")
-            async for line in resp.aiter_lines():
+                stream_failed = True
+            else:
+                stream_failed = False
+            async for line in (resp.aiter_lines() if not stream_failed else _no_lines()):
                 if not line.startswith("data:"):
                     continue
                 try:
@@ -194,6 +201,13 @@ async def stream_pcm(text: str, lang: str):
                             yield bytes(pcm[:even])
     except httpx.HTTPError as e:
         raise TtsError(f"TTS request failed: {e.__class__.__name__}") from e
+    if not got:
+        # Streaming refused this line (some short lines / questions are rejected): one retry the
+        # plain way, so the customer still hears it.
+        wav = await synthesize_wav(text, voice)
+        pcm, _ = extract_pcm(wav, "audio/wav")
+        got.extend(pcm)
+        yield bytes(pcm)
     if got:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(bytes(got))

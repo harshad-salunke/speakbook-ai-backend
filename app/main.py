@@ -63,6 +63,10 @@ app = FastAPI(title="SpeakBook AI", version="1.0.0", lifespan=lifespan,
 async def unhandled(request: Request, exc: Exception):
     """A bug never leaks internals to the phone. Logged with its type and stack (Sentry too)."""
     log.exception("unhandled %s on %s", exc.__class__.__name__, getattr(request.scope.get("route"), "path", "?"))
+    if settings.app_env == "dev":
+        # Local development only: show the cause on the phone so a bug can be found from a screenshot.
+        return JSONResponse({"detail": f"Something went wrong ({exc.__class__.__name__}: {str(exc)[:300]})"},
+                            status_code=500)
     return JSONResponse({"detail": "Something went wrong, please try again"}, status_code=500)
 
 
