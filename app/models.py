@@ -116,6 +116,8 @@ class Skill(Base):
     triggers: Mapped[list] = mapped_column(Json, default=list)
     recipe_json: Mapped[dict] = mapped_column(Json, default=dict)
     pinned_slot: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Built-in skills that can't be unpinned or deleted (Speaky, always bubble slot 1).
+    is_system: Mapped[int | None] = mapped_column(Integer, nullable=True, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -469,4 +471,51 @@ class Notification(Base):
     link: Mapped[str] = mapped_column(String(300), default="")  # app route, e.g. /schemes?id=...
     data_json: Mapped[dict] = mapped_column(Json, default=dict)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# ── Speaky: the AI counter assistant that speaks the customer's language ──────────────────
+class SpeakySession(Base):
+    """One counter conversation. The backend owns the state machine (services/speaky.py); the
+    phone mirrors it. Basket prices and totals always come from the catalog + calc."""
+    __tablename__ = "speaky_sessions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    business_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("businesses.id", ondelete="CASCADE"), index=True
+    )
+    person_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    owner_lang: Mapped[str] = mapped_column(String(10), default="hi")
+    customer_lang: Mapped[str] = mapped_column(String(10), default="")
+    mode: Mapped[str] = mapped_column(String(10), default="app")  # bubble | app | counter
+    state: Mapped[str] = mapped_column(String(30), default="WELCOME")
+    basket_json: Mapped[list] = mapped_column(Json, default=list)
+    # Pending owner question, offered substitute, agreed payment split, customer name...
+    context_json: Mapped[dict] = mapped_column(Json, default=dict)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    outcome: Mapped[str | None] = mapped_column(String(20), nullable=True)  # bill | cancelled
+    document_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class SpeakyTurn(Base):
+    """What was said in a Speaky session (deleted after SPEAKY_RETENTION_DAYS unless the session
+    ended in a bill). Never written to logs."""
+    __tablename__ = "speaky_turns"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    business_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("businesses.id", ondelete="CASCADE"), index=True
+    )
+    session_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("speaky_sessions.id", ondelete="CASCADE"), index=True
+    )
+    speaker: Mapped[str] = mapped_column(String(10), default="customer")  # customer | owner | ai
+    text_original: Mapped[str] = mapped_column(Text, default="")
+    lang: Mapped[str] = mapped_column(String(10), default="")
+    text_owner_lang: Mapped[str] = mapped_column(Text, default="")
+    text_customer_lang: Mapped[str] = mapped_column(Text, default="")
+    intents_json: Mapped[list] = mapped_column(Json, default=list)
+    facts_json: Mapped[list] = mapped_column(Json, default=list)
+    owner_question_json: Mapped[dict | None] = mapped_column(Json, nullable=True)
+    owner_answer_json: Mapped[dict | None] = mapped_column(Json, nullable=True)
+    latency_ms_json: Mapped[dict] = mapped_column(Json, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

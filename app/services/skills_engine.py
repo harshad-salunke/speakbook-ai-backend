@@ -161,6 +161,10 @@ async def run_skill(c: C, skill: Skill, spoken: str = "") -> Out:
     output = recipe.get("output") or "speak"
     chat = c.ctx.chat_title
 
+    if handler == "open_speaky":
+        # The bubble opens the Speaky sheet itself; a run from anywhere else opens the page.
+        return Out("skill", output_mode="speak", speak_text="",
+                   actions=[{"id": "open_route", "route": "/speaky", "label": "Speaky"}])
     if handler == "explain_text":
         if recipe.get("prompt") or skill.key == "summary":
             try:

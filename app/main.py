@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import delete
 
 from app.core.clock import now_ist
-from app.api import commerce, core, data, finale, platform, skills
+from app.api import commerce, core, data, finale, platform, skills, speaky
 from app.core import http
 from app.core.config import get_settings
 from app.core.logging import install_request_logging, setup_logging
@@ -44,6 +44,10 @@ async def lifespan(_: FastAPI):
         await schemes.seed(db)
         await scan.purge_old(db, settings.scan_retention_days)
         await db.commit()
+        # Speaky turns not linked to a bill (30 days, privacy).
+        from app.services import speaky as speaky_service
+        await speaky_service.purge(db, settings.speaky_retention_days)
+        await db.commit()
     log.info("speakbook up · ai=%s", "on" if settings.ai_enabled else "AI key not set")
     yield
     await http.aclose()
@@ -72,6 +76,7 @@ app.include_router(skills.router)
 app.include_router(platform.router)
 app.include_router(commerce.router)
 app.include_router(finale.router)
+app.include_router(speaky.router)
 app.include_router(data.public)
 
 

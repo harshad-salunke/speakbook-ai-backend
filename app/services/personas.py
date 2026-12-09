@@ -197,6 +197,17 @@ def skill(key: str, name: dict, icon: str, desc: dict, output: str, handler: str
     }
 
 
+# Speaky: the AI counter assistant. A system skill: pinned to bubble slot 1 for every persona
+# and every user; it can't be unpinned or deleted (api/skills.py).
+SPEAKY_KEY = "speaky"
+SPEAKY_SKILL = {
+    "key": SPEAKY_KEY, "name": t("Speaky", "Speaky", "Speaky"), "icon": "storefront",
+    "description": t("Serve a customer in their language", "ग्राहक की भाषा में ग्राहक को संभाले",
+                     "ग्राहकाच्या भाषेत ग्राहकाला सांभाळा"),
+    "triggers": ["speaky", "dubhashiya", "grahak ki bhasha"],
+    "recipe": {"handler": "open_speaky", "prompt": "", "output": "open", "inputs": [], "route": "/speaky"},
+}
+
 SKILLS: dict[str, dict] = {s["key"]: s for s in [
     skill("explain", t("Explain", "समझाओ", "समजावा"), "translate",
           t("Explain a message in your language", "मैसेज अपनी भाषा में समझें", "मेसेज आपल्या भाषेत समजा"),

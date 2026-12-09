@@ -40,6 +40,19 @@ class Settings(BaseSettings):
     # Either way the other one is used as a fallback.
     tts_provider: str = "cloud"
 
+    # Speaky (AI counter assistant). Ears + brain = Gemini (the turn's audio, held in memory for
+    # that turn only, is heard and understood in one call); mouth = Gemini TTS, one voice per
+    # language: GEMINI_TTS_VOICE_<LANG> (e.g. GEMINI_TTS_VOICE_KN=Kore), else GEMINI_TTS_VOICE.
+    # Empty SPEAKY_AUDIO_MODEL = GEMINI_MODEL_PRIMARY (it must accept audio input).
+    speaky_audio_model: str = ""
+    # Longest Speaky turn accepted, in seconds of 16 kHz audio.
+    speaky_max_turn_seconds: int = 35
+    # Style prompt for Speaky's voice (empty = plain text). Gemini TTS follows a leading
+    # "<style>: <text>" instruction without reading it out.
+    speaky_tts_style: str = "Say as a friendly shop assistant, clear and polite, at a medium-slow pace"
+    # Speaky turns not linked to a bill are deleted after this many days.
+    speaky_retention_days: int = 30
+
     # Where generated PDFs/HTML live when Supabase Storage is not configured.
     storage_dir: str = "./storage"
 

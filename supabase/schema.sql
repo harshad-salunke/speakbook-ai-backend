@@ -352,3 +352,35 @@ drop policy if exists read_all on schemes;
 create policy read_all on schemes for select using (auth.role() = 'authenticated');
 drop policy if exists read_all on scheme_updates;
 create policy read_all on scheme_updates for select using (auth.role() = 'authenticated');
+
+-- ══ Speaky (AI counter assistant; additive, safe to re-run) ═══════════════════════════════
+alter table skills add column if not exists is_system integer default 0;
+
+create table if not exists speaky_sessions (
+  id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
+  person_id varchar(36), owner_lang varchar(10) default 'hi', customer_lang varchar(10) default '',
+  mode varchar(10) default 'app', state varchar(30) default 'WELCOME', basket_json jsonb default '[]'::jsonb,
+  context_json jsonb default '{}'::jsonb, started_at timestamptz default now(), ended_at timestamptz,
+  outcome varchar(20), document_id varchar(36));
+create index if not exists ix_speaky_sessions_business on speaky_sessions(business_id);
+
+create table if not exists speaky_turns (
+  id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
+  session_id varchar(36) not null references speaky_sessions(id) on delete cascade,
+  speaker varchar(10) default 'customer', text_original text default '', lang varchar(10) default '',
+  text_owner_lang text default '', text_customer_lang text default '', intents_json jsonb default '[]'::jsonb,
+  facts_json jsonb default '[]'::jsonb, owner_question_json jsonb, owner_answer_json jsonb,
+  latency_ms_json jsonb default '{}'::jsonb, created_at timestamptz default now());
+create index if not exists ix_speaky_turns_session on speaky_turns(session_id);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['speaky_sessions','speaky_turns'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('drop policy if exists own_rows on %I', t);
+    execute format('create policy own_rows on %I for all using (public.owns_business(business_id)) '
+                   'with check (public.owns_business(business_id))', t);
+  end loop;
+end $$;
+-- Turns not linked to a bill are deleted after 30 days by the backend at startup.

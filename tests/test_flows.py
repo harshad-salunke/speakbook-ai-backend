@@ -42,7 +42,8 @@ async def test_onboarding_by_voice_builds_kirana(client, auth):
     home = (await client.get("/v1/home", headers=auth)).json()
     assert [c["key"] for c in home["cards"]] == ["udhaar", "stock", "sales", "expenses"]
     skills = (await client.get("/v1/skills", headers=auth)).json()
-    assert len(skills["pinned"]) == 5
+    # Speaky (system, slot 1) + the persona's 5 pins.
+    assert len(skills["pinned"]) == 6 and skills["pinned"][0]["key"] == "speaky"
 
 
 async def test_kirana_log_confirm_and_ask(client, auth):
@@ -202,7 +203,7 @@ async def test_household_absence(client, auth):
 async def test_pin_limit_and_ai_off(client, auth):
     await onboard(client, auth, business_type="kirana")
     skills = (await client.get("/v1/skills", headers=auth)).json()
-    ids = [x["id"] for x in skills["pinned"] + skills["library"]][:6]
+    ids = list(dict.fromkeys(x["id"] for x in skills["pinned"] + skills["library"] if not x["system"]))[:6]
     r = await client.put("/v1/skills/pins", json={"skill_ids": ids}, headers=auth)
     assert r.status_code == 409 and r.json()["detail"] == "5 skills tak pin ho sakti hain"
     s = {"id": ""}
