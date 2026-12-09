@@ -414,3 +414,25 @@ async def test_audio_needs_the_ai_key(client, auth):
     sid = (await start(client, auth))["session"]["id"]
     r = await speak_audio(client, auth, sid, "x", seconds=1)
     assert r.status_code == 503
+
+
+async def test_business_made_before_speaky_gets_it_on_first_load(client, auth):
+    """Older businesses: no speaky row, is_system NULL on every skill (column added at startup)."""
+    from sqlalchemy import delete, update
+
+    from app.db import session_scope
+    from app.models import Skill
+
+    biz = await onboard(client, auth, business_type="kirana")
+    async with session_scope() as db:
+        await db.execute(delete(Skill).where(Skill.business_id == biz["id"], Skill.key == "speaky"))
+        await db.execute(update(Skill).where(Skill.business_id == biz["id"]).values(is_system=None))
+        await db.execute(update(Skill).where(Skill.business_id == biz["id"], Skill.pinned_slot.is_not(None))
+                         .values(pinned_slot=Skill.pinned_slot - 1))
+        await db.commit()
+    r = await client.get("/v1/skills", headers=auth)
+    assert r.status_code == 200, r.text
+    pinned = r.json()["pinned"]
+    assert pinned[0]["key"] == "speaky" and [p["pinned_slot"] for p in pinned] == [1, 2, 3, 4, 5, 6]
+    r = await client.get("/v1/skills", headers=auth)  # second load: no second Speaky
+    assert [p["key"] for p in r.json()["pinned"]].count("speaky") == 1

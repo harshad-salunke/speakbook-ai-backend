@@ -45,11 +45,8 @@ class Settings(BaseSettings):
     # language: GEMINI_TTS_VOICE_<LANG> (e.g. GEMINI_TTS_VOICE_KN=Kore), else GEMINI_TTS_VOICE.
     # Empty SPEAKY_AUDIO_MODEL = GEMINI_MODEL_PRIMARY (it must accept audio input).
     speaky_audio_model: str = ""
-    # Longest Speaky turn accepted, in seconds of 16 kHz audio.
-    speaky_max_turn_seconds: int = 35
-    # Style prompt for Speaky's voice (empty = plain text). Gemini TTS follows a leading
-    # "<style>: <text>" instruction without reading it out.
-    speaky_tts_style: str = "Say as a friendly shop assistant, clear and polite, at a medium-slow pace"
+    # Longest Speaky turn accepted, in seconds of 16 kHz audio (the phone stops at 60 s).
+    speaky_max_turn_seconds: int = 65
     # Speaky turns not linked to a bill are deleted after this many days.
     speaky_retention_days: int = 30
 
