@@ -57,15 +57,20 @@ async def _translate(langs: list[str]) -> None:
 class SessionIn(BaseModel):
     mode: str = "app"  # bubble | app | counter
     person_id: str | None = None
+    # The language the owner speaks, from the app ("Speak in" setting). Empty: the business's
+    # primary language. An unknown code is ignored.
+    owner_lang: str = ""
 
 
 @router.post("/speaky/session")
 async def open_session(body: SessionIn, user: CurrentUser = Depends(get_current_user),
                        biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
     c = await _c(db, biz, user)
-    sess = await speaky.open_session(c, body.mode, body.person_id)
+    sess = await speaky.open_session(c, body.mode, body.person_id, body.owner_lang)
     s = speaky.shop_settings(biz)
     langs = speaky.likely_languages(biz, c.people, s)
+    if sess.owner_lang in speaky.PACKS and sess.owner_lang not in langs:
+        langs = [sess.owner_lang, *langs][:5]
     if sess.customer_lang and sess.customer_lang not in langs:
         langs = [sess.customer_lang, *langs][:5]
     # Languages without a built-in phrase pack are translated once with AI, in the background:
