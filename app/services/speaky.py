@@ -1139,11 +1139,10 @@ async def wrap_up(c: C, sess: SpeakySession, reply: Reply) -> None:
 
 # ── turns ─────────────────────────────────────────────────────────────────────────────────
 def sounds_unfinished(text: str) -> bool:
-    """"…ani", "…aur", "…mattu", a bare number at the end: the speaker was not done."""
+    """"…ani", "…aur", "…mattu", "…um" at the end: the speaker was not done. A number at the end
+    is NOT unfinished ("Parle-G hai, price 10" is a complete answer)."""
     words = _norm(text).split()
-    if not words:
-        return False
-    return words[-1] in {w.lower() for w in L.UNFINISHED_ENDINGS} or bool(re.fullmatch(r"\d+(?:\.\d+)?", words[-1]))
+    return bool(words) and words[-1] in {w.lower() for w in L.UNFINISHED_ENDINGS}
 
 
 def _lock_language(sess: SpeakySession, detected: str) -> None:
