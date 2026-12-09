@@ -21,6 +21,7 @@ AI_ROUTES = {
     "/v1/skills/draft", "/v1/skills/test", "/v1/language-packs/{code}", "/v1/onboard/parse", "/v1/tts",
     "/v1/guardian", "/v1/invoices/draft", "/v1/scan", "/v1/scan/text", "/v1/schemes/{scheme_id}/explain",
     "/v1/documents/{doc_id}/edit", "/v1/insights/rebuild",
+    "/v1/speaky/turn", "/v1/speaky/turn-audio", "/v1/tts/stream",
 }
 _PATTERNS = [(t, re.compile("^" + re.sub(r"\{[^/]+\}", "[^/]+", t) + "$")) for t in AI_ROUTES]
 _HITS: dict[str, deque] = {}

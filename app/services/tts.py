@@ -108,3 +108,95 @@ async def synthesize_wav(text: str, voice_name: str | None = None) -> bytes:
                     continue
                 return pcm_to_wav(fade_out(pcm, rate), rate)
     raise TtsError("TTS returned no audio")
+
+
+# ── Speaky: one voice per language, style prompt, streaming, disk cache ───────────────────
+def voice_for(lang: str) -> str:
+    """GEMINI_TTS_VOICE_<LANG> (process env or backend/.env), else GEMINI_TTS_VOICE."""
+    import os
+
+    key = f"GEMINI_TTS_VOICE_{(lang or '').split('_')[0].upper()}"
+    if os.environ.get(key):
+        return os.environ[key].strip()
+    try:
+        from dotenv import dotenv_values
+
+        v = dotenv_values(".env").get(key)
+        if v:
+            return v.strip()
+    except Exception:  # noqa: BLE001 - a missing/odd .env must never break speech
+        pass
+    return settings.gemini_tts_voice
+
+
+def _styled(text: str, style: str) -> str:
+    return f"{style}: {text.strip()}" if style else text.strip()
+
+
+def _cache_path(lang: str, voice: str, style: str, text: str):
+    import hashlib
+    from pathlib import Path
+
+    h = hashlib.sha256(f"{lang}|{voice}|{style}|{text}".encode()).hexdigest()[:32]
+    return Path(settings.storage_dir) / "tts" / f"{h}.pcm"
+
+
+async def stream_pcm(text: str, lang: str, style: str | None = None):
+    """Yields raw 24 kHz 16-bit mono PCM as Gemini produces it (streamGenerateContent, SSE), so
+    the phone starts playing at the first chunk. Finished audio is cached on disk by
+    (lang, voice, style, text); a cached line is returned at once."""
+    import json as _json
+
+    if not settings.ai_enabled:
+        raise TtsError("AI key not set")
+    text = (text or "").strip()[:600]
+    if not text:
+        raise TtsError("empty text")
+    style = settings.speaky_tts_style if style is None else style
+    voice = voice_for(lang)
+    path = _cache_path(lang, voice, style, text)
+    if path.exists():
+        yield path.read_bytes()
+        return
+    body = {
+        "contents": [{"role": "user", "parts": [{"text": _styled(text, style)}]}],
+        "generationConfig": {"responseModalities": ["AUDIO"],
+                             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}},
+    }
+    client = await http.get_client()
+    got = bytearray()
+    carry = b""
+    try:
+        async with client.stream(
+            "POST", f"{API_ROOT}/models/{settings.gemini_tts_model}:streamGenerateContent?alt=sse",
+            headers={"x-goog-api-key": settings.gemini_api_key}, json=body, timeout=30.0,
+        ) as resp:
+            if resp.status_code != 200:
+                await resp.aread()
+                from app.services.gemini import error_reason
+                log.warning("gemini tts stream -> HTTP %s %s", resp.status_code, error_reason(resp))
+                raise TtsError(f"TTS {resp.status_code}")
+            async for line in resp.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                try:
+                    chunk = _json.loads(line[5:].strip())
+                except ValueError:
+                    continue
+                for cand in chunk.get("candidates") or []:
+                    for part in (cand.get("content") or {}).get("parts", []):
+                        inline = part.get("inlineData") or {}
+                        if not inline.get("data"):
+                            continue
+                        pcm, _ = extract_pcm(base64.b64decode(inline["data"]), inline.get("mimeType", ""))
+                        pcm = carry + pcm
+                        even = len(pcm) - len(pcm) % 2
+                        carry = pcm[even:]
+                        if even:
+                            got.extend(pcm[:even])
+                            yield bytes(pcm[:even])
+    except httpx.HTTPError as e:
+        raise TtsError(f"TTS request failed: {e.__class__.__name__}") from e
+    if got:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(bytes(got))

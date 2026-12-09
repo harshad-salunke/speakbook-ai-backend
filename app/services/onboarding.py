@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Business, Register, Skill
 from app.services import ai, gemini
 from app.services.lang import detect_languages
-from app.services.personas import SKILLS, build_profile, detect_persona, extract_business_name, title_in
+from app.services.personas import (SKILLS, SPEAKY_SKILL, build_profile, detect_persona, extract_business_name,
+                                   title_in)
 
 STATES = [
     "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana",
@@ -145,6 +146,8 @@ async def create_business(db: AsyncSession, owner_id: str, data: dict) -> Busine
         db.add(Register(business_id=biz.id, key=spec["key"], kind=spec["kind"], title=title_in(spec["title"], langs[0]),
                         fields_json=spec, settings_json=dict(spec.get("default_settings") or {}), position=i))
     pinned = profile.get("pinned", [])[:5]
+    # Speaky is always bubble slot 1; the persona's own pins follow from slot 2.
+    db.add(system_skill(biz.id, langs[0]))
     for key in dict.fromkeys(profile.get("skills", [])):
         s = SKILLS.get(key)
         if not s:
@@ -152,7 +155,7 @@ async def create_business(db: AsyncSession, owner_id: str, data: dict) -> Busine
         db.add(Skill(business_id=biz.id, key=key, name=title_in(s["name"], langs[0]), icon=s["icon"],
                      triggers=s["triggers"], recipe_json={**s["recipe"], "description": s["description"],
                                                           "names": s["name"], "library": True},
-                     pinned_slot=pinned.index(key) + 1 if key in pinned else None))
+                     pinned_slot=pinned.index(key) + 2 if key in pinned else None))
     await db.commit()
     await db.refresh(biz)
     # Business-adaptive configuration: modules + sheets for this business type.
@@ -160,3 +163,10 @@ async def create_business(db: AsyncSession, owner_id: str, data: dict) -> Busine
     await sheets.configure(db, biz)
     await db.refresh(biz)
     return biz
+
+
+def system_skill(biz_id: str, lang: str) -> Skill:
+    s = SPEAKY_SKILL
+    return Skill(business_id=biz_id, key=s["key"], name=title_in(s["name"], lang), icon=s["icon"], triggers=s["triggers"],
+                 recipe_json={**s["recipe"], "description": s["description"], "names": s["name"], "library": True,
+                              "system": True}, pinned_slot=1, is_system=1)

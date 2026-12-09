@@ -19,14 +19,15 @@
   "stock_out_on": "sale",
   "catalog": [
     {"name": "aata", "aliases": ["atta", "आटा", "पीठ", "gehun ka aata", "flour", "wheat flour", "chakki atta"], "unit": "kg", "category": "grocery"},
-    {"name": "chawal", "aliases": ["rice", "चावल", "तांदूळ", "basmati"], "unit": "kg", "category": "grocery"},
+    {"name": "chawal", "aliases": ["rice", "चावल", "तांदूळ", "basmati", "tandul", "akki", "ಅಕ್ಕಿ", "arisi", "அரிசி", "biyyam", "బియ్యం", "chal", "চাল"], "unit": "kg", "category": "grocery"},
     {"name": "dal", "aliases": ["daal", "दाल", "डाळ", "toor dal", "arhar", "moong dal"], "unit": "kg", "category": "grocery"},
-    {"name": "tel", "aliases": ["oil", "तेल", "fortune tel", "fortune oil", "soyabean oil", "sunflower oil", "mustard oil", "sarson tel"], "unit": "L", "category": "grocery"},
-    {"name": "cheeni", "aliases": ["sugar", "चीनी", "साखर", "shakkar"], "unit": "kg", "category": "grocery"},
+    {"name": "tel", "aliases": ["oil", "तेल", "fortune tel", "fortune oil", "soyabean oil", "sunflower oil", "mustard oil", "sarson tel", "enne", "ಎಣ್ಣೆ", "ennai", "எண்ணெய்", "nune", "నూనె", "fortune enne"], "unit": "L", "category": "grocery"},
+    {"name": "cheeni", "aliases": ["sugar", "चीनी", "साखर", "shakkar", "sakhar", "sakkare", "ಸಕ್ಕರೆ", "sakkarai", "சர்க்கரை", "chakkera", "చక్కెర", "chini", "চিনি", "khand"], "unit": "kg", "category": "grocery"},
     {"name": "namak", "aliases": ["salt", "नमक", "मीठ", "tata namak"], "unit": "pkt", "category": "grocery"},
     {"name": "chai patti", "aliases": ["chai", "tea", "चाय", "चहा", "tea powder"], "unit": "pkt", "category": "grocery"},
     {"name": "sabun", "aliases": ["soap", "साबुन", "साबण", "lux", "lifebuoy"], "unit": "pc", "category": "home care"},
     {"name": "biscuit", "aliases": ["biscuits", "बिस्कुट", "बिस्किट"], "unit": "pkt", "category": "snacks"},
+    {"name": "jeera", "aliases": ["jira", "cumin", "जीरा", "जिरे", "jire", "jeerige", "ಜೀರಿಗೆ", "seeragam", "சீரகம்", "jeelakarra", "జీలకర్ర"], "unit": "kg", "category": "grocery"},
     {"name": "ghee", "aliases": ["घी", "तूप", "desi ghee"], "unit": "kg", "category": "grocery"}
   ],
   "validation": {"qty": [0.001, 100000], "rate": [0, 1000000], "line_amount": [0, 10000000]},

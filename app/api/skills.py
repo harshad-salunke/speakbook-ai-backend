@@ -10,11 +10,17 @@ from app.core.security import CurrentUser, get_business, get_current_user
 from app.db import get_db
 from app.models import Business, Skill
 from app.services import ai, gemini, orchestrator, skills_engine, turnctx
-from app.services.personas import SKILLS, title_in
+from app.services.onboarding import system_skill
+from app.services.personas import SKILLS, SPEAKY_KEY, title_in
 
 router = APIRouter(prefix="/v1")
-MAX_PINS = 5
+MAX_PINS = 5  # the owner's own pins; Speaky (system, slot 1) is extra and always there
 PIN_LIMIT_MSG = "5 skills tak pin ho sakti hain"
+SYSTEM_LOCKED_MSG = "Ye skill hamesha bubble mein rahega"
+
+
+def is_system(s: Skill) -> bool:
+    return bool(s.is_system) or s.key == SPEAKY_KEY
 
 
 def skill_json(s: Skill, lang: str) -> dict:
@@ -23,12 +29,27 @@ def skill_json(s: Skill, lang: str) -> dict:
             "triggers": s.triggers, "pinned_slot": s.pinned_slot, "output": r.get("output", "speak"),
             "description": title_in(r.get("description") or "", lang) if r.get("description") else "",
             "custom": not r.get("library"), "needs_voice": r.get("handler") in ("write_reply",) or bool(r.get("needs_voice")),
-            "sample": r.get("sample", ""), "recipe": r}
+            "sample": r.get("sample", ""), "recipe": r, "system": is_system(s),
+            "route": r.get("route") or ""}
 
 
 async def _skills(db: AsyncSession, biz: Business) -> list[Skill]:
-    return list((await db.execute(select(Skill).where(Skill.business_id == biz.id)
+    rows = list((await db.execute(select(Skill).where(Skill.business_id == biz.id)
                                   .order_by(Skill.created_at))).scalars())
+    # Speaky is pinned to slot 1 for every business, also ones made before it existed.
+    speaky = next((s for s in rows if s.key == SPEAKY_KEY), None)
+    if speaky is None:
+        for s in rows:
+            if s.pinned_slot:
+                s.pinned_slot += 1
+        speaky = system_skill(biz.id, (biz.languages or ["hi"])[0])
+        db.add(speaky)
+        rows.insert(0, speaky)
+        await db.commit()
+    elif speaky.pinned_slot != 1 or not speaky.is_system:
+        speaky.pinned_slot, speaky.is_system = 1, 1
+        await db.commit()
+    return rows
 
 
 @router.get("/skills")
@@ -68,18 +89,19 @@ class PinsIn(BaseModel):
 
 @router.put("/skills/pins")
 async def set_pins(body: PinsIn, biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
-    if len(body.skill_ids) > MAX_PINS:
-        return JSONResponse({"detail": PIN_LIMIT_MSG, "max_pins": MAX_PINS}, status_code=409)
     rows = await _skills(db, biz)
     by_id = {s.id: s for s in rows}
+    own = [sid for sid in body.skill_ids if sid in by_id and not is_system(by_id[sid])]
+    if len(own) > MAX_PINS:
+        return JSONResponse({"detail": PIN_LIMIT_MSG, "max_pins": MAX_PINS}, status_code=409)
     for s in rows:
-        s.pinned_slot = None
-    for i, sid in enumerate(body.skill_ids):
-        if sid in by_id:
-            by_id[sid].pinned_slot = i + 1
+        s.pinned_slot = 1 if is_system(s) else None
+    for i, sid in enumerate(own):
+        by_id[sid].pinned_slot = i + 2
     await db.commit()
     lang = (biz.languages or ["hi"])[0]
-    return {"pinned": [skill_json(by_id[sid], lang) for sid in body.skill_ids if sid in by_id]}
+    pinned = sorted([s for s in rows if s.pinned_slot], key=lambda s: s.pinned_slot)
+    return {"pinned": [skill_json(s, lang) for s in pinned]}
 
 
 class DraftIn(BaseModel):
@@ -117,10 +139,10 @@ async def create_skill(body: SkillIn, biz: Business = Depends(get_business), db:
     rows = await _skills(db, biz)
     slot = None
     if body.pin:
-        used = {s.pinned_slot for s in rows if s.pinned_slot}
+        used = {s.pinned_slot for s in rows if s.pinned_slot and not is_system(s)}
         if len(used) >= MAX_PINS:
             return JSONResponse({"detail": PIN_LIMIT_MSG, "max_pins": MAX_PINS}, status_code=409)
-        slot = next(i for i in range(1, MAX_PINS + 1) if i not in used)
+        slot = next(i for i in range(2, MAX_PINS + 2) if i not in used)
     key = "custom_" + "".join(ch for ch in body.name.lower() if ch.isalnum())[:30]
     s = Skill(business_id=biz.id, key=key, name=body.name, icon=body.icon, triggers=body.triggers or [body.name.lower()],
               recipe_json={"handler": "", "prompt": body.prompt, "output": body.output, "sample": body.sample,
@@ -137,6 +159,8 @@ async def edit_skill(skill_id: str, body: SkillIn, biz: Business = Depends(get_b
     s = await db.get(Skill, skill_id)
     if s is None or s.business_id != biz.id:
         raise HTTPException(404, "Skill not found")
+    if is_system(s):
+        return JSONResponse({"detail": SYSTEM_LOCKED_MSG, "system": True}, status_code=409)
     s.name, s.icon, s.triggers = body.name, body.icon, body.triggers or s.triggers
     s.recipe_json = {**(s.recipe_json or {}), "prompt": body.prompt, "output": body.output, "sample": body.sample,
                      "description": body.description or (s.recipe_json or {}).get("description", "")}
@@ -149,6 +173,8 @@ async def delete_skill(skill_id: str, biz: Business = Depends(get_business), db:
     s = await db.get(Skill, skill_id)
     if s is None or s.business_id != biz.id:
         raise HTTPException(404, "Skill not found")
+    if is_system(s):
+        return JSONResponse({"detail": SYSTEM_LOCKED_MSG, "system": True}, status_code=409)
     await db.delete(s)
     await db.commit()
     return {"deleted": skill_id}
