@@ -456,3 +456,17 @@ async def test_owner_voice_answer_ending_in_a_price_is_spoken_to_the_customer(cl
     to_customer = [sp for sp in out["speak"] if sp["to"] == "customer"]
     assert to_customer and to_customer[0]["lang"] == "en" and "10" in to_customer[0]["text"]
     assert out["next_mic"] == "customer"
+
+
+async def test_two_skills_can_never_share_a_bubble_slot(client, auth):
+    """Same rule as Supabase's ux_skills_pin, so the tests catch slot clashes (phone bug 2026-12-09)."""
+    import sqlalchemy
+
+    from app.db import session_scope
+    from app.models import Skill
+
+    biz = await onboard(client, auth, business_type="kirana")
+    async with session_scope() as db:
+        db.add(Skill(business_id=biz["id"], key="x", name="x", pinned_slot=1))
+        with pytest.raises(sqlalchemy.exc.IntegrityError):
+            await db.commit()

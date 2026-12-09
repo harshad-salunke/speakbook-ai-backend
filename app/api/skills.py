@@ -33,21 +33,41 @@ def skill_json(s: Skill, lang: str) -> dict:
             "route": r.get("route") or ""}
 
 
+async def _set_slots(db: AsyncSession, slots: dict[Skill, int | None]) -> None:
+    """Move skills to new bubble slots. Two steps (clear, then set) because the database allows
+    only one skill per slot and saves row by row: moving 1→2 while 2→3 is still pending would
+    clash for a moment and the whole save would fail (ux_skills_pin)."""
+    for s in slots:
+        s.pinned_slot = None
+    await db.flush()
+    for s, slot in slots.items():
+        s.pinned_slot = slot
+    await db.flush()
+
+
 async def _skills(db: AsyncSession, biz: Business) -> list[Skill]:
     rows = list((await db.execute(select(Skill).where(Skill.business_id == biz.id)
                                   .order_by(Skill.created_at))).scalars())
     # Speaky is pinned to slot 1 for every business, also ones made before it existed.
     speaky = next((s for s in rows if s.key == SPEAKY_KEY), None)
     if speaky is None:
-        for s in rows:
-            if s.pinned_slot:
-                s.pinned_slot += 1
+        # Older business: the owner's pins move down one slot to make room in slot 1.
+        own = sorted([s for s in rows if s.pinned_slot], key=lambda s: s.pinned_slot)
+        await _set_slots(db, {s: i + 2 for i, s in enumerate(own[:MAX_PINS])} |
+                         {s: None for s in own[MAX_PINS:]})
         speaky = system_skill(biz.id, (biz.languages or ["hi"])[0])
         db.add(speaky)
         rows.insert(0, speaky)
         await db.commit()
     elif speaky.pinned_slot != 1 or not speaky.is_system:
-        speaky.pinned_slot, speaky.is_system = 1, 1
+        holder = next((s for s in rows if s.pinned_slot == 1 and s is not speaky), None)
+        own = sorted([s for s in rows if s.pinned_slot and s is not speaky], key=lambda s: s.pinned_slot)
+        if holder is not None:
+            await _set_slots(db, {s: i + 2 for i, s in enumerate(own[:MAX_PINS])} |
+                             {s: None for s in own[MAX_PINS:]} | {speaky: 1})
+        else:
+            await _set_slots(db, {speaky: 1})
+        speaky.is_system = 1
         await db.commit()
     return rows
 
@@ -94,10 +114,8 @@ async def set_pins(body: PinsIn, biz: Business = Depends(get_business), db: Asyn
     own = [sid for sid in body.skill_ids if sid in by_id and not is_system(by_id[sid])]
     if len(own) > MAX_PINS:
         return JSONResponse({"detail": PIN_LIMIT_MSG, "max_pins": MAX_PINS}, status_code=409)
-    for s in rows:
-        s.pinned_slot = 1 if is_system(s) else None
-    for i, sid in enumerate(own):
-        by_id[sid].pinned_slot = i + 2
+    await _set_slots(db, {s: (1 if is_system(s) else None) for s in rows} |
+                     {by_id[sid]: i + 2 for i, sid in enumerate(own)})
     await db.commit()
     lang = (biz.languages or ["hi"])[0]
     pinned = sorted([s for s in rows if s.pinned_slot], key=lambda s: s.pinned_slot)
