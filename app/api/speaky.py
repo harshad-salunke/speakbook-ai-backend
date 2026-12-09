@@ -162,7 +162,7 @@ class TurnAudioIn(BaseModel):
     session_id: str
     turn_id: str = Field(..., max_length=40)
     speaker: str = "customer"
-    total_chunks: int = Field(..., ge=1, le=60)
+    total_chunks: int = Field(..., ge=1, le=70)
     # The whole turn (16 kHz mono 16-bit PCM, base64) when this worker did not get every piece.
     audio_b64: str = ""
     latency_ms: dict = {}

@@ -110,7 +110,9 @@ async def synthesize_wav(text: str, voice_name: str | None = None) -> bytes:
     raise TtsError("TTS returned no audio")
 
 
-# ── Speaky: one voice per language, style prompt, streaming, disk cache ───────────────────
+# ── Speaky: one voice per language, streaming, disk cache ────────────────────────────────
+# Only the sentence itself is sent: the TTS models read any instruction prefix out loud
+# ("Say as a friendly shop assistant: …" was spoken before every reply).
 def voice_for(lang: str) -> str:
     """GEMINI_TTS_VOICE_<LANG> (process env or backend/.env), else GEMINI_TTS_VOICE."""
     import os
@@ -129,22 +131,18 @@ def voice_for(lang: str) -> str:
     return settings.gemini_tts_voice
 
 
-def _styled(text: str, style: str) -> str:
-    return f"{style}: {text.strip()}" if style else text.strip()
-
-
-def _cache_path(lang: str, voice: str, style: str, text: str):
+def _cache_path(lang: str, voice: str, text: str):
     import hashlib
     from pathlib import Path
 
-    h = hashlib.sha256(f"{lang}|{voice}|{style}|{text}".encode()).hexdigest()[:32]
+    h = hashlib.sha256(f"v2|{lang}|{voice}|{text}".encode()).hexdigest()[:32]
     return Path(settings.storage_dir) / "tts" / f"{h}.pcm"
 
 
-async def stream_pcm(text: str, lang: str, style: str | None = None):
+async def stream_pcm(text: str, lang: str):
     """Yields raw 24 kHz 16-bit mono PCM as Gemini produces it (streamGenerateContent, SSE), so
     the phone starts playing at the first chunk. Finished audio is cached on disk by
-    (lang, voice, style, text); a cached line is returned at once."""
+    (lang, voice, text); a cached line is returned at once."""
     import json as _json
 
     if not settings.ai_enabled:
@@ -152,14 +150,13 @@ async def stream_pcm(text: str, lang: str, style: str | None = None):
     text = (text or "").strip()[:600]
     if not text:
         raise TtsError("empty text")
-    style = settings.speaky_tts_style if style is None else style
     voice = voice_for(lang)
-    path = _cache_path(lang, voice, style, text)
+    path = _cache_path(lang, voice, text)
     if path.exists():
         yield path.read_bytes()
         return
     body = {
-        "contents": [{"role": "user", "parts": [{"text": _styled(text, style)}]}],
+        "contents": [{"role": "user", "parts": [{"text": text}]}],
         "generationConfig": {"responseModalities": ["AUDIO"],
                              "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}},
     }
