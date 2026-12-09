@@ -470,3 +470,17 @@ async def test_two_skills_can_never_share_a_bubble_slot(client, auth):
         db.add(Skill(business_id=biz["id"], key="x", name="x", pinned_slot=1))
         with pytest.raises(sqlalchemy.exc.IntegrityError):
             await db.commit()
+
+
+async def test_bubble_slots_stop_at_six(client, auth):
+    """Same check as Supabase (1-6: Speaky + the owner's 5)."""
+    import sqlalchemy
+
+    from app.db import session_scope
+    from app.models import Skill
+
+    biz = await onboard(client, auth, business_type="kirana")
+    async with session_scope() as db:
+        db.add(Skill(business_id=biz["id"], key="y", name="y", pinned_slot=7))
+        with pytest.raises(sqlalchemy.exc.IntegrityError):
+            await db.commit()

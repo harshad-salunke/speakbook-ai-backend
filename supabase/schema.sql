@@ -70,7 +70,7 @@ create table if not exists skills (
   icon varchar(40) default 'bolt',
   triggers jsonb default '[]'::jsonb,
   recipe_json jsonb default '{}'::jsonb,
-  pinned_slot integer check (pinned_slot between 1 and 5),
+  pinned_slot integer check (pinned_slot between 1 and 6),  -- 1 = Speaky (system), 2-6 = the owner's
   created_at timestamptz default now()
 );
 create unique index if not exists ux_skills_pin on skills(business_id, pinned_slot) where pinned_slot is not null;
@@ -355,6 +355,9 @@ create policy read_all on scheme_updates for select using (auth.role() = 'authen
 
 -- ══ Speaky (AI counter assistant; additive, safe to re-run) ═══════════════════════════════
 alter table skills add column if not exists is_system integer default 0;
+-- Speaky takes bubble slot 1, the owner keeps 5 pins (2-6): widen the old 1-5 check.
+alter table skills drop constraint if exists skills_pinned_slot_check;
+alter table skills add constraint skills_pinned_slot_check check (pinned_slot between 1 and 6);
 
 create table if not exists speaky_sessions (
   id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
