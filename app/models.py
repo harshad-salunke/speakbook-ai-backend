@@ -10,7 +10,7 @@ access. New tables and new columns are added at startup (db.create_all + db.sync
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Index, Integer, String, Text, text
+from sqlalchemy import JSON, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -110,7 +110,8 @@ class Skill(Base):
     # catch any code that lets two skills share a slot, even for a moment.
     __table_args__ = (Index("ux_skills_pin", "business_id", "pinned_slot", unique=True,
                             postgresql_where=text("pinned_slot IS NOT NULL"),
-                            sqlite_where=text("pinned_slot IS NOT NULL")),)
+                            sqlite_where=text("pinned_slot IS NOT NULL")),
+                      CheckConstraint("pinned_slot BETWEEN 1 AND 6", name="skills_pinned_slot_check"))
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
     business_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("businesses.id", ondelete="CASCADE"), nullable=True, index=True
