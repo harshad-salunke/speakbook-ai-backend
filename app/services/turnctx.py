@@ -41,10 +41,9 @@ class ScreenContext:
     password: bool = False
     surface: str = "app"  # app | bubble
     register_key: str = ""  # mic scoped to a register screen
-    # Finale (screen-aware bubble): visible text nodes of the screen (top to bottom), and the id
-    # of a screenshot / photo uploaded for this turn (POST /v1/scan). Used for this turn only.
+    # Finale (screen-aware bubble): the visible text nodes of the screen (top to bottom), read at
+    # the bubble tap. Text only: the bubble takes no screenshots. Used for this turn only.
     visible_text: str = ""
-    image_id: str = ""
     package: str = ""
     focused_text: str = ""
 

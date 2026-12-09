@@ -16,7 +16,8 @@ import re
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Business, Conversation, Skill
-from app.services import ai, brain, finale_voice, gemini, inventory, react, rules, skills_engine, store, tools, turnctx
+from app.services import (ai, assistant, brain, calc, finale_voice, gemini, inventory, react, rules, skills_engine,
+                          store, tools, turnctx)
 from app.services.lang import is_no, is_yes
 from app.services.messages import ALL_WORD, NEW_WORD, base_lang, say, word
 from app.services.numbers import fmt_money, numbers_in
@@ -159,12 +160,13 @@ async def handle_text(c: C, text: str) -> Out:
     if fx is not None:
         return fx
 
-    # The AI understands every request — entries, questions, skills, screen text, small talk.
-    # No keyword shortcuts in front of it: the owner's skills (with their trigger phrases) are
-    # in the planner's prompt and it picks run_skill itself.
+    # The AI understands every request — conversation, questions, actions, screen text. No
+    # keyword shortcuts in front of it: it first decides what KIND of message this is, then the
+    # tool(s); assistant.run_plan keeps a conversation from ever triggering a business action
+    # and runs multi-part requests step by step.
     try:
         p = await brain.plan(c, text, await _skills_brief(c))
-        out = await dispatch(c, p.tool, p.args, text, p.reply_language)
+        out = await assistant.run_plan(c, p, text, dispatch)
         return await speak_in(c, out, p.reply_language)
     except gemini.AiKeyNotSet:
         pass  # no AI configured at all (local dev / tests): the rules engine below runs instead
@@ -173,6 +175,15 @@ async def handle_text(c: C, text: str) -> Out:
         log.warning("brain unavailable after model fallback: %s", e)
         msg = say("ai_busy", c.lang)
         return Out("ai_busy", speak_text=msg, card={"title": msg, "tone": "alert"}, reopen_mic=6, ok=False)
+
+    # Without AI, conversation is recognised first: "Hey, good morning!" over the home screen is
+    # a greeting, not a request about the screen.
+    if rules.asks_for_help(text):
+        return assistant.capabilities(c, assistant.spoken_lang(c, text))
+    if rules.is_pure_small_talk(text):
+        return assistant.chat_reply(c, text)
+    if assistant.wants_todo(text) and not finale_voice.recurring_reminder(text):
+        return await assistant.add_task(c, assistant.todo_title(text), text)
 
     # Finale requests without AI: bill agent, stock correction, galla, schemes, reminders...
     fx = await finale_voice.rules(c, text)
@@ -189,8 +200,7 @@ async def handle_text(c: C, text: str) -> Out:
         return await skills_engine.translate(c, "mine")
     # Greetings never become a lookup ("No account found for Hey").
     if rules.is_small_talk(text):
-        msg = say("small_talk", c.lang)
-        return Out("answer", speak_text=msg, card={"title": msg}, reopen_mic=6)
+        return assistant.chat_reply(c, text)
 
     skill = await _skill_by_trigger(c, norm)
     if skill:
@@ -485,8 +495,12 @@ async def resolve_pending(c: C, p: dict | None, text: str) -> Out | None:
                                        {k: v for k, v in stage.items() if v})
 
     if slot == "free" and ptype == "ai_followup":
+        # The planner's own question: the planner reads the answer, with the question and the
+        # original request in view, and decides whether it answers it or is a new message
+        # ("Kitne ka?" → "500" continues; "thank you" or "Suresh ka balance" does not).
         c.session["pending"] = None
-        return await gemini_fallback(c, f"{p.get('original', '')} — {text}")
+        c.extra["open_question"] = {"question": p.get("question") or "", "about": p.get("original") or ""}
+        return None
     return None
 
 
@@ -528,6 +542,22 @@ async def gemini_fallback(c: C, text: str) -> Out:
     return await dispatch(c, name, args, text, c.lang)
 
 
+def _planned_register(c: C, e: dict):
+    """The register the planner named: its key, any capitalisation, or its title in any
+    language ("Stock", "स्टॉक"). An item + quantity with no usable register is stock."""
+    name = str(e.get("register") or "").strip().lower()
+    for r in c.regs:
+        titles = r.spec.get("title")
+        names = {r.key.lower()} | ({str(v).lower() for v in titles.values()} if isinstance(titles, dict) else
+                                   {str(titles or "").lower()})
+        if name and name in names:
+            return r
+    values = e.get("values") if isinstance(e.get("values"), dict) else {}
+    if values.get("item") and values.get("qty") not in (None, ""):
+        return next(iter(c.kinds("quantity")), None)
+    return None
+
+
 async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
     """Run one planned tool. Every number shown or saved is computed here, not by the model."""
     log.info("tool=%s", name)
@@ -543,7 +573,9 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
     if name == "add_entries":
         items = []
         for e in args.get("entries") or []:
-            reg = c.reg(e.get("register", ""))
+            if not isinstance(e, dict):
+                continue
+            reg = _planned_register(c, e)
             if reg is None:
                 continue
             amount = float(e.get("amount") or 0)
@@ -648,18 +680,37 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
         return await react.run(c, str(args.get("goal") or text), text, lang)
     if name == "ask_followup":
         q = args.get("question") or say("say_again", c.lang)
-        c.session["pending"] = {"type": "ai_followup", "slot": "free", "original": text}
+        c.session["pending"] = {"type": "ai_followup", "slot": "free", "original": text, "question": q}
         return tools.followup(c, "ask_followup", q, [str(o) for o in (args.get("options") or [])][:4])
     if name == "undo_last":
         return await tools.undo_last(c)
     if name == "update_profile":
         return await tools.update_profile(c, args.get("action") != "remove_register", args.get("name") or "")
+    if name == "get_stock":
+        reg = next(iter(c.kinds("quantity")), None)
+        if reg is None:
+            return Out("stock", speak_text=say("not_understood", c.lang), reopen_mic=6)
+        item = str(args.get("item") or "").strip() or None
+        if item:
+            rows = [store.as_dict(e) for e in await store.entries(c.db, c.biz.id, [reg.id])]
+            item = react.best_item(item, list(calc.stock_levels(rows))) or item  # "चावल" / "chawal" → "rice"
+        return await tools.stock(c, reg, item)
+    if name == "capabilities":
+        return assistant.capabilities(c, lang)
+    if name == "business_insight":
+        return await assistant.business_insight(c, str(args.get("question") or text), str(args.get("period") or "month"))
+    if name == "add_task":
+        return await assistant.add_task(c, str(args.get("title") or ""), text, lang)
     if name == "answer":
-        answer = args.get("text") or say("not_understood", c.lang)
+        if not str(args.get("text") or "").strip():
+            return assistant.chat_reply(c, text, lang)
+        answer = str(args.get("text"))
         # Gemini text never carries a number we did not compute: drop the answer if it does.
         if re.search(r"₹\s?\d", answer):
             answer = say("not_understood", c.lang)
-        return Out("answer", speak_text=answer, card={"title": answer})
+            lang = c.lang
+        # Already written in the reply language: no second translation pass in speak_in.
+        return Out("answer", speak_text=answer, card={"title": answer}, speak_lang=lang if lang != c.lang else None)
     return Out("not_understood", speak_text=say("not_understood", c.lang), reopen_mic=6)
 
 

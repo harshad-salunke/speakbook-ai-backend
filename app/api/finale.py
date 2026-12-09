@@ -65,7 +65,7 @@ async def scan_upload(file: UploadFile = File(...), source: str = Form("upload")
     ext = await scan.extract(c, s)
     review = await scan.review(c, ext, s.image_hash) if ext["doc_type"] in ("supplier_bill", "other") else None
     await db.commit()
-    return {"scan_id": s.id, "image_id": s.id, "extraction": ext, "review": review}
+    return {"scan_id": s.id, "extraction": ext, "review": review}
 
 
 class TextScan(BaseModel):

@@ -38,7 +38,22 @@ SMALL_TALK = ["hey", "hi", "hello", "helo", "namaste", "namaskar", "नमस्
               "kaise ho", "kya kar rahe", "kya haal", "tum kaun", "aap kaun", "kya kar sakte",
               "कैसे हो", "क्या कर रहे", "क्या हाल", "तुम कौन", "आप कौन", "कसा आहेस", "काय करतोस", "काय चाललंय",
               "good morning", "good evening", "good night", "thank you", "thanks", "dhanyavad", "shukriya",
-              "धन्यवाद", "शुक्रिया", "ok", "okay", "theek hai", "ठीक है"]
+              "धन्यवाद", "शुक्रिया", "ok", "okay", "theek hai", "ठीक है",
+              "good afternoon", "good day", "bye", "goodbye", "see you", "thank u", "thanku", "thx",
+              "suprabhat", "shubh prabhat", "सुप्रभात", "शुभ प्रभात", "ram ram", "राम राम", "jai shri krishna",
+              "kaise hain", "कैसे हैं", "aap kaise", "kasa aahes", "kase aahat", "कसे आहात", "कसं काय",
+              "abhaar", "आभार", "great", "nice", "awesome", "bahut accha", "बहुत अच्छा", "छान", "mast"]
+# "What can you do?" / "help": answered with what this business's SpeakBook can do.
+HELP_PHRASES = ["what can you do", "what do you do", "can you help", "help me", "how can you help", "kya kar sakte",
+                "kya kya kar", "madad", "मदद", "क्या कर सकते", "क्या-क्या कर", "काय करू शकतोस", "काय करू शकता",
+                "मदत", "who are you", "tum kaun", "aap kaun", "तुम कौन", "आप कौन", "तू कोण", "what are your features"]
+# Words that only decorate a greeting ("hey there", "good morning ji", "thank you so much bhai").
+_CHAT_FILLER = {"ji", "jee", "sir", "madam", "bhai", "bhaiya", "dost", "yaar", "speakbook", "speaky", "there", "dear",
+                "to", "you", "too", "u", "so", "very", "much", "a", "and", "have", "nice", "day", "all", "sab", "sabko",
+                "aap", "aapko", "bhi", "aur", "boss", "friend", "buddy", "again", "doing", "today", "aaj", "hope",
+                "well", "fine", "i", "am", "im", "i'm", "main", "mai", "hoon", "hu", "badhiya", "sahi", "bahut",
+                "जी", "भाई", "आप", "आपको", "भी", "और", "सब", "सबको", "मैं", "हूँ", "बढ़िया", "बहुत", "please", "pls",
+                "its", "it's", "is", "the", "my", "me", "your", "for", "everything", "all", "everyone", "okay", "ok"}
 UNDO_PHRASES = ["galat ho gaya", "galat hua", "wapas karo", "wapas lo", "undo", "cancel last", "pichla hata",
                 "last entry hata", "hata do pichli", "गलत हो गया", "वापस करो", "पिछला हटा", "चूक झाली", "मागे घे",
                 "रद्द कर", "remove last", "delete last"]
@@ -817,3 +832,43 @@ def is_small_talk(text: str) -> bool:
     if words & (OWE_WORDS | PAY_WORDS | BILL_WORDS | SALARY_WORDS | DELIVERY_WORDS):
         return False
     return has_phrase(norm, SMALL_TALK)
+
+
+def is_pure_small_talk(text: str) -> bool:
+    """The WHOLE utterance is conversation ("Hey, good morning!", "thank you so much", "how are
+    you?"): nothing is left once the greeting words are taken out. "Good morning, Ramesh ka
+    balance batao" is NOT pure: it carries a request. Used as a safety net so a greeting never
+    saves, bills or asks a business question, whatever the model or a shortcut picked."""
+    if not is_small_talk(text):
+        return False
+    return not _leftover(text, SMALL_TALK, _CHAT_FILLER)
+
+
+_PUNCT = re.compile(r"[!?.,;:।॥\"“”()\-–—…]+")
+_WORD = re.compile(r"[\w'ऀ-ॿ]+")  # Devanagari vowel signs are not \w: keep the whole block
+
+
+def _leftover(text: str, phrases, filler: set[str]) -> list[str]:
+    """The words of `text` that are neither one of `phrases` nor filler."""
+    norm = " " + _PUNCT.sub(" ", text.lower()) + " "
+    norm = " ".join(norm.split())
+    norm = f" {norm} "
+    for p in sorted(phrases, key=len, reverse=True):
+        p = p.lower()
+        norm = norm.replace(f" {p} ", "  ") if p.isascii() else norm.replace(p, " ")
+    return [w for w in _WORD.findall(norm) if w not in filler]
+
+
+_HELP_FILLER = _CHAT_FILLER | {"can", "could", "would", "will", "what", "how", "else", "all", "things", "kya", "kar",
+                               "karo", "karna", "karoge", "kijiye", "sakte", "sakta", "ho", "hain", "hai", "tum",
+                               "mujhe", "meri", "meko", "mera", "need", "want", "with", "something", "kuch", "chahiye",
+                               "do", "does", "this", "app", "करो", "कीजिए", "चाहिए", "मेरी", "मुझे", "कुछ", "क्या", "हो"}
+
+
+def asks_for_help(text: str) -> bool:
+    """'What can you do?', 'Can you help me?', 'madad karo' — with nothing more specific.
+    'Help me make Ramesh's bill' is a bill request, not a question about SpeakBook."""
+    norm = text.lower().strip()
+    if not norm or any(ch.isdigit() for ch in norm) or not has_phrase(norm, HELP_PHRASES):
+        return False
+    return not _leftover(text, HELP_PHRASES + SMALL_TALK, _HELP_FILLER)

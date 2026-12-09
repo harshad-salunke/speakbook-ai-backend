@@ -2,8 +2,8 @@
 
 Called from services/orchestrator.py:
 - `before_plan`  — deterministic follow-ups that belong to an open conversation: a voice edit of
-  the bill on screen ("tel 2 litre karo"), finalising it, and a screen image the bubble just
-  captured. These run before the AI planner (like pending confirmations do).
+  the bill on screen ("tel 2 litre karo") and finalising it. These run before the AI planner
+  (like pending confirmations do).
 - `rules`        — the no-AI path for every new request (bill agent, stock correction, low-stock
   line, galla, schemes, reminders, payment check, tailor orders, dairy feed sale, screen actions).
 - `dispatch`     — the planner's new tools (same functions, chosen by Gemini when AI is on).
@@ -23,7 +23,7 @@ from app.services import (billing, calc, docflow, finance, inventory, ledger, pr
 from app.services.lang import is_no, is_yes
 from app.services.messages import base_lang, join_options, say, word
 from app.services.numbers import fmt_money, fmt_num, numbers_in
-from app.services.rules import CONTEXT_PRONOUNS, has_phrase
+from app.services.rules import CONTEXT_PRONOUNS, has_phrase, is_pure_small_talk, is_small_talk
 from app.services.turnctx import C, Out
 
 log = logging.getLogger("speakbook")
@@ -81,26 +81,23 @@ T = {
     "purchase_q": {"hi": "{supplier}{n} चीज़ें, कुल {amount}। स्टॉक में चढ़ा दूँ?", "mr": "{supplier}{n} वस्तू, एकूण {amount}. स्टॉकमध्ये टाकू?",
                    "en": "{supplier}{n} items, total {amount}. Add to stock?"},
     "which_site": {"hi": "किस साइट का माल? {options}", "mr": "कोणत्या साइटचा माल? {options}", "en": "Which site is this for? {options}"},
-    "upload_q": {"hi": "इस फोटो को ऐप में अपलोड करें?", "mr": "हा फोटो ॲपमध्ये अपलोड करू?", "en": "Upload this photo in the app?"},
-    "unclear_screen": {"hi": "स्टॉक में डालूँ, बिल बनाऊँ, या समझाऊँ?", "mr": "स्टॉकमध्ये टाकू, बिल बनवू की समजावू?",
-                       "en": "Add to stock, make a bill, or explain it?"},
     "neg_stock": {"hi": "स्टॉक में सिर्फ़ {qty} बचा था। खरीद लिखना रह गया?", "mr": "स्टॉकमध्ये फक्त {qty} शिल्लक होते. खरेदी लिहायची राहिली?",
                   "en": "Only {qty} was in stock. Did you forget to record a purchase?"},
     "feed_price": {"hi": "{item} का रेट?", "mr": "{item} चा दर?", "en": "Rate of {item}?"},
 }
-OPT = {"stock": {"hi": "स्टॉक में डालो", "mr": "स्टॉकमध्ये टाका", "en": "Add to stock"},
-       "bill": {"hi": "बिल बनाओ", "mr": "बिल बनवा", "en": "Make bill"},
-       "explain": {"hi": "समझाओ", "mr": "समजावा", "en": "Explain"},
-       "upload": {"hi": "हाँ, अपलोड", "mr": "हो, अपलोड", "en": "Yes, upload"}}
+USE_SCAN = {"hi": "बिल की फोटो या PDF ऐप के स्कैन में डालिए।", "mr": "बिलाचा फोटो किंवा PDF ॲपच्या स्कॅनमध्ये टाका.",
+            "en": "Add the bill photo or PDF with Scan in the app."}
+SCAN_LABEL = {"hi": "स्कैन खोलें", "mr": "स्कॅन उघडा", "en": "Open Scan"}
+SCREEN_EMPTY = {"hi": "स्क्रीन पर पढ़ने लायक कुछ नहीं मिला।", "mr": "स्क्रीनवर वाचण्यासारखे काही सापडले नाही.",
+                "en": "I can't see anything on the screen to work with."}
+WHICH_DOC = {"hi": "किसका बिल या कौन-सी रिपोर्ट चाहिए? (जैसे: Ramesh का स्टेटमेंट, आज की बिक्री)",
+             "mr": "कोणाचे बिल किंवा कोणता रिपोर्ट हवा? (उदा. Ramesh चे स्टेटमेंट, आजची विक्री)",
+             "en": "Whose bill or which report do you need? (e.g. Ramesh's statement, today's sales)"}
 WHEN_LABEL = {"daily": {"hi": "रोज़", "mr": "रोज", "en": "every day"}, "monthly": {"hi": "हर महीने", "mr": "दर महिन्याला", "en": "every month"}}
 
 
 def _t(key: str, lang: str, **kw) -> str:
     return word(T[key], lang).format(**kw).strip()
-
-
-def _o(key: str, lang: str) -> str:
-    return word(OPT[key], lang)
 
 
 def _card(text: str, **kw) -> dict:
@@ -327,12 +324,17 @@ async def _items_answer(c: C, p: dict, text: str) -> Out | None:
 
 
 async def resolve(c: C, p: dict, text: str) -> Out | None:
-    """Answers to this module's questions. None = not an answer (treated as a new request)."""
+    """Answers to this module's questions. None = not an answer (treated as a new request).
+
+    A greeting, thanks or "how are you" never answers a question: "kiska bill?" → "how are
+    you" must not create a customer called "how are you"."""
     slot = p.get("slot")
     low = text.lower()
+    chat = is_small_talk(text) and not is_yes(text) and not is_no(text)
     if slot == "fx_person":
         idx = _match_opt(text, p.get("options") or [])
-        name = (p.get("options") or [])[idx] if idx >= 0 else (text.strip() if len(text.split()) <= 3 and not numbers_in(text) else None)
+        name = (p.get("options") or [])[idx] if idx >= 0 else (
+            text.strip() if len(text.split()) <= 3 and not numbers_in(text) and not chat else None)
         if not name:
             return None
         c.session["pending"] = None
@@ -348,7 +350,7 @@ async def resolve(c: C, p: dict, text: str) -> Out | None:
         return await _make_from_lines(c, p.get("kind") or docflow.default_kind(c), person, p["lines"], p.get("advance", 0),
                                       p.get("notes") or [], docflow.parse_period(p.get("period_text", "")))
     if slot == "fx_items":
-        return await _items_answer(c, p, text)
+        return None if chat else await _items_answer(c, p, text)
     if slot == "fx_price":
         nums = numbers_in(text)
         if not nums:
@@ -389,7 +391,7 @@ async def resolve(c: C, p: dict, text: str) -> Out | None:
             s = ledger.find_site_in(text, sites)
             idx = _match_opt(text, p.get("options") or [])
             site_name = s.name if s else ((p.get("options") or [])[idx] if idx >= 0 else None)
-            if not site_name and not is_yes(text) and len(text.split()) <= 3:
+            if not site_name and not is_yes(text) and len(text.split()) <= 3 and not chat:
                 site_name = text.strip()
             if not site_name:
                 return None
@@ -405,20 +407,6 @@ async def resolve(c: C, p: dict, text: str) -> Out | None:
                    card=_card(res["speak_text"], value=res["total_display"], working=res["working"], tone="owed",
                               purchase_id=res["purchase_id"]),
                    actions=[tools.action(c, "undo")], chime=True)
-    if slot == "fx_screen_choice":
-        opts = p.get("options") or []
-        idx = _match_opt(text, opts)
-        if idx < 0:
-            return None
-        c.session["pending"] = None
-        choice = p["keys"][idx]
-        return await screen_action(c, choice, p.get("said", ""))
-    if slot == "fx_upload":
-        c.session["pending"] = None
-        if is_yes(text):
-            return Out("open_upload", output_mode="card", card=_card(_t("upload_q", c.lang)),
-                       actions=[{"id": "open_route", "route": "/scan", "label": _o("upload", c.lang)}])
-        return Out("cancelled", speak_text=say("cancelled", c.lang))
     return None
 
 
@@ -436,34 +424,32 @@ async def _edit(c: C, doc, text: str = "", ops: list[dict] | None = None) -> Out
 
 
 # ── screen (bubble) ───────────────────────────────────────────────────────────────────────
-async def screen_doc(c: C) -> tuple[dict | None, object]:
-    """What is on the screen: the captured image (scan id) or the visible text."""
-    if c.ctx.image_id:
-        from app.models import Scan
-        s = await c.db.get(Scan, c.ctx.image_id)
-        if s is not None and s.business_id == c.biz.id:
-            ext = s.extraction_json or await scan.extract(c, s)
-            return ext, s
+async def screen_doc(c: C) -> dict | None:
+    """What is on the screen, read as TEXT at the bubble tap. The bubble takes no screenshots:
+    bill photos and PDFs go through Scan in the app."""
     text = c.ctx.visible_text or c.ctx.selected_text or c.ctx.last_message or ""
     if text.strip():
-        return await scan.extract(c, None, text), None
-    return None, None
+        return await scan.extract(c, None, text)
+    return None
 
 
 async def screen_action(c: C, action: str, said: str) -> Out:
-    ext, s = await screen_doc(c)
+    ext = await screen_doc(c)
     if ext is None:
-        if action == "stock":
-            c.session["pending"] = {"type": "fx_screen", "slot": "fx_upload"}
-            return tools.followup(c, "ask_upload", _t("upload_q", c.lang), [_o("upload", c.lang), word(tools.ACTION_LABELS["cancel"], c.lang)])
-        return Out("not_understood", speak_text=say("not_understood", c.lang))
+        # Nothing on screen to work with: say so, and what would help (not "didn't understand").
+        if action == "stock":  # a bill photo / PDF: the app's Scan reads it, with a review step
+            msg = word(SCREEN_EMPTY, c.lang) + " " + word(USE_SCAN, c.lang)
+            return Out("screen_empty", speak_text=msg, card=_card(msg),
+                       actions=[{"id": "open_route", "route": "/scan", "label": word(SCAN_LABEL, c.lang)}])
+        msg = word(SCREEN_EMPTY, c.lang) + " " + word(WHICH_DOC, c.lang)
+        return Out("screen_empty", speak_text=msg, card=_card(msg), reopen_mic=6)
     if action == "stock":
         if ext.get("needs_ai"):
             msg = say("ai_off", c.lang)
             return Out("ai_off", speak_text=msg, card=_card(msg), ok=False,
-                       actions=[{"id": "open_route", "route": f"/scan/review?scan_id={s.id}" if s else "/scan",
+                       actions=[{"id": "open_route", "route": "/scan",
                                  "label": word({"hi": "हाथ से भरें", "mr": "हाताने भरा", "en": "Fill by hand"}, c.lang)}])
-        return await purchase_from(c, ext, s, said)
+        return await purchase_from(c, ext, said)
     if action == "bill":
         text = ext.get("text") or c.ctx.visible_text or c.ctx.last_message or ""
         name = c.ctx.chat_title or None
@@ -482,8 +468,9 @@ async def screen_action(c: C, action: str, said: str) -> Out:
     return await skills_engine.explain_text(c)
 
 
-async def purchase_from(c: C, ext: dict, s, said: str) -> Out:
-    rev = await scan.review(c, ext, s.image_hash if s else "")
+async def purchase_from(c: C, ext: dict, said: str) -> Out:
+    """A supplier bill read from the screen text → the purchase summary, saved after haan."""
+    rev = await scan.review(c, ext, "")
     if rev["duplicate"]:
         msg = word({"hi": "ये बिल पहले से डाला हुआ है।", "mr": "हे बिल आधीच टाकले आहे.", "en": "This bill is already entered."}, c.lang)
         return Out("purchase_duplicate", speak_text=msg, card=_card(msg, tone="alert"))
@@ -491,8 +478,8 @@ async def purchase_from(c: C, ext: dict, s, said: str) -> Out:
         msg = word({"hi": "बिल में कोई लाइन नहीं पढ़ पाया। हाथ से भर दीजिए।", "mr": "बिलातील ओळी वाचता आल्या नाहीत. हाताने भरा.",
                     "en": "Could not read any line on the bill. Please fill it in."}, c.lang)
         return Out("purchase", speak_text=msg, card=_card(msg),
-                   actions=[{"id": "open_route", "route": f"/scan/review?scan_id={s.id}" if s else "/scan", "label": "OK"}])
-    body = {"scan_id": s.id if s else "", "supplier": rev["supplier"].get("name") or "", "bill_no": rev["bill_no"],
+                   actions=[{"id": "open_route", "route": "/scan", "label": "OK"}])
+    body = {"scan_id": "", "supplier": rev["supplier"].get("name") or "", "bill_no": rev["bill_no"],
             "bill_date": rev["bill_date"], "bill_total": rev["bill_total"], "paid": rev["paid"],
             "lines": [{"item": l["match"] or l["item"], "qty": l["qty"], "unit": l["unit"], "rate": l["rate"],
                        "amount": l["printed_amount"], "raw_text": l["raw_text"], "confidence": l["confidence"]}
@@ -517,41 +504,51 @@ async def purchase_from(c: C, ext: dict, s, said: str) -> Out:
         q = f"{q} {_t('which_site', c.lang, options=join_options(opts, c.lang) if opts else '')}"
     c.session["pending"] = {"type": "fx_purchase", "slot": "fx_purchase", "body": body, "ask_site": ask_site, "options": opts}
     out = tools.followup(c, "purchase_review", q, opts,
-                         card={"title": q, "value": rev["total_display"], "lines": lines, "tone": "neutral",
-                               "scan_id": s.id if s else None})
-    out.actions = [{"id": "open_route", "route": f"/scan/review?scan_id={s.id}" if s else "/scan",
+                         card={"title": q, "value": rev["total_display"], "lines": lines, "tone": "neutral"})
+    out.actions = [{"id": "open_route", "route": "/scan",
                     "label": word({"hi": "देखें / बदलें", "mr": "पहा / बदला", "en": "Review / edit"}, c.lang)}]
     return out
 
 
 # ── entry points ──────────────────────────────────────────────────────────────────────────
 async def before_plan(c: C, text: str) -> Out | None:
-    """Follow-ups to the bill on screen and the captured screen image (deterministic)."""
+    """Short, unambiguous voice edits of the bill that is open ("tel 2 litre karo", "pakka karo").
+
+    Only this conversation's open bill is handled here; requests about the screen are decided by
+    the planner (read_screen) or, without AI, by `rules`. With AI on, a longer sentence is left to the planner even when a bill is open: "Ramesh ko
+    message bhej do" must not finalise the bill, "Ramesh ka udhaar kitna hai" must not set the
+    payment to credit."""
     low = text.lower().strip()
     doc_id = c.session.get("doc")
-    if doc_id:
-        try:
-            doc = await docflow.get(c, doc_id)
-        except Exception:
-            doc = None
-            c.session["doc"] = None
-        if doc is not None and doc.status != "cancelled":
-            if has_phrase(low, FINAL_W) and not numbers_in(low):
-                doc = await docflow.finalize(c, doc, "voice")
-                out = docflow.doc_card(c, doc, word({"hi": "बिल पक्का। भेजने के लिए Share दबाइए।",
-                                                     "mr": "बिल पक्के. पाठवण्यासाठी Share दाबा.",
-                                                     "en": "Bill final. Press Share to send it."}, c.lang))
-                return out
-            ops = docflow.parse_edit(text, doc.lines_json or [])
-            if ops and doc.kind != "labour_bill":
-                return await _edit(c, doc, ops=ops)
-    if c.ctx.image_id and c.ctx.surface == "bubble":
-        return await screen_route(c, text)
+    if not doc_id or is_pure_small_talk(text):
+        return None
+    try:
+        doc = await docflow.get(c, doc_id)
+    except Exception:
+        doc = None
+        c.session["doc"] = None
+    if doc is None or doc.status == "cancelled":
+        return None
+    short = len(low.split()) <= (6 if billing.settings.ai_enabled else 12)
+    if has_phrase(low, FINAL_W) and not numbers_in(low) and short:
+        doc = await docflow.finalize(c, doc, "voice")
+        return docflow.doc_card(c, doc, word({"hi": "बिल पक्का। भेजने के लिए Share दबाइए।",
+                                              "mr": "बिल पक्के. पाठवण्यासाठी Share दाबा.",
+                                              "en": "Bill final. Press Share to send it."}, c.lang))
+    ops = docflow.parse_edit(text, doc.lines_json or []) if short else []
+    if ops and doc.kind != "labour_bill":
+        return await _edit(c, doc, ops=ops)
     return None
 
 
+def recurring_reminder(text: str) -> bool:
+    """'Har Monday Ramesh ko yaad dilao' (a payment reminder to a customer), not an owner to-do."""
+    low = text.lower()
+    return bool(re.search(r"\b(har|हर|every|roz|रोज|दर)\b", low)) and bool(re.search(r"\s(?:ko|को|ला)\s", f" {low} "))
+
+
 async def screen_route(c: C, text: str) -> Out | None:
-    """Spoken command + the screen → one action (or one question with up to 3 choices)."""
+    """Spoken command + the screen text → one action. None when the words name none of them."""
     low = text.lower()
     if has_phrase(low, STOCK_IN_W) or "site ka maal" in low or "साइट का माल" in low:
         return await screen_action(c, "stock", text)
@@ -563,17 +560,12 @@ async def screen_route(c: C, text: str) -> Out | None:
         return await payment_to_account(c, text)
     if has_phrase(low, MEASURE_W) and profiles.can(c.biz, "orders_with_measurements"):
         return await measurements_from_screen(c, text)
-    if c.ctx.image_id:
-        keys = ["stock", "bill", "explain"]
-        opts = [_o(k, c.lang) for k in keys]
-        c.session["pending"] = {"type": "fx_screen", "slot": "fx_screen_choice", "options": opts, "keys": keys, "said": text}
-        return tools.followup(c, "ask_screen", _t("unclear_screen", c.lang), opts)
     return None
 
 
 async def payment_to_account(c: C, text: str) -> Out:
-    """'Ise Ramesh ke khate mein daalo' on a UPI screenshot: amount from the screen, saved after haan."""
-    ext, _ = await screen_doc(c)
+    """'Ise Ramesh ke khate mein daalo' on a payment message: amount from the screen text, saved after haan."""
+    ext = await screen_doc(c)
     amount = None
     payer = ""
     if ext and ext.get("payment") and ext["payment"].get("amount"):
@@ -599,7 +591,7 @@ async def payment_to_account(c: C, text: str) -> Out:
 
 
 async def measurements_from_screen(c: C, text: str) -> Out:
-    ext, _ = await screen_doc(c)
+    ext = await screen_doc(c)
     meas = (ext or {}).get("measurements") or {}
     reg = next(iter(c.kinds("measure")), None)
     if reg is None or not any(isinstance(v, (int, float)) for v in meas.values()):
@@ -615,7 +607,7 @@ async def measurements_from_screen(c: C, text: str) -> Out:
 async def rules(c: C, text: str) -> Out | None:
     """The no-AI path for the finale requests. None = not one of them."""
     low = " ".join(text.lower().split())
-    if c.ctx.surface == "bubble" and (c.ctx.visible_text or c.ctx.image_id):
+    if c.ctx.surface == "bubble" and c.ctx.visible_text:
         out = await screen_route(c, text)
         if out is not None:
             return out
@@ -900,13 +892,16 @@ TOOLS_DOC = """
 - quote_to_bill {person}              Turn the latest quotation into a bill.
 - adjust_stock {item, qty, unit}      The owner counted stock: set the level ("aata ka stock 25 kilo kar do").
 - set_min_stock {item, qty}           Low-stock line ("aata 10 kilo se kam ho toh batana").
-- read_screen {action}                The bubble's screen (image or text) + the command. action: stock (a
-    supplier bill → add to stock) | bill (a customer's order → make the bill) | explain | to_account
-    (a payment screenshot → add to a person's account) | measurements (tailor).
+- read_screen {action}                Work on the TEXT of the bubble's screen, ONLY when the owner's
+    words point at it ("is bill ko stock mein daalo", "iska bill banao", "ye kya hai", "ise Ramesh ke
+    khate mein daalo"). action: stock (a supplier bill → add to stock) | bill (a customer's order →
+    make the bill) | explain | to_account (a payment screenshot → add to a person's account) |
+    measurements (tailor).
 - galla {counted}                     End-of-day cash count ("galle mein 8450 hai").
 - explain_scheme {name}               A government scheme question ("Mudra loan kya hai?", "mere liye kaunsi
     yojana hai?" -> name "mine"). Answers only from verified records.
-- schedule_reminder {person, when}    "Har Monday Ramesh ko yaad dilao".
+- schedule_reminder {person, when}    A recurring PAYMENT reminder to a customer: "Har Monday Ramesh ko
+    yaad dilao". (A reminder for the owner themself is add_task.)
 - match_payment {person}              "Ramesh ka payment aaya kya?" (UPI alerts only).
 - get_finance_summary {period}        Money in / out, profit, cash vs UPI.
 """
@@ -930,7 +925,8 @@ async def dispatch(c: C, name: str, args: dict, text: str) -> Out | None:
     if name == "finalize_document":
         sid = c.session.get("doc")
         if not sid:
-            return Out("not_understood", speak_text=say("not_understood", c.lang))
+            # "Print this report" with no bill open: ask which one instead of "didn't understand".
+            return tools.followup(c, "ask_document", word(WHICH_DOC, c.lang), [])
         doc = await docflow.finalize(c, await docflow.get(c, sid), "voice")
         return docflow.doc_card(c, doc, docflow.ready_text(c, doc))
     if name == "quote_to_bill":

@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents import registry
 from app.agents.base import AgentContext, AgentRequest, AgentResult
 from app.models import Business
+from app.services import rules
 
 log = logging.getLogger("speakbook")
 DEFAULT_AGENT = "operations"
@@ -35,6 +36,10 @@ def choose_with_reason(req: AgentRequest) -> tuple[str, str]:
         for a in registry.AGENTS.values():
             if req.intent in a.intents:
                 return a.name, f"intent {req.intent}"
+    # Conversation ("thanks!", "what can you do?") goes to the voice brain, which talks back;
+    # a keyword inside it must not open the dashboard or the task list.
+    if req.text and (rules.is_pure_small_talk(req.text) or rules.asks_for_help(req.text)):
+        return DEFAULT_AGENT, "conversation"
     scored = sorted(((a.score(req), a.priority, a.name) for a in registry.AGENTS.values()), reverse=True)
     if scored and scored[0][0] > 0:
         return scored[0][2], f"keywords score {scored[0][0]:g}"
