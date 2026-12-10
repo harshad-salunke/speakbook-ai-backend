@@ -1,0 +1,130 @@
+{
+ "profile": {
+  "business": "Kirana Test",
+  "languages": [
+   "hi",
+   "mr"
+  ],
+  "people": [],
+  "primary_language": "hi",
+  "registers": [
+   {
+    "fields": [
+     {
+      "key": "amount",
+      "label": "Amount",
+      "type": "money"
+     }
+    ],
+    "key": "udhaar",
+    "kind": "ledger",
+    "title": "उधार"
+   },
+   {
+    "fields": [
+     {
+      "key": "item",
+      "label": "Item",
+      "type": "text"
+     },
+     {
+      "key": "qty",
+      "label": "Quantity",
+      "type": "number"
+     },
+     {
+      "key": "unit",
+      "label": "Unit",
+      "type": "text"
+     },
+     {
+      "key": "rate",
+      "label": "Rate",
+      "type": "money"
+     }
+    ],
+    "key": "stock",
+    "kind": "quantity",
+    "title": "स्टॉक"
+   },
+   {
+    "fields": [
+     {
+      "key": "amount",
+      "label": "Amount",
+      "type": "money"
+     },
+     {
+      "key": "note",
+      "label": "Note",
+      "type": "text"
+     }
+    ],
+    "key": "sales",
+    "kind": "money",
+    "title": "बिक्री"
+   },
+   {
+    "fields": [
+     {
+      "key": "amount",
+      "label": "Amount",
+      "type": "money"
+     },
+     {
+      "key": "note",
+      "label": "Note",
+      "type": "text"
+     }
+    ],
+    "key": "expenses",
+    "kind": "money",
+    "title": "खर्चा"
+   }
+  ],
+  "stock_items": [],
+  "type": "kirana"
+ },
+ "prompt_sections": [
+  "PROFILE",
+  "SKILLS",
+  "SCREEN",
+  "CONVERSATION SO FAR",
+  "LANGUAGE CODES",
+  "OWNER JUST SAID"
+ ],
+ "system_sha256": "a2d365d49dab2288b4c8646ae0edc0a1b7ac966d48b1818f16a3108370fd5905",
+ "tools": [
+  "add_entries",
+  "get_balance",
+  "pending_list",
+  "get_totals",
+  "get_stock",
+  "make_bill",
+  "statement",
+  "labour_bill",
+  "undo_last",
+  "correct_last",
+  "update_profile",
+  "run_skill",
+  "text_task",
+  "react",
+  "business_insight",
+  "add_task",
+  "capabilities",
+  "ask_followup",
+  "answer",
+  "draft_document",
+  "edit_document",
+  "finalize_document",
+  "quote_to_bill",
+  "adjust_stock",
+  "set_min_stock",
+  "read_screen",
+  "galla",
+  "explain_scheme",
+  "schedule_reminder",
+  "match_payment",
+  "get_finance_summary"
+ ]
+}

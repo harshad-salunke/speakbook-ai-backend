@@ -50,6 +50,10 @@ PACKS: dict[str, dict[str, str]] = {
         "balance": "आपका बाकी {amount} रुपये है।",
         "removed": "{item} हटा दिया।",
         "owner_says": "मालिक कह रहे हैं: {text}",
+        "intake_which": "कौन सा कपड़ा सिलवाना है?",
+        "intake_quote": "{garment} की सिलाई {price} रुपये।",
+        "intake_need": "नाप बताइए: {fields}।",
+        "intake_done": "धन्यवाद, आपका {garment} का ऑर्डर मालिक को भेज दिया है।",
         "unit_per": "प्रति {unit}",
         # owner side
         "q_stock": "{item} स्टॉक में है? (रिकॉर्ड: {qty})",
@@ -119,6 +123,10 @@ PACKS: dict[str, dict[str, str]] = {
         "balance": "तुमची बाकी {amount} रुपये आहे.",
         "removed": "{item} काढलं.",
         "owner_says": "मालक म्हणतात: {text}",
+        "intake_which": "कोणता कपडा शिवायचा आहे?",
+        "intake_quote": "{garment} शिलाई {price} रुपये.",
+        "intake_need": "माप सांगा: {fields}.",
+        "intake_done": "धन्यवाद, तुमची {garment} ची ऑर्डर मालकांना पाठवली आहे.",
         "unit_per": "प्रति {unit}",
         "q_stock": "{item} स्टॉकमध्ये आहे का? (नोंद: {qty})",
         "q_unknown": "{item} आहे का? दर काय?",
@@ -185,6 +193,10 @@ PACKS: dict[str, dict[str, str]] = {
         "balance": "Your balance is {amount} rupees.",
         "removed": "Removed {item}.",
         "owner_says": "The owner says: {text}",
+        "intake_which": "Which garment would you like stitched?",
+        "intake_quote": "Stitching a {garment} is {price} rupees.",
+        "intake_need": "Please tell me the measurements: {fields}.",
+        "intake_done": "Thank you, your {garment} order has gone to the owner.",
         "unit_per": "per {unit}",
         "q_stock": "Is {item} in stock? (Record: {qty})",
         "q_unknown": "Do we have {item}? What is the rate?",
@@ -226,6 +238,10 @@ PACKS: dict[str, dict[str, str]] = {
         "u_dozen": "dozen", "u_bag": "bag", "u_m": "metre", "u_box": "box",
     },
     "kn": {
+        "intake_which": "ದಯವಿಟ್ಟು ಯಾವ ಬಟ್ಟೆಯನ್ನು ಹೊಲಿಸಬೇಕೆಂದು ತಿಳಿಸಿಕೊಡಿ.",
+        "intake_quote": "{garment} ಹೊಲಿಯಲು {price} ರೂಪಾಯಿಗಳಾಗುತ್ತವೆ.",
+        "intake_need": "ದಯವಿಟ್ಟು ಅಳತೆಯನ್ನು ತಿಳಿಸಿ: {fields}.",
+        "intake_done": "ಧನ್ಯವಾದಗಳು, ನಿಮ್ಮ {garment} ಬಟ್ಟೆಯ ಆರ್ಡರ್ ಅನ್ನು ನಮ್ಮ ಯಜಮಾನರಿಗೆ ತಲುಪಿಸಲಾಗಿದೆ.",
         "greet": "ನಮಸ್ಕಾರ, ಏನು ಬೇಕು ಹೇಳಿ?",
         "anything_else": "ಇನ್ನೇನಾದರೂ ಬೇಕಾ, ಅಥವಾ ಇಷ್ಟೇನಾ?",
         "hold": "ಒಂದು ನಿಮಿಷ, ಮಾಲೀಕರನ್ನು ಕೇಳುತ್ತೇನೆ.",
@@ -292,6 +308,10 @@ PACKS: dict[str, dict[str, str]] = {
         "u_dozen": "ಡಜನ್", "u_bag": "ಚೀಲ", "u_m": "ಮೀಟರ್", "u_box": "ಡಬ್ಬ",
     },
     "ta": {
+        "intake_which": "வணக்கம், எந்தத் துணியைத் தைக்க வேண்டும்?",
+        "intake_quote": "{garment}-க்கான தையற்கூலி {price} ரூபாய் ஆகும்.",
+        "intake_need": "தயவுசெய்து அளவுகளைத் தரவும்: {fields}.",
+        "intake_done": "மிக்க நன்றி, உங்கள் {garment} ஆர்டரை உரிமையாளரிடம் அனுப்பியுள்ளோம்.",
         "greet": "வணக்கம், என்ன வேண்டும் சொல்லுங்கள்?",
         "anything_else": "வேறு ஏதாவது வேண்டுமா, இல்லை இவ்வளவுதானா?",
         "hold": "ஒரு நிமிடம், முதலாளியிடம் கேட்கிறேன்.",
@@ -358,6 +378,10 @@ PACKS: dict[str, dict[str, str]] = {
         "u_dozen": "டஜன்", "u_bag": "மூட்டை", "u_m": "மீட்டர்", "u_box": "டப்பா",
     },
     "te": {
+        "intake_which": "దయచేసి మీరు ఏ రకమైన వస్త్రాన్ని కుట్టించుకోవాలో సెలవిస్తారా?",
+        "intake_quote": "మన {garment} కుట్టడానికి {price} రూపాయలు అవుతుంది అండి.",
+        "intake_need": "దయచేసి మీ కొలతలు ఇక్కడ తెలపండి: {fields}.",
+        "intake_done": "ధన్యవాదాలు అండి, మీ {garment} ఆర్డర్‌ను మా మాస్టర్ గారికి అందించాము.",
         "greet": "నమస్కారం, ఏం కావాలి చెప్పండి?",
         "anything_else": "ఇంకేమైనా కావాలా, లేక ఇంతేనా?",
         "hold": "ఒక్క నిమిషం, యజమానిని అడుగుతాను.",
@@ -424,6 +448,10 @@ PACKS: dict[str, dict[str, str]] = {
         "u_dozen": "డజను", "u_bag": "బస్తా", "u_m": "మీటర్", "u_box": "డబ్బా",
     },
     "bn": {
+        "intake_which": "দয়া করে বলবেন, আপনি ঠিক কোন কাপড়টি সেলাই করাতে চান?",
+        "intake_quote": "{garment}-এর সেলাই {price} টাকা।",
+        "intake_need": "বিনীত অনুরোধ, দয়া করে এই মাপগুলো দিন: {fields}।",
+        "intake_done": "ধন্যবাদ, আপনার {garment}-এর অর্ডার মালিকের কাছে পাঠানো হয়েছে।",
         "greet": "নমস্কার, বলুন কী লাগবে?",
         "anything_else": "আর কিছু লাগবে, নাকি এটুকুই?",
         "hold": "এক মিনিট, আমি মালিককে জিজ্ঞেস করছি।",
@@ -490,6 +518,10 @@ PACKS: dict[str, dict[str, str]] = {
         "u_dozen": "ডজন", "u_bag": "বস্তা", "u_m": "মিটার", "u_box": "বাক্স",
     },
     "gu": {
+        "intake_which": "કયા પ્રકારનું કપડું સીવવવાનું છે જી?",
+        "intake_quote": "{garment} ની સિલાઈ {price} રૂપિયા થશે જી.",
+        "intake_need": "માપ જણાવશોજી: {fields}.",
+        "intake_done": "ખૂબ આભાર જી, આપનો {garment} નો ઓર્ડર માલિક સાહેબને મોકલી આપ્યો છે.",
         "greet": "નમસ્તે, બોલો શું જોઈએ?",
         "anything_else": "બીજું કંઈ જોઈએ, કે બસ આટલું?",
         "hold": "એક મિનિટ, હું માલિકને પૂછું છું.",
@@ -556,6 +588,10 @@ PACKS: dict[str, dict[str, str]] = {
         "u_dozen": "ડઝન", "u_bag": "ગુણી", "u_m": "મીટર", "u_box": "ડબ્બો",
     },
     "or": {
+        "intake_which": "ଦୟାକରି କହିବେ କେଉଁ କପଡା ସିଆଇବାକୁ ହେବ?",
+        "intake_quote": "{garment} ର ସିଲେଇ ମୂଲ୍ୟ {price} ଟଙ୍କା ହେବ।",
+        "intake_need": "ଦୟାକରି ମାପଗୁଡ଼ିକ ଦିଅନ୍ତୁ: {fields}।",
+        "intake_done": "ଧନ୍ୟବାଦ, ଆପଣଙ୍କ {garment} ର ଅର୍ଡର ମାଲିକଙ୍କ ପାଖକୁ ପଠାଇ ଦିଆଯାଇଛି।",
         "greet": "ନମସ୍କାର, କୁହନ୍ତୁ କ'ଣ ଦରକାର?",
         "anything_else": "ଆଉ କିଛି ଦରକାର, ନା ଏତିକି?",
         "hold": "ଗୋଟେ ମିନିଟ୍, ମାଲିକଙ୍କୁ ପଚାରୁଛି।",
@@ -632,12 +668,32 @@ def _cache_file(lang: str) -> Path:
     return Path(settings.storage_dir) / "speaky" / f"{lang}.json"
 
 
+# Packs shipped with the code (UL, D44): generated once by scripts/build_speaky_packs.py, checked by
+# tests/test_language_packs.py (own script, placeholders kept, no digits); read before the runtime cache.
+SHIPPED_DIR = Path(__file__).resolve().parents[2] / "config" / "speaky"
+
+
+def _shipped(lang: str) -> dict[str, str]:
+    f = SHIPPED_DIR / f"{lang}.json"
+    if not f.exists():
+        return {}
+    try:
+        data = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return {k: v for k, v in (data.get("phrases") or {}).items() if k in PACKS["hi"] and _valid(PACKS["hi"][k], v)}
+
+
 def pack(lang: str) -> dict[str, str]:
     """The phrase pack for a language (built-in, translated and cached, else Hindi)."""
     lang = (lang or "hi").split("_")[0]
     if lang in PACKS:
         return PACKS[lang]
     if lang in _translated:
+        return _translated[lang]
+    shipped = _shipped(lang)
+    if shipped:
+        _translated[lang] = {**PACKS["hi"], **shipped}
         return _translated[lang]
     f = _cache_file(lang)
     if f.exists():
@@ -659,7 +715,8 @@ async def ensure(lang: str) -> None:
     from app.services import gemini
 
     lang = (lang or "").split("_")[0]
-    if not lang or lang in PACKS or lang in _translated or _cache_file(lang).exists() or not settings.ai_enabled:
+    if (not lang or lang in PACKS or lang in _translated or _cache_file(lang).exists() or _shipped(lang)
+            or not settings.ai_enabled):
         return
     src = PACKS["hi"]
     system = ("Translate the values of this JSON object from Hindi into the language with ISO code "

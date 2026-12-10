@@ -120,6 +120,7 @@ class OnboardIn(BaseModel):
     phone: str = ""
     upi_id: str = ""
     text: str = ""  # a single spoken answer, e.g. "Main kirana dukaan chalata hoon, Sai General Store"
+    modules: list[str] = []  # U2: modules the owner turned on at setup, on top of the type's essential ones
 
 
 @router.post("/onboard")
@@ -138,6 +139,18 @@ async def businesses(user: CurrentUser = Depends(get_current_user), db: AsyncSes
     rows = (await db.execute(select(Business).where(Business.owner_id == user.id)
                              .order_by(Business.created_at.desc()))).scalars()
     return {"businesses": [home.business_json(b) for b in rows]}
+
+
+@router.get("/config")
+async def business_config(lang: str = "", biz: Business = Depends(get_business)):
+    """The resolved business configuration (PLAN U1): modules, capabilities, terms in the owner's
+    language (or `lang`, any of the 23), nav, documents, KPI lens, and `version` for app caching."""
+    from app.services import config
+
+    codes = {p["code"] for p in all_packs()}
+    if lang and lang not in codes:
+        raise HTTPException(422, "Unknown language")
+    return config.config_json(config.resolve(biz), lang or None)
 
 
 @router.get("/business")
@@ -224,6 +237,7 @@ async def home_data(user: CurrentUser = Depends(get_current_user), biz: Business
         "cards": await home.register_cards(c),
         "ledger": await home.ledger_totals(c),
         "briefing": await home.briefing(c),
+        "trade": await home.trade_widgets(c),
         "recent": [store.entry_json(e, c.reg_models.get(e.register_id), c.person_by_id(e.person_id)) for e in recent],
         "quick_questions": [{"label": title_in(q["label"], c.lang), "query": q["query"]}
                             for q in (biz.profile_json or {}).get("quick_questions", [])],

@@ -1,0 +1,1248 @@
+{
+ "capabilities": {
+  "business_tab": {
+   "icon": "content_cut",
+   "key": "orders",
+   "label": {
+    "en": "Orders",
+    "hi": "ऑर्डर",
+    "mr": "ऑर्डर"
+   },
+   "title": "ऑर्डर"
+  },
+  "capabilities": {
+   "appointments": true,
+   "customer_credit": true,
+   "labour_attendance": false,
+   "milk_collection": false,
+   "orders_with_measurements": true,
+   "purchase_scan": true,
+   "quotation": true,
+   "sale_deducts_stock": false,
+   "sites": false,
+   "stock": true,
+   "supplier_payable": true
+  },
+  "default_doc": "tailor_bill",
+  "doc_kinds": [
+   "order_slip",
+   "tailor_bill",
+   "quotation"
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "focus": true,
+  "people_roles": [
+   "customer",
+   "supplier"
+  ],
+  "persona": "tailor",
+  "rate_card": {
+   "blouse": 500,
+   "dress": 700,
+   "fall": 80,
+   "frock": 400,
+   "kurta": 500,
+   "kurti": 450,
+   "lehenga": 2500,
+   "pant": 400,
+   "pico": 50,
+   "salwar": 350,
+   "saree blouse": 500,
+   "shirt": 450,
+   "suit": 800
+  },
+  "rate_chart": [],
+  "units": [
+   "L",
+   "bag",
+   "box",
+   "brass",
+   "dozen",
+   "g",
+   "kg",
+   "m",
+   "ml",
+   "pc",
+   "pkt",
+   "roll",
+   "ton",
+   "trip"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "सामग्री",
+   "supplier": "कपड़ा सप्लायर"
+  }
+ },
+ "home": {
+  "briefing": {
+   "lines": [],
+   "text": "आज के लिए कुछ खास नहीं."
+  },
+  "business": {
+   "briefing_time": "08:00",
+   "city": "Pune",
+   "district": "",
+   "languages": [
+    "hi",
+    "mr"
+   ],
+   "name": "Tailor Test",
+   "owner_name": "Ramesh",
+   "persona": "tailor",
+   "phone": "",
+   "profile": {
+    "business_tab": {
+     "icon": "content_cut",
+     "key": "orders",
+     "label": {
+      "en": "Orders",
+      "hi": "ऑर्डर",
+      "mr": "ऑर्डर"
+     }
+    },
+    "capabilities": {
+     "appointments": true,
+     "customer_credit": true,
+     "labour_attendance": false,
+     "milk_collection": false,
+     "orders_with_measurements": true,
+     "purchase_scan": true,
+     "quotation": true,
+     "sale_deducts_stock": false,
+     "sites": false,
+     "stock": true,
+     "supplier_payable": true
+    },
+    "catalog": [
+     {
+      "aliases": [
+       "fabric",
+       "cloth",
+       "कपड़ा",
+       "कापड",
+       "cotton",
+       "silk"
+      ],
+      "category": "fabric",
+      "name": "kapda",
+      "unit": "m"
+     },
+     {
+      "aliases": [
+       "astar",
+       "अस्तर",
+       "लाइनिंग"
+      ],
+      "category": "fabric",
+      "name": "lining",
+      "unit": "m"
+     },
+     {
+      "aliases": [
+       "buttons",
+       "batan",
+       "बटन"
+      ],
+      "category": "trims",
+      "name": "button",
+      "unit": "pc"
+     },
+     {
+      "aliases": [
+       "thread",
+       "धागा",
+       "दोरा"
+      ],
+      "category": "trims",
+      "name": "dhaga",
+      "unit": "roll"
+     },
+     {
+      "aliases": [
+       "zipper",
+       "chain",
+       "चेन",
+       "ज़िप"
+      ],
+      "category": "trims",
+      "name": "zip",
+      "unit": "pc"
+     },
+     {
+      "aliases": [
+       "les",
+       "लेस",
+       "border"
+      ],
+      "category": "trims",
+      "name": "lace",
+      "unit": "m"
+     }
+    ],
+    "default_doc": "tailor_bill",
+    "doc_kinds": [
+     "order_slip",
+     "tailor_bill",
+     "quotation"
+    ],
+    "examples": {
+     "en": [
+      "Meena chest 34 waist 28 sleeve 14.5",
+      "Meena 2 blouse 500",
+      "Meena paid 300",
+      "Meena ka blouse, chhati 34, kamar 28, Friday tak, advance 300",
+      "Meena ka bill banao",
+      "Meena ke blouse mein 1 meter kapda laga"
+     ],
+     "hi": [
+      "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+      "मीना 2 ब्लाउज़ 500, 15 तारीख",
+      "मीना ने 300 दिए",
+      "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+      "मीना का बिल बनाओ",
+      "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+     ],
+     "mr": [
+      "मीना, छाती 34, कंबर 28, बाही साडे 14",
+      "मीना 2 ब्लाउज 500",
+      "मीनाने 300 दिले",
+      "मीनाचा ब्लाउज, छाती 34, कंबर 28, शुक्रवारपर्यंत, ॲडव्हान्स 300",
+      "मीनाचे बिल बनवा"
+     ]
+    },
+    "icon": "content_cut",
+    "insight_rules": [
+     "deliveries_due",
+     "late_orders",
+     "collect",
+     "low_stock",
+     "supplier_due",
+     "scheme"
+    ],
+    "modules": [
+     "customers",
+     "credit",
+     "tailoring"
+    ],
+    "people_roles": [
+     "customer",
+     "supplier"
+    ],
+    "persona": "tailor",
+    "pinned": [
+     "order_slip",
+     "delivery_reminder",
+     "ready_pickup",
+     "pay_reminder",
+     "explain"
+    ],
+    "platform_version": 1,
+    "quick_questions": [
+     {
+      "label": {
+       "en": "Today's deliveries",
+       "hi": "आज की डिलीवरी",
+       "mr": "आजची डिलिव्हरी"
+      },
+      "query": "aaj ki delivery kaun si hai"
+     },
+     {
+      "label": {
+       "en": "Pending orders",
+       "hi": "बाकी ऑर्डर",
+       "mr": "बाकी ऑर्डर"
+      },
+      "query": "kitne order baaki hai"
+     },
+     {
+      "label": {
+       "en": "Who owes?",
+       "hi": "किसका बाकी?",
+       "mr": "कोणाचे बाकी?"
+      },
+      "query": "kiska baaki hai"
+     }
+    ],
+    "rate_card": {
+     "blouse": 500,
+     "dress": 700,
+     "fall": 80,
+     "frock": 400,
+     "kurta": 500,
+     "kurti": 450,
+     "lehenga": 2500,
+     "pant": 400,
+     "pico": 50,
+     "salwar": 350,
+     "saree blouse": 500,
+     "shirt": 450,
+     "suit": 800
+    },
+    "rate_card_aliases": {
+     "कुर्ता": "kurta",
+     "कुर्ती": "kurti",
+     "ड्रेस": "dress",
+     "पिको": "pico",
+     "पैंट": "pant",
+     "फॉल": "fall",
+     "फ्रॉक": "frock",
+     "ब्लाउज": "blouse",
+     "ब्लाउज़": "blouse",
+     "लहंगा": "lehenga",
+     "शर्ट": "shirt",
+     "सलवार": "salwar",
+     "सूट": "suit"
+    },
+    "registers": [
+     {
+      "big_figure": "people_count",
+      "fields": [
+       {
+        "key": "chest",
+        "label": {
+         "en": "Chest",
+         "hi": "छाती",
+         "mr": "छाती"
+        },
+        "max": 70,
+        "min": 20,
+        "type": "number",
+        "unit": "in",
+        "words": [
+         "chhati",
+         "chati",
+         "chhaati",
+         "chest",
+         "seena",
+         "छाती",
+         "सीना",
+         "bust",
+         "चेस्ट",
+         "बस्ट"
+        ]
+       },
+       {
+        "key": "waist",
+        "label": {
+         "en": "Waist",
+         "hi": "कमर",
+         "mr": "कंबर"
+        },
+        "max": 70,
+        "min": 18,
+        "type": "number",
+        "unit": "in",
+        "words": [
+         "kamar",
+         "kambar",
+         "waist",
+         "कमर",
+         "कंबर",
+         "वेस्ट"
+        ]
+       },
+       {
+        "key": "hip",
+        "label": {
+         "en": "Hip",
+         "hi": "हिप",
+         "mr": "हिप"
+        },
+        "max": 80,
+        "min": 20,
+        "type": "number",
+        "unit": "in",
+        "words": [
+         "hip",
+         "hips",
+         "seat",
+         "kulha",
+         "हिप",
+         "हिप्स",
+         "सीट",
+         "कूल्हा"
+        ]
+       },
+       {
+        "key": "shoulder",
+        "label": {
+         "en": "Shoulder",
+         "hi": "कंधा",
+         "mr": "खांदा"
+        },
+        "max": 30,
+        "min": 10,
+        "type": "number",
+        "unit": "in",
+        "words": [
+         "kandha",
+         "khanda",
+         "shoulder",
+         "कंधा",
+         "खांदा",
+         "tira",
+         "शोल्डर",
+         "तीरा"
+        ]
+       },
+       {
+        "key": "sleeve",
+        "label": {
+         "en": "Sleeve",
+         "hi": "बाँह",
+         "mr": "बाही"
+        },
+        "max": 36,
+        "min": 4,
+        "type": "number",
+        "unit": "in",
+        "words": [
+         "baah",
+         "bah",
+         "baanh",
+         "bahi",
+         "baahi",
+         "sleeve",
+         "aasteen",
+         "बाँह",
+         "बांह",
+         "बाही",
+         "आस्तीन",
+         "स्लीव"
+        ]
+       },
+       {
+        "key": "length",
+        "label": {
+         "en": "Length",
+         "hi": "लंबाई",
+         "mr": "लांबी"
+        },
+        "max": 70,
+        "min": 10,
+        "type": "number",
+        "unit": "in",
+        "words": [
+         "lambai",
+         "lamba",
+         "lambi",
+         "length",
+         "लंबाई",
+         "लांबी",
+         "उंची",
+         "लेंथ"
+        ]
+       },
+       {
+        "key": "neck",
+        "label": {
+         "en": "Neck",
+         "hi": "गला",
+         "mr": "गळा"
+        },
+        "max": 25,
+        "min": 4,
+        "type": "number",
+        "unit": "in",
+        "words": [
+         "gala",
+         "neck",
+         "गला",
+         "गळा",
+         "नेक"
+        ]
+       },
+       {
+        "key": "armhole",
+        "label": {
+         "en": "Armhole",
+         "hi": "आर्महोल",
+         "mr": "आर्महोल"
+        },
+        "max": 30,
+        "min": 10,
+        "type": "number",
+        "unit": "in",
+        "words": [
+         "armhole",
+         "mohri",
+         "मोहरी"
+        ]
+       }
+      ],
+      "icon": "straighten",
+      "key": "measurements",
+      "kind": "measure",
+      "person_noun": {
+       "en": "customer",
+       "hi": "ग्राहक",
+       "mr": "ग्राहक"
+      },
+      "person_required": true,
+      "title": {
+       "en": "Measurements",
+       "hi": "नाप",
+       "mr": "माप"
+      },
+      "words": [
+       "naap",
+       "nap",
+       "maap",
+       "measurement",
+       "नाप",
+       "माप"
+      ]
+     },
+     {
+      "big_figure": "pending_orders",
+      "fields": [
+       {
+        "key": "item",
+        "label": {
+         "en": "Item",
+         "hi": "कपड़ा",
+         "mr": "कपडा"
+        },
+        "type": "text"
+       },
+       {
+        "key": "qty",
+        "label": {
+         "en": "Qty",
+         "hi": "संख्या",
+         "mr": "संख्या"
+        },
+        "max": 200,
+        "min": 1,
+        "type": "number"
+       },
+       {
+        "key": "price",
+        "label": {
+         "en": "Price",
+         "hi": "दाम",
+         "mr": "किंमत"
+        },
+        "max": 200000,
+        "min": 0,
+        "type": "money"
+       },
+       {
+        "key": "due",
+        "label": {
+         "en": "Delivery",
+         "hi": "डिलीवरी",
+         "mr": "डिलिव्हरी"
+        },
+        "type": "date"
+       },
+       {
+        "key": "status",
+        "label": {
+         "en": "Status",
+         "hi": "स्थिति",
+         "mr": "स्थिती"
+        },
+        "options": [
+         "pending",
+         "ready",
+         "delivered"
+        ],
+        "type": "enum"
+       }
+      ],
+      "icon": "receipt_long",
+      "items": [
+       "blouse",
+       "kurti",
+       "kurta",
+       "salwar",
+       "suit",
+       "lehenga",
+       "fall",
+       "pico",
+       "pant",
+       "shirt",
+       "dress",
+       "frock",
+       "saree",
+       "ब्लाउज़",
+       "ब्लाउज",
+       "कुर्ती",
+       "सलवार",
+       "सूट",
+       "फॉल"
+      ],
+      "key": "orders",
+      "kind": "order",
+      "person_noun": {
+       "en": "customer",
+       "hi": "ग्राहक",
+       "mr": "ग्राहक"
+      },
+      "person_required": true,
+      "title": {
+       "en": "Orders",
+       "hi": "ऑर्डर",
+       "mr": "ऑर्डर"
+      },
+      "words": [
+       "order",
+       "ऑर्डर",
+       "silai",
+       "सिलाई",
+       "stitch",
+       "banana hai",
+       "delivery",
+       "डिलीवरी"
+      ]
+     },
+     {
+      "big_figure": "balance_total",
+      "fields": [
+       {
+        "key": "amount",
+        "label": {
+         "en": "Amount",
+         "hi": "रकम",
+         "mr": "रक्कम"
+        },
+        "max": 1000000,
+        "min": 1,
+        "type": "money"
+       }
+      ],
+      "icon": "account_balance_wallet",
+      "key": "payments",
+      "kind": "ledger",
+      "person_noun": {
+       "en": "customer",
+       "hi": "ग्राहक",
+       "mr": "ग्राहक"
+      },
+      "person_required": true,
+      "title": {
+       "en": "Payments",
+       "hi": "भुगतान",
+       "mr": "पेमेंट"
+      },
+      "words": [
+       "udhaar",
+       "udhar",
+       "udhari",
+       "udhaari",
+       "credit",
+       "khata",
+       "khate",
+       "le gaya",
+       "le gayi",
+       "liya",
+       "liye",
+       "उधार",
+       "उधारी",
+       "उधारीत",
+       "खाते",
+       "ले गया",
+       "लिया",
+       "नेले",
+       "கடன்",
+       "అప్పు",
+       "ಸಾಲ",
+       "കടം",
+       "ধার",
+       "ধারে",
+       "ধাৰ",
+       "ઉધાર",
+       "ਉਧਾਰ",
+       "ଉଧାର",
+       "ادھار",
+       "baaki",
+       "baki",
+       "बाकी",
+       "बाक़ी"
+      ]
+     },
+     {
+      "big_figure": "stock_items",
+      "fields": [
+       {
+        "key": "item",
+        "label": {
+         "en": "Item",
+         "hi": "सामान",
+         "mr": "माल"
+        },
+        "type": "text"
+       },
+       {
+        "key": "qty",
+        "label": {
+         "en": "Quantity",
+         "hi": "मात्रा",
+         "mr": "संख्या"
+        },
+        "max": 100000,
+        "min": 0,
+        "type": "number"
+       },
+       {
+        "key": "unit",
+        "label": {
+         "en": "Unit",
+         "hi": "इकाई",
+         "mr": "एकक"
+        },
+        "type": "text"
+       },
+       {
+        "key": "rate",
+        "label": {
+         "en": "Rate",
+         "hi": "रेट",
+         "mr": "दर"
+        },
+        "max": 1000000,
+        "min": 0,
+        "type": "money"
+       }
+      ],
+      "icon": "inventory_2",
+      "in_words": [
+       "aaya",
+       "aaye",
+       "aayi",
+       "mangaya",
+       "kharida",
+       "liya",
+       "aaya hai",
+       "received",
+       "in",
+       "आया",
+       "आए",
+       "आले",
+       "आला",
+       "मंगाया",
+       "खरीदा",
+       "घेतले"
+      ],
+      "items": [
+       "kapda",
+       "fabric",
+       "lining",
+       "button",
+       "dhaga",
+       "thread",
+       "zip",
+       "lace",
+       "कपड़ा",
+       "धागा",
+       "बटन",
+       "अस्तर"
+      ],
+      "key": "materials",
+      "kind": "quantity",
+      "low_stock": 5,
+      "out_words": [
+       "gaya",
+       "gaye",
+       "laga",
+       "lage",
+       "use",
+       "kharch",
+       "bika",
+       "biki",
+       "nikla",
+       "khatam",
+       "गया",
+       "लगा",
+       "लगे",
+       "बिका",
+       "खत्म",
+       "वापरले",
+       "संपले",
+       "गेले",
+       "becha",
+       "beche",
+       "bechi",
+       "bech diya",
+       "bech diye",
+       "sold",
+       "बेचा",
+       "बेचे",
+       "बेची",
+       "बेच दिया",
+       "विकले",
+       "विकली",
+       "विकला"
+      ],
+      "person_required": false,
+      "set_words": [
+       "bacha",
+       "bachi",
+       "bache",
+       "baki hai",
+       "remaining",
+       "left",
+       "बचा",
+       "बची",
+       "बचे",
+       "शिल्लक"
+      ],
+      "title": {
+       "en": "Materials",
+       "hi": "सामग्री",
+       "mr": "साहित्य"
+      },
+      "words": [
+       "material",
+       "materials",
+       "kapda",
+       "fabric",
+       "lining",
+       "सामग्री",
+       "कपड़ा",
+       "कापड"
+      ]
+     }
+    ],
+    "skills": [
+     "order_slip",
+     "delivery_reminder",
+     "ready_pickup",
+     "pay_reminder",
+     "explain",
+     "pro_reply",
+     "today_summary",
+     "to_english",
+     "to_mine",
+     "thank_you"
+    ],
+    "stock_out_on": "usage",
+    "stock_register": "materials",
+    "title": {
+     "en": "Tailor / boutique",
+     "hi": "दर्ज़ी / बुटीक",
+     "mr": "शिंपी / बुटीक"
+    },
+    "validation": {
+     "line_amount": [
+      0,
+      1000000
+     ],
+     "qty": [
+      0.01,
+      5000
+     ],
+     "rate": [
+      0,
+      100000
+     ]
+    },
+    "words": {
+     "customer": {
+      "en": "Customer",
+      "hi": "ग्राहक",
+      "mr": "ग्राहक"
+     },
+     "inventory": {
+      "en": "Materials",
+      "hi": "सामग्री",
+      "mr": "साहित्य"
+     },
+     "supplier": {
+      "en": "Fabric supplier",
+      "hi": "कपड़ा सप्लायर",
+      "mr": "कापड पुरवठादार"
+     }
+    }
+   },
+   "state": "Maharashtra",
+   "upi_id": ""
+  },
+  "cards": [
+   {
+    "big_figure": "people_count",
+    "caption": "ग्राहक",
+    "count": 0,
+    "fields": [
+     {
+      "key": "chest",
+      "label": {
+       "en": "Chest",
+       "hi": "छाती",
+       "mr": "छाती"
+      },
+      "max": 70,
+      "min": 20,
+      "type": "number",
+      "unit": "in",
+      "words": [
+       "chhati",
+       "chati",
+       "chhaati",
+       "chest",
+       "seena",
+       "छाती",
+       "सीना",
+       "bust",
+       "चेस्ट",
+       "बस्ट"
+      ]
+     },
+     {
+      "key": "waist",
+      "label": {
+       "en": "Waist",
+       "hi": "कमर",
+       "mr": "कंबर"
+      },
+      "max": 70,
+      "min": 18,
+      "type": "number",
+      "unit": "in",
+      "words": [
+       "kamar",
+       "kambar",
+       "waist",
+       "कमर",
+       "कंबर",
+       "वेस्ट"
+      ]
+     },
+     {
+      "key": "hip",
+      "label": {
+       "en": "Hip",
+       "hi": "हिप",
+       "mr": "हिप"
+      },
+      "max": 80,
+      "min": 20,
+      "type": "number",
+      "unit": "in",
+      "words": [
+       "hip",
+       "hips",
+       "seat",
+       "kulha",
+       "हिप",
+       "हिप्स",
+       "सीट",
+       "कूल्हा"
+      ]
+     },
+     {
+      "key": "shoulder",
+      "label": {
+       "en": "Shoulder",
+       "hi": "कंधा",
+       "mr": "खांदा"
+      },
+      "max": 30,
+      "min": 10,
+      "type": "number",
+      "unit": "in",
+      "words": [
+       "kandha",
+       "khanda",
+       "shoulder",
+       "कंधा",
+       "खांदा",
+       "tira",
+       "शोल्डर",
+       "तीरा"
+      ]
+     },
+     {
+      "key": "sleeve",
+      "label": {
+       "en": "Sleeve",
+       "hi": "बाँह",
+       "mr": "बाही"
+      },
+      "max": 36,
+      "min": 4,
+      "type": "number",
+      "unit": "in",
+      "words": [
+       "baah",
+       "bah",
+       "baanh",
+       "bahi",
+       "baahi",
+       "sleeve",
+       "aasteen",
+       "बाँह",
+       "बांह",
+       "बाही",
+       "आस्तीन",
+       "स्लीव"
+      ]
+     },
+     {
+      "key": "length",
+      "label": {
+       "en": "Length",
+       "hi": "लंबाई",
+       "mr": "लांबी"
+      },
+      "max": 70,
+      "min": 10,
+      "type": "number",
+      "unit": "in",
+      "words": [
+       "lambai",
+       "lamba",
+       "lambi",
+       "length",
+       "लंबाई",
+       "लांबी",
+       "उंची",
+       "लेंथ"
+      ]
+     },
+     {
+      "key": "neck",
+      "label": {
+       "en": "Neck",
+       "hi": "गला",
+       "mr": "गळा"
+      },
+      "max": 25,
+      "min": 4,
+      "type": "number",
+      "unit": "in",
+      "words": [
+       "gala",
+       "neck",
+       "गला",
+       "गळा",
+       "नेक"
+      ]
+     },
+     {
+      "key": "armhole",
+      "label": {
+       "en": "Armhole",
+       "hi": "आर्महोल",
+       "mr": "आर्महोल"
+      },
+      "max": 30,
+      "min": 10,
+      "type": "number",
+      "unit": "in",
+      "words": [
+       "armhole",
+       "mohri",
+       "मोहरी"
+      ]
+     }
+    ],
+    "figure": "0",
+    "icon": "straighten",
+    "key": "measurements",
+    "kind": "measure",
+    "settings": {},
+    "title": "नाप",
+    "tone": "neutral"
+   },
+   {
+    "big_figure": "pending_orders",
+    "caption": "बाकी ऑर्डर",
+    "count": 0,
+    "fields": [
+     {
+      "key": "item",
+      "label": {
+       "en": "Item",
+       "hi": "कपड़ा",
+       "mr": "कपडा"
+      },
+      "type": "text"
+     },
+     {
+      "key": "qty",
+      "label": {
+       "en": "Qty",
+       "hi": "संख्या",
+       "mr": "संख्या"
+      },
+      "max": 200,
+      "min": 1,
+      "type": "number"
+     },
+     {
+      "key": "price",
+      "label": {
+       "en": "Price",
+       "hi": "दाम",
+       "mr": "किंमत"
+      },
+      "max": 200000,
+      "min": 0,
+      "type": "money"
+     },
+     {
+      "key": "due",
+      "label": {
+       "en": "Delivery",
+       "hi": "डिलीवरी",
+       "mr": "डिलिव्हरी"
+      },
+      "type": "date"
+     },
+     {
+      "key": "status",
+      "label": {
+       "en": "Status",
+       "hi": "स्थिति",
+       "mr": "स्थिती"
+      },
+      "options": [
+       "pending",
+       "ready",
+       "delivered"
+      ],
+      "type": "enum"
+     }
+    ],
+    "figure": "0",
+    "icon": "receipt_long",
+    "key": "orders",
+    "kind": "order",
+    "settings": {},
+    "title": "ऑर्डर",
+    "tone": "neutral"
+   },
+   {
+    "big_figure": "balance_total",
+    "caption": "बाकी",
+    "count": 0,
+    "fields": [
+     {
+      "key": "amount",
+      "label": {
+       "en": "Amount",
+       "hi": "रकम",
+       "mr": "रक्कम"
+      },
+      "max": 1000000,
+      "min": 1,
+      "type": "money"
+     }
+    ],
+    "figure": "₹0",
+    "icon": "account_balance_wallet",
+    "key": "payments",
+    "kind": "ledger",
+    "settings": {},
+    "title": "भुगतान",
+    "tone": "owed"
+   },
+   {
+    "big_figure": "stock_items",
+    "caption": "सामान · 0 कम",
+    "count": 0,
+    "fields": [
+     {
+      "key": "item",
+      "label": {
+       "en": "Item",
+       "hi": "सामान",
+       "mr": "माल"
+      },
+      "type": "text"
+     },
+     {
+      "key": "qty",
+      "label": {
+       "en": "Quantity",
+       "hi": "मात्रा",
+       "mr": "संख्या"
+      },
+      "max": 100000,
+      "min": 0,
+      "type": "number"
+     },
+     {
+      "key": "unit",
+      "label": {
+       "en": "Unit",
+       "hi": "इकाई",
+       "mr": "एकक"
+      },
+      "type": "text"
+     },
+     {
+      "key": "rate",
+      "label": {
+       "en": "Rate",
+       "hi": "रेट",
+       "mr": "दर"
+      },
+      "max": 1000000,
+      "min": 0,
+      "type": "money"
+     }
+    ],
+    "figure": "0",
+    "icon": "inventory_2",
+    "key": "materials",
+    "kind": "quantity",
+    "settings": {},
+    "title": "सामग्री",
+    "tone": "neutral"
+   }
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "intelligence_keys": [
+   "earns",
+   "has_data",
+   "health",
+   "insights",
+   "kpis",
+   "summary",
+   "trend"
+  ],
+  "ledger": {
+   "payable": 0,
+   "payable_display": "₹0",
+   "payable_people": 0,
+   "receivable": 0,
+   "receivable_display": "₹0",
+   "receivable_people": 0
+  },
+  "quick_questions": [
+   {
+    "label": "आज की डिलीवरी",
+    "query": "aaj ki delivery kaun si hai"
+   },
+   {
+    "label": "बाकी ऑर्डर",
+    "query": "kitne order baaki hai"
+   },
+   {
+    "label": "किसका बाकी?",
+    "query": "kiska baaki hai"
+   }
+  ]
+ },
+ "operations_today": {
+  "items": []
+ }
+}

@@ -1,0 +1,937 @@
+{
+ "capabilities": {
+  "business_tab": {
+   "icon": "construction",
+   "key": "sites",
+   "label": {
+    "en": "Sites",
+    "hi": "साइट",
+    "mr": "साइट"
+   },
+   "title": "साइट"
+  },
+  "capabilities": {
+   "appointments": false,
+   "customer_credit": true,
+   "labour_attendance": true,
+   "milk_collection": false,
+   "orders_with_measurements": false,
+   "purchase_scan": true,
+   "quotation": true,
+   "sale_deducts_stock": false,
+   "sites": true,
+   "stock": true,
+   "supplier_payable": true
+  },
+  "default_doc": "client_bill",
+  "doc_kinds": [
+   "quotation",
+   "client_bill",
+   "labour_bill"
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "focus": true,
+  "people_roles": [
+   "client",
+   "supplier",
+   "worker"
+  ],
+  "persona": "contractor",
+  "rate_card": {},
+  "rate_chart": [],
+  "units": [
+   "L",
+   "bag",
+   "box",
+   "brass",
+   "dozen",
+   "g",
+   "kg",
+   "m",
+   "ml",
+   "pc",
+   "pkt",
+   "roll",
+   "ton",
+   "trip"
+  ],
+  "words": {
+   "customer": "क्लाइंट / पार्टी",
+   "inventory": "साइट का माल",
+   "supplier": "माल सप्लायर"
+  }
+ },
+ "home": {
+  "briefing": {
+   "lines": [],
+   "text": "आज के लिए कुछ खास नहीं."
+  },
+  "business": {
+   "briefing_time": "08:00",
+   "city": "Pune",
+   "district": "",
+   "languages": [
+    "hi",
+    "mr"
+   ],
+   "name": "Contractor Test",
+   "owner_name": "Ramesh",
+   "persona": "contractor",
+   "phone": "",
+   "profile": {
+    "business_tab": {
+     "icon": "construction",
+     "key": "sites",
+     "label": {
+      "en": "Sites",
+      "hi": "साइट",
+      "mr": "साइट"
+     }
+    },
+    "capabilities": {
+     "appointments": false,
+     "customer_credit": true,
+     "labour_attendance": true,
+     "milk_collection": false,
+     "orders_with_measurements": false,
+     "purchase_scan": true,
+     "quotation": true,
+     "sale_deducts_stock": false,
+     "sites": true,
+     "stock": true,
+     "supplier_payable": true
+    },
+    "catalog": [
+     {
+      "aliases": [
+       "sement",
+       "सीमेंट",
+       "सिमेंट",
+       "ultratech",
+       "acc cement",
+       "ambuja"
+      ],
+      "category": "material",
+      "name": "cement",
+      "unit": "bag"
+     },
+     {
+      "aliases": [
+       "sand",
+       "ret",
+       "रेत",
+       "वाळू",
+       "balu"
+      ],
+      "category": "material",
+      "name": "reti",
+      "unit": "brass"
+     },
+     {
+      "aliases": [
+       "saria",
+       "steel",
+       "tmt",
+       "सरिया",
+       "सळई",
+       "rod"
+      ],
+      "category": "material",
+      "name": "sariya",
+      "unit": "kg"
+     },
+     {
+      "aliases": [
+       "int",
+       "bricks",
+       "brick",
+       "ईंट",
+       "वीट",
+       "विटा"
+      ],
+      "category": "material",
+      "name": "eent",
+      "unit": "pc"
+     },
+     {
+      "aliases": [
+       "khadi",
+       "aggregate",
+       "गिट्टी",
+       "खडी"
+      ],
+      "category": "material",
+      "name": "gitti",
+      "unit": "brass"
+     },
+     {
+      "aliases": [
+       "tile",
+       "टाइल्स",
+       "फरशी"
+      ],
+      "category": "finishing",
+      "name": "tiles",
+      "unit": "box"
+     },
+     {
+      "aliases": [
+       "pvc pipe",
+       "पाइप"
+      ],
+      "category": "plumbing",
+      "name": "pipe",
+      "unit": "pc"
+     }
+    ],
+    "default_doc": "client_bill",
+    "default_wage": 600,
+    "doc_kinds": [
+     "quotation",
+     "client_bill",
+     "labour_bill"
+    ],
+    "examples": {
+     "en": [
+      "12 workers came today",
+      "cement 40 bags",
+      "diesel 1500 expense",
+      "Aaj Kothrud pe 12 mazdoor aaye, cement 10 bori laga",
+      "Is hafte ka labour bill",
+      "Patil ji ka quotation banao"
+     ],
+     "hi": [
+      "आज 12 मजदूर आए",
+      "सीमेंट 40 बोरी",
+      "डीजल 1500 खर्चा",
+      "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+      "40 बोरी सीमेंट साइट पे आया",
+      "इस हफ्ते का लेबर बिल",
+      "पाटिल जी का कोटेशन बनाओ"
+     ],
+     "mr": [
+      "आज 12 मजूर आले",
+      "सिमेंट 40 गोणी",
+      "डिझेल 1500 खर्च",
+      "आज कोथरूडला 12 मजूर आले, सिमेंट 10 गोणी लागले",
+      "या आठवड्याचे मजुरी बिल"
+     ]
+    },
+    "icon": "construction",
+    "insight_rules": [
+     "wages_due",
+     "site_material_low",
+     "collect",
+     "supplier_due",
+     "scheme"
+    ],
+    "modules": [
+     "expenses",
+     "credit",
+     "staff",
+     "site_management"
+    ],
+    "people_roles": [
+     "client",
+     "supplier",
+     "worker"
+    ],
+    "persona": "contractor",
+    "pinned": [
+     "labour_bill",
+     "material_order",
+     "site_summary",
+     "pro_reply",
+     "explain"
+    ],
+    "platform_version": 1,
+    "quick_questions": [
+     {
+      "label": {
+       "en": "Labour this week",
+       "hi": "इस हफ्ते मजदूर",
+       "mr": "या आठवड्यात मजूर"
+      },
+      "query": "is hafte kitne mazdoor aaye"
+     },
+     {
+      "label": {
+       "en": "Material left",
+       "hi": "कितना माल बचा",
+       "mr": "किती माल शिल्लक"
+      },
+      "query": "kitna maal bacha hai"
+     },
+     {
+      "label": {
+       "en": "Today's expenses",
+       "hi": "आज का खर्चा",
+       "mr": "आजचा खर्च"
+      },
+      "query": "aaj ka kharcha kitna"
+     },
+     {
+      "label": {
+       "en": "Client dues",
+       "hi": "क्लाइंट बाकी",
+       "mr": "क्लायंट बाकी"
+      },
+      "query": "kiska baaki hai"
+     }
+    ],
+    "registers": [
+     {
+      "absent_words": [
+       "nahi aaye",
+       "nahi aaya",
+       "nahi aayi",
+       "absent",
+       "chutti",
+       "nahin aayi",
+       "nahin aaya",
+       "नहीं आए",
+       "नहीं आया",
+       "नहीं आई",
+       "आली नाही",
+       "आला नाही",
+       "आले नाहीत",
+       "सुट्टी",
+       "छुट्टी",
+       "gairhazir",
+       "गैरहाजिर"
+      ],
+      "big_figure": "today_count",
+      "default_settings": {
+       "hours_per_day": 8,
+       "salary": 0,
+       "wage": 0,
+       "wage_type": ""
+      },
+      "fields": [
+       {
+        "key": "status",
+        "label": {
+         "en": "Status",
+         "hi": "हाज़िरी",
+         "mr": "हजेरी"
+        },
+        "options": [
+         "present",
+         "absent",
+         "half"
+        ],
+        "type": "enum"
+       },
+       {
+        "key": "count",
+        "label": {
+         "en": "Count",
+         "hi": "गिनती",
+         "mr": "संख्या"
+        },
+        "max": 500,
+        "min": 0,
+        "type": "number"
+       }
+      ],
+      "half_words": [
+       "aadha din",
+       "half day",
+       "aadhe din",
+       "आधा दिन",
+       "आधे दिन",
+       "अर्धा दिवस",
+       "half"
+      ],
+      "icon": "engineering",
+      "key": "labour",
+      "kind": "attendance",
+      "person_noun": {
+       "en": "worker",
+       "hi": "मजदूर",
+       "mr": "मजूर"
+      },
+      "person_required": false,
+      "present_words": [
+       "aaye",
+       "aaya",
+       "aayi",
+       "aaya tha",
+       "present",
+       "hazir",
+       "kaam pe",
+       "kaam par",
+       "kaam kiya",
+       "kaam kiye",
+       "came",
+       "worked",
+       "आए",
+       "आया",
+       "आई",
+       "आले",
+       "आला",
+       "आली",
+       "हाजिर",
+       "हजर",
+       "काम किया",
+       "काम केले"
+      ],
+      "title": {
+       "en": "Labour attendance",
+       "hi": "मजदूर हाज़िरी",
+       "mr": "मजूर हजेरी"
+      },
+      "words": [
+       "mazdoor",
+       "majdoor",
+       "labour",
+       "labor",
+       "worker",
+       "workers",
+       "labours",
+       "karigar",
+       "mistri",
+       "kamgar",
+       "kaamgar",
+       "मजदूर",
+       "मज़दूर",
+       "मजूर",
+       "कारीगर",
+       "कामगार",
+       "हाज़िरी",
+       "हजेरी",
+       "attendance"
+      ]
+     },
+     {
+      "big_figure": "stock_items",
+      "fields": [
+       {
+        "key": "item",
+        "label": {
+         "en": "Item",
+         "hi": "सामान",
+         "mr": "माल"
+        },
+        "type": "text"
+       },
+       {
+        "key": "qty",
+        "label": {
+         "en": "Quantity",
+         "hi": "मात्रा",
+         "mr": "संख्या"
+        },
+        "max": 100000,
+        "min": 0,
+        "type": "number"
+       },
+       {
+        "key": "unit",
+        "label": {
+         "en": "Unit",
+         "hi": "इकाई",
+         "mr": "एकक"
+        },
+        "type": "text"
+       },
+       {
+        "key": "rate",
+        "label": {
+         "en": "Rate",
+         "hi": "रेट",
+         "mr": "दर"
+        },
+        "max": 1000000,
+        "min": 0,
+        "type": "money"
+       }
+      ],
+      "icon": "construction",
+      "in_words": [
+       "aaya",
+       "aaye",
+       "aayi",
+       "mangaya",
+       "kharida",
+       "liya",
+       "aaya hai",
+       "received",
+       "in",
+       "आया",
+       "आए",
+       "आले",
+       "आला",
+       "मंगाया",
+       "खरीदा",
+       "घेतले"
+      ],
+      "items": [
+       "cement",
+       "sement",
+       "reti",
+       "ret",
+       "sand",
+       "gitti",
+       "khadi",
+       "sariya",
+       "saria",
+       "steel",
+       "eent",
+       "int",
+       "bricks",
+       "tiles",
+       "pipe",
+       "सीमेंट",
+       "रेत",
+       "वाळू",
+       "गिट्टी",
+       "सरिया",
+       "ईंट",
+       "विटा",
+       "खडी",
+       "टाइल्स"
+      ],
+      "key": "material",
+      "kind": "quantity",
+      "low_stock": 5,
+      "out_words": [
+       "gaya",
+       "gaye",
+       "laga",
+       "lage",
+       "use",
+       "kharch",
+       "bika",
+       "biki",
+       "nikla",
+       "khatam",
+       "गया",
+       "लगा",
+       "लगे",
+       "बिका",
+       "खत्म",
+       "वापरले",
+       "संपले",
+       "गेले",
+       "becha",
+       "beche",
+       "bechi",
+       "bech diya",
+       "bech diye",
+       "sold",
+       "बेचा",
+       "बेचे",
+       "बेची",
+       "बेच दिया",
+       "विकले",
+       "विकली",
+       "विकला"
+      ],
+      "person_required": false,
+      "set_words": [
+       "bacha",
+       "bachi",
+       "bache",
+       "baki hai",
+       "remaining",
+       "left",
+       "बचा",
+       "बची",
+       "बचे",
+       "शिल्लक"
+      ],
+      "title": {
+       "en": "Material",
+       "hi": "माल",
+       "mr": "साहित्य"
+      },
+      "words": [
+       "material",
+       "maal",
+       "सामान",
+       "माल",
+       "साहित्य"
+      ]
+     },
+     {
+      "big_figure": "today_total",
+      "fields": [
+       {
+        "key": "amount",
+        "label": {
+         "en": "Amount",
+         "hi": "रकम",
+         "mr": "रक्कम"
+        },
+        "max": 10000000,
+        "min": 1,
+        "type": "money"
+       },
+       {
+        "key": "note",
+        "label": {
+         "en": "Note",
+         "hi": "नोट",
+         "mr": "टीप"
+        },
+        "type": "text"
+       }
+      ],
+      "icon": "payments",
+      "key": "expenses",
+      "kind": "money",
+      "person_required": false,
+      "title": {
+       "en": "Expenses",
+       "hi": "खर्चा",
+       "mr": "खर्च"
+      },
+      "words": [
+       "kharcha",
+       "kharch",
+       "expense",
+       "diesel",
+       "chai pani",
+       "bhada",
+       "खर्चा",
+       "खर्च",
+       "भाडा"
+      ]
+     },
+     {
+      "big_figure": "balance_total",
+      "fields": [
+       {
+        "key": "amount",
+        "label": {
+         "en": "Amount",
+         "hi": "रकम",
+         "mr": "रक्कम"
+        },
+        "max": 1000000,
+        "min": 1,
+        "type": "money"
+       }
+      ],
+      "icon": "account_balance_wallet",
+      "key": "client_payments",
+      "kind": "ledger",
+      "person_noun": {
+       "en": "client",
+       "hi": "क्लाइंट",
+       "mr": "क्लायंट"
+      },
+      "person_required": true,
+      "title": {
+       "en": "Client payments",
+       "hi": "क्लाइंट भुगतान",
+       "mr": "क्लायंट पेमेंट"
+      },
+      "words": [
+       "udhaar",
+       "udhar",
+       "udhari",
+       "udhaari",
+       "credit",
+       "khata",
+       "khate",
+       "le gaya",
+       "le gayi",
+       "liya",
+       "liye",
+       "उधार",
+       "उधारी",
+       "उधारीत",
+       "खाते",
+       "ले गया",
+       "लिया",
+       "नेले",
+       "கடன்",
+       "అప్పు",
+       "ಸಾಲ",
+       "കടം",
+       "ধার",
+       "ধারে",
+       "ধাৰ",
+       "ઉધાર",
+       "ਉਧਾਰ",
+       "ଉଧାର",
+       "ادھار",
+       "baaki",
+       "baki",
+       "बाकी",
+       "बाक़ी"
+      ]
+     }
+    ],
+    "skills": [
+     "labour_bill",
+     "material_order",
+     "site_summary",
+     "pro_reply",
+     "explain",
+     "pay_reminder",
+     "make_bill",
+     "today_summary",
+     "to_english",
+     "to_mine"
+    ],
+    "stock_out_on": "usage",
+    "stock_register": "material",
+    "title": {
+     "en": "Construction contractor",
+     "hi": "ठेकेदार",
+     "mr": "कंत्राटदार"
+    },
+    "validation": {
+     "line_amount": [
+      0,
+      50000000
+     ],
+     "qty": [
+      0.01,
+      100000
+     ],
+     "rate": [
+      0,
+      1000000
+     ]
+    },
+    "words": {
+     "customer": {
+      "en": "Client",
+      "hi": "क्लाइंट / पार्टी",
+      "mr": "क्लायंट / पार्टी"
+     },
+     "inventory": {
+      "en": "Site material",
+      "hi": "साइट का माल",
+      "mr": "साइटवरील माल"
+     },
+     "supplier": {
+      "en": "Material supplier",
+      "hi": "माल सप्लायर",
+      "mr": "माल पुरवठादार"
+     }
+    }
+   },
+   "state": "Maharashtra",
+   "upi_id": ""
+  },
+  "cards": [
+   {
+    "big_figure": "today_count",
+    "caption": "आज",
+    "count": 0,
+    "fields": [
+     {
+      "key": "status",
+      "label": {
+       "en": "Status",
+       "hi": "हाज़िरी",
+       "mr": "हजेरी"
+      },
+      "options": [
+       "present",
+       "absent",
+       "half"
+      ],
+      "type": "enum"
+     },
+     {
+      "key": "count",
+      "label": {
+       "en": "Count",
+       "hi": "गिनती",
+       "mr": "संख्या"
+      },
+      "max": 500,
+      "min": 0,
+      "type": "number"
+     }
+    ],
+    "figure": "0",
+    "icon": "engineering",
+    "key": "labour",
+    "kind": "attendance",
+    "settings": {
+     "hours_per_day": 8,
+     "salary": 0,
+     "wage": 0,
+     "wage_type": ""
+    },
+    "title": "मजदूर हाज़िरी",
+    "tone": "neutral"
+   },
+   {
+    "big_figure": "stock_items",
+    "caption": "सामान · 0 कम",
+    "count": 0,
+    "fields": [
+     {
+      "key": "item",
+      "label": {
+       "en": "Item",
+       "hi": "सामान",
+       "mr": "माल"
+      },
+      "type": "text"
+     },
+     {
+      "key": "qty",
+      "label": {
+       "en": "Quantity",
+       "hi": "मात्रा",
+       "mr": "संख्या"
+      },
+      "max": 100000,
+      "min": 0,
+      "type": "number"
+     },
+     {
+      "key": "unit",
+      "label": {
+       "en": "Unit",
+       "hi": "इकाई",
+       "mr": "एकक"
+      },
+      "type": "text"
+     },
+     {
+      "key": "rate",
+      "label": {
+       "en": "Rate",
+       "hi": "रेट",
+       "mr": "दर"
+      },
+      "max": 1000000,
+      "min": 0,
+      "type": "money"
+     }
+    ],
+    "figure": "0",
+    "icon": "construction",
+    "key": "material",
+    "kind": "quantity",
+    "settings": {},
+    "title": "माल",
+    "tone": "neutral"
+   },
+   {
+    "big_figure": "today_total",
+    "caption": "आज",
+    "count": 0,
+    "fields": [
+     {
+      "key": "amount",
+      "label": {
+       "en": "Amount",
+       "hi": "रकम",
+       "mr": "रक्कम"
+      },
+      "max": 10000000,
+      "min": 1,
+      "type": "money"
+     },
+     {
+      "key": "note",
+      "label": {
+       "en": "Note",
+       "hi": "नोट",
+       "mr": "टीप"
+      },
+      "type": "text"
+     }
+    ],
+    "figure": "₹0",
+    "icon": "payments",
+    "key": "expenses",
+    "kind": "money",
+    "settings": {},
+    "title": "खर्चा",
+    "tone": "owed"
+   },
+   {
+    "big_figure": "balance_total",
+    "caption": "बाकी",
+    "count": 0,
+    "fields": [
+     {
+      "key": "amount",
+      "label": {
+       "en": "Amount",
+       "hi": "रकम",
+       "mr": "रक्कम"
+      },
+      "max": 1000000,
+      "min": 1,
+      "type": "money"
+     }
+    ],
+    "figure": "₹0",
+    "icon": "account_balance_wallet",
+    "key": "client_payments",
+    "kind": "ledger",
+    "settings": {},
+    "title": "क्लाइंट भुगतान",
+    "tone": "owed"
+   }
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "intelligence_keys": [
+   "earns",
+   "has_data",
+   "health",
+   "insights",
+   "kpis",
+   "summary",
+   "trend"
+  ],
+  "ledger": {
+   "payable": 0,
+   "payable_display": "₹0",
+   "payable_people": 0,
+   "receivable": 0,
+   "receivable_display": "₹0",
+   "receivable_people": 0
+  },
+  "quick_questions": [
+   {
+    "label": "इस हफ्ते मजदूर",
+    "query": "is hafte kitne mazdoor aaye"
+   },
+   {
+    "label": "कितना माल बचा",
+    "query": "kitna maal bacha hai"
+   },
+   {
+    "label": "आज का खर्चा",
+    "query": "aaj ka kharcha kitna"
+   },
+   {
+    "label": "क्लाइंट बाकी",
+    "query": "kiska baaki hai"
+   }
+  ]
+ },
+ "operations_today": {
+  "items": []
+ }
+}

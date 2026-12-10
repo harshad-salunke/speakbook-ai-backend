@@ -1,0 +1,97 @@
+{
+ "profile": {
+  "business": "Salon Test",
+  "languages": [
+   "hi",
+   "mr"
+  ],
+  "people": [],
+  "primary_language": "hi",
+  "registers": [
+   {
+    "fields": [
+     {
+      "key": "amount",
+      "label": "Amount",
+      "type": "money"
+     },
+     {
+      "key": "note",
+      "label": "Note",
+      "type": "text"
+     }
+    ],
+    "key": "sales",
+    "kind": "money",
+    "title": "सेवा"
+   },
+   {
+    "fields": [
+     {
+      "key": "amount",
+      "label": "Amount",
+      "type": "money"
+     }
+    ],
+    "key": "udhaar",
+    "kind": "ledger",
+    "title": "उधार"
+   },
+   {
+    "fields": [
+     {
+      "key": "amount",
+      "label": "Amount",
+      "type": "money"
+     },
+     {
+      "key": "note",
+      "label": "Note",
+      "type": "text"
+     }
+    ],
+    "key": "expenses",
+    "kind": "money",
+    "title": "खर्चा"
+   }
+  ],
+  "type": "salon"
+ },
+ "prompt_sections": [
+  "PROFILE",
+  "SKILLS",
+  "SCREEN",
+  "CONVERSATION SO FAR",
+  "LANGUAGE CODES",
+  "OWNER JUST SAID"
+ ],
+ "system_sha256": "4ff1142938cc35c1d335de4b447267cc7b17491879fc5066832a8248f9819ff2",
+ "tools": [
+  "add_entries",
+  "get_balance",
+  "pending_list",
+  "get_totals",
+  "make_bill",
+  "statement",
+  "undo_last",
+  "correct_last",
+  "update_profile",
+  "run_skill",
+  "text_task",
+  "react",
+  "business_insight",
+  "add_task",
+  "capabilities",
+  "ask_followup",
+  "answer",
+  "draft_document",
+  "edit_document",
+  "finalize_document",
+  "read_screen",
+  "galla",
+  "explain_scheme",
+  "schedule_reminder",
+  "match_payment",
+  "get_finance_summary"
+ ]
+}

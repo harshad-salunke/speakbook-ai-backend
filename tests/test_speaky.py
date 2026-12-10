@@ -303,7 +303,7 @@ async def test_not_understood_and_cancel_and_scope(client, auth):
     other = {"Authorization": "Bearer dev:00000000-0000-0000-0000-000000000001"}
     await onboard(client, other, business_type="kirana")
     r = await client.post("/v1/speaky/turn", json={"session_id": sid, "text": "ek kilo"}, headers=other)
-    assert r.status_code == 422  # another business's session: not found
+    assert r.status_code == 404  # another business's session: not found (rule 2; was 422 before U6)
     r = await client.post(f"/v1/speaky/{sid}/cancel", headers=auth)
     assert r.json()["session"]["outcome"] == "cancelled"
 
@@ -530,3 +530,87 @@ async def test_owner_language_follows_the_app_setting(client, auth):
     assert (await start(client, auth))["session"]["owner_lang"] == "mr"
     assert (await start(client, auth, owner_lang="xx"))["session"]["owner_lang"] == "mr"
     assert (await start(client, auth, owner_lang="hi_latn"))["session"]["owner_lang"] == "hi"
+
+
+async def test_history_keeps_line_before_reply_on_equal_timestamps(client, auth):
+    """A customer line and Speaky's reply saved in the same instant come back in that order."""
+    from datetime import datetime
+
+    from app.core.clock import IST
+    from app.db import session_scope
+    from app.models import Business, SpeakySession, SpeakyTurn
+    from app.services import speaky, turnctx
+
+    await onboard(client, auth, business_type="kirana")
+    sid = (await start(client, auth))["session"]["id"]
+    async with session_scope() as db:
+        sess = await db.get(SpeakySession, sid)
+        biz = await db.get(Business, sess.business_id)
+        for i in range(10):  # each pair shares one instant, saved in either order
+            at = datetime(2026, 12, 10, 9, i, tzinfo=IST)
+            rows = [SpeakyTurn(business_id=biz.id, session_id=sid, speaker="customer", text_original=f"line {i}",
+                               created_at=at),
+                    SpeakyTurn(business_id=biz.id, session_id=sid, speaker="ai", text_customer_lang=f"reply {i}",
+                               created_at=at)]
+            for r in (rows if i % 2 else rows[::-1]):
+                db.add(r)
+                await db.flush()
+        await db.commit()
+        c = await turnctx.load(db, biz, "u", None, turnctx.scratch_session())
+        past = await speaky.history(c, sess, limit=4)
+    assert past == [{"who": "customer", "said": "line 8"}, {"who": "assistant", "said": "reply 8"},
+                    {"who": "customer", "said": "line 9"}, {"who": "assistant", "said": "reply 9"}]
+
+
+@pytest.mark.parametrize("persona,mode", [("kirana", "retail_counter"), ("tailor", "retail_counter"),
+                                          ("contractor", "interpreter"), ("dairy", "interpreter")])
+async def test_speaky_mode_per_business_type(client, auth, persona, mode):
+    """D41: Speaky is there for every type; contractor and dairy get interpreter mode."""
+    await onboard(client, auth, business_type=persona)
+    assert (await client.get("/v1/config", headers=auth)).json()["speaky"]["mode"] == mode
+
+
+async def test_interpreter_relays_both_ways_without_a_basket(client, auth):
+    """Contractor + a worker who speaks another language: no catalog, no basket, no bill; without AI
+    the words pass through unchanged (nothing invented)."""
+    await onboard(client, auth, business_type="contractor")
+    sid = (await start(client, auth))["session"]["id"]
+    out = await say(client, auth, sid, "kal main nahi aa paunga, 2 kilo cement chahiye", lang="hi")
+    assert out["state"] == "INTERPRETING" and out["next_mic"] == "owner"
+    assert out["owner_note"] == "kal main nahi aa paunga, 2 kilo cement chahiye"
+    assert out["basket"]["lines"] == [] and not out["owner_question"]
+    out = await say(client, auth, sid, "theek hai, parso aana", speaker="owner", lang="hi")
+    assert out["state"] == "INTERPRETING" and out["next_mic"] == "customer"
+    assert any("theek hai, parso aana" in sp["text"] for sp in out["speak"] if sp["to"] != "owner")
+
+
+async def test_tailor_intake_quotes_asks_and_saves_an_order_on_approval(client, auth):
+    """Tailor intake (no AI): garment → rate-card quote + the measurements still needed; when complete,
+    the owner approves → a pending order + measurements (no bill)."""
+    await onboard(client, auth, business_type="tailor", languages=["en"])
+    r = await client.put("/v1/speaky/settings", json={"mode": "tailor_intake"}, headers=auth)  # the owner's choice
+    assert r.status_code == 200, r.text
+    assert (await client.get("/v1/config", headers=auth)).json()["speaky"]["mode"] == "tailor_intake"
+    sid = (await start(client, auth))["session"]["id"]
+    out = await say(client, auth, sid, "mujhe kuch silwana hai", lang="hi")
+    assert out["state"] == "INTAKE" and out["ai"]["customer_text"]  # asks which garment
+    out = await say(client, auth, sid, "ek shirt silwani hai, chest 38", lang="hi")
+    text = out["ai"]["customer_text"]
+    assert "450" in text and out["state"] == "INTAKE" and out["basket"]["lines"] == []
+    out = await say(client, auth, sid, "length 28, Friday tak chahiye", lang="hi")
+    assert out["state"] == "INTAKE_READY" and out["next_mic"] == "owner" and "shirt" in out["owner_note"]
+    r = await client.post(f"/v1/speaky/{sid}/approve", json={}, headers=auth)
+    assert r.status_code == 200, r.text
+    assert r.json()["order"]["garment"] == "shirt" and r.json()["order"]["measurements"] == {"chest": 38.0,
+                                                                                            "length": 28.0}
+    docs = (await client.get("/v1/documents", headers=auth)).json()["documents"]
+    assert docs == []  # an order, not a bill
+
+
+async def test_speaky_settings_do_not_hide_the_type_mode(client, auth):
+    """Saving any Speaky setting keeps the type's default mode (a contractor stays interpreter)."""
+    await onboard(client, auth, business_type="contractor")
+    await client.put("/v1/speaky/settings", json={"pause_ms": 2000}, headers=auth)
+    assert (await client.get("/v1/config", headers=auth)).json()["speaky"]["mode"] == "interpreter"
+    r = await client.put("/v1/speaky/settings", json={"mode": "shopkeeper"}, headers=auth)
+    assert r.status_code == 422

@@ -11,9 +11,10 @@ from urllib.parse import quote
 from sqlalchemy import delete, select
 
 from app.models import Document, Entry, Person, Register, Sheet
-from app.services import calc, documents, inventory, sheets, store
+from app.services import calc, documents, inventory, pdf_words, sheets, store
 from app.services.calc import IST
-from app.services.messages import (ALL_WORD, NEW_WORD, base_lang, join_options, period_label, say, word)
+from app.services.messages import (ALL_WORD, NEW_WORD, join_options, period_label, say, word)
+from app.services.pdf_words import pdf_lang
 from app.services.numbers import fmt_money, fmt_num
 from app.services.personas import money_register, title_in
 from app.services.rules import Draft, RegSpec
@@ -32,6 +33,10 @@ ACTION_LABELS = {
 LEDGER_FLOW_LABELS = {
     "credit": {"hi": "उधार", "mr": "उधारी", "en": "Credit"},
     "paid": {"hi": "पैसे मिले", "mr": "पैसे मिळाले", "en": "Paid"},
+    # money given to a worker ahead of wages (U4): the labour bill takes it off his pay
+    "advance": {"hi": "एडवांस (मजदूरी से कटेगा)", "mr": "उचल (मजुरीतून कापली जाईल)", "en": "Advance (off wages)"},
+    # money paid to a supplier lowers what we owe him (it is not credit he took)
+    "supplier_paid": {"hi": "सप्लायर को दिए", "mr": "सप्लायरला दिले", "en": "Paid to supplier"},
 }
 STATUS_LABELS = {
     "present": {"hi": "आए", "mr": "हजर", "en": "present"},
@@ -39,7 +44,24 @@ STATUS_LABELS = {
     "half": {"hi": "आधा दिन", "mr": "अर्धा दिवस", "en": "half day"},
 }
 HALF_DAYS = {"hi": "आधे दिन", "mr": "अर्धे दिवस", "en": "half days"}
+# Statement / labour-bill PDF columns; the 7 PDF languages via pdf_words (owner decision 2026-12-11).
+PDF_HEAD = {
+    "date": {"hi": "तारीख", "mr": "तारीख", "en": "Date"}, "litres": {"hi": "लीटर", "mr": "लिटर", "en": "Litres"},
+    "fat": {"hi": "फैट", "mr": "फॅट", "en": "Fat"}, "amount": {"hi": "रकम", "mr": "रक्कम", "en": "Amount"},
+    "details": {"hi": "विवरण", "mr": "तपशील", "en": "Details"}, "balance": {"hi": "बाकी", "mr": "बाकी", "en": "Balance"},
+    "days": {"hi": "दिन", "mr": "दिवस", "en": "Days"}, "rate": {"hi": "रेट", "mr": "दर", "en": "Rate"},
+    "full_days": {"hi": "पूरे दिन", "mr": "पूर्ण दिवस", "en": "Full days"},
+    "half_days": {"hi": "आधे दिन", "mr": "अर्धे दिवस", "en": "half days"},
+}
+pdf_words.merge(PDF_HEAD, "h")
+
+
+def _heads(lang: str, *keys: str) -> list[str]:
+    return [word(PDF_HEAD[k], lang) for k in keys]
 BAAKI = {"hi": "बाकी", "mr": "बाकी", "en": "due"}
+ADVANCE_WORD = {"hi": "एडवांस", "mr": "उचल", "en": "advance"}
+DUE_BY = {"hi": "{date} तक", "mr": "{date} पर्यंत", "en": "by {date}"}
+pdf_words.merge({"advance": ADVANCE_WORD}, "w")
 
 
 def action(c: C, aid: str, **kw) -> dict:
@@ -133,8 +155,16 @@ def readback_line(c: C, item: dict) -> dict:
         value = ("+" if item["delta"] > 0 else "−") + fmt_money(abs(item["delta"]))
         tone = "owed" if item["delta"] > 0 else "received"
         # Say the direction, not the register name: "Sunita · पैसे मिले ₹200", never "· उधार" for a repayment.
-        flow = word(LEDGER_FLOW_LABELS["credit" if item["delta"] > 0 else "paid"], c.lang)
+        key = "credit" if item["delta"] > 0 else "paid"
+        if item["delta"] > 0 and v.get("note") == "worker_advance":
+            key = "advance"
+        elif item["delta"] > 0 and (v.get("note") == "supplier_payment" or any(
+                p.role == "supplier" and p.name == who for p in c.people)):
+            key = "supplier_paid"
+        flow = word(LEDGER_FLOW_LABELS[key], c.lang)
         label = f"{who} · {flow}" if who else flow
+        if v.get("due") and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(v["due"])):  # C12: promised back by
+            label += " · " + word(DUE_BY, c.lang).format(date=datetime.strptime(v["due"], "%Y-%m-%d").strftime("%d %b"))
     elif reg.kind == "money":
         value = fmt_money(item["amount"])
         tone = "owed" if reg.key == "expenses" else "received"
@@ -180,6 +210,7 @@ async def propose_entries(c: C, items: list[dict], spoken_check: bool = False) -
     """Read back money / measurement entries and wait for haan / ho / yes; save the rest."""
     from app.services import finale_voice
     finale_voice.apply_rate_chart(c, items)  # dairy: rate from the fat chart
+    finale_voice.feed_to_farmer(c, c.extra.get("said") or "", items)  # dairy: feed given = deduction
     lines = [readback_line(c, it) for it in items]
     if not needs_confirm(items, c):
         return await save_entries(c, items)
@@ -197,6 +228,12 @@ async def propose_entries(c: C, items: list[dict], spoken_check: bool = False) -
 
 async def save_entries(c: C, items: list[dict]) -> Out:
     batch = store.new_batch()
+    from datetime import timedelta
+
+    from app.services import rules
+
+    # "Ramesh kal aaya tha": yesterday's work is dated yesterday (same time of day), never today.
+    when = calc.now_ist() - timedelta(days=1) if rules.said_yesterday(c.extra.get("said") or "") else calc.now_ist()
     saved: list[Entry] = []
     touched: set[str] = set()
     for it in items:
@@ -210,7 +247,11 @@ async def save_entries(c: C, items: list[dict]) -> Out:
             person = await store.get_or_create_person(c.db, c.biz, it["person"], c.people, trusted_alias=chat)
             touched.add(person.id)
         values = {**(it.get("values") or {}), "batch": batch}
-        e = Entry(business_id=c.biz.id, register_id=reg.id, person_id=person.id if person else None,
+        site_id = await store.own_site_id(c.db, c.biz.id, values.get("site_id"))
+        if values.get("site_id") and not site_id:
+            values = {k: v for k, v in values.items() if k not in ("site_id", "site")}  # not this business's site
+        e = Entry(business_id=c.biz.id, register_id=reg.id, person_id=person.id if person else None, site_id=site_id,
+                  occurred_at=when,
                   values_json=values, amount=float(it.get("amount") or 0), delta=float(it.get("delta") or 0),
                   source=c.source, confidence=float(it.get("confidence") or 1.0), created_by=c.user_id)
         c.db.add(e)
@@ -240,6 +281,14 @@ async def save_entries(c: C, items: list[dict]) -> Out:
             card["tone"] = "owed" if bal.value > 0 else "received"
     entries_json = [store.entry_json(e, c.reg_models.get(e.register_id), c.person_by_id(e.person_id)) for e in saved]
     extra_actions = []
+    owed = {e.person_id: None for e in saved if e.person_id and float(e.delta or 0) > 0}
+    if owed and any(p.credit_limit for p in c.people if p.id in owed):  # C12: past his udhaar limit?
+        from app.services import finale_voice
+        for pid in owed:
+            owed[pid] = calc.balance([store.as_dict(e) for e in await store.entries(c.db, c.biz.id, person_id=pid)]).value
+        note = await finale_voice.credit_limit_note(c, owed)
+        if note:
+            card["lines"] = [*card.get("lines", []), note]
     if any(c.reg_by_id(it["register_id"]) and c.reg_by_id(it["register_id"]).kind == "quantity" for it in items):
         from app.services import finale_voice
         note = await finale_voice.negative_stock_note(c, items)
@@ -262,6 +311,23 @@ async def undo_last(c: C) -> Out:
                                "amount": e.amount, "delta": e.delta, "values": e.values_json}) for e in victims]
     return Out("undo", output_mode="card", speak_text=say("undone", c.lang),
                card={"title": say("undone", c.lang), "lines": lines, "tone": "alert"}, chime=True)
+
+
+async def correct_last(c: C, old: float, new: float) -> Out:
+    """'Galat, 300 nahi 350': change the number in the last entry (U4), with a read-back."""
+    from app.services import ledger
+
+    e = await store.correct_last(c.db, c.biz, old, new)
+    if e is None:
+        text = say("cannot_correct", c.lang, old=fmt_num(old))
+        return Out("correct", speak_text=text, card={"title": text, "tone": "neutral"}, ok=False)
+    reg = c.reg_by_id(e.register_id)
+    if reg and reg.kind == "quantity":
+        await ledger.sync(c)
+    line = readback_line(c, {"register_id": e.register_id, "person": (c.person_by_id(e.person_id) or Person(name="")).name,
+                             "amount": e.amount, "delta": e.delta, "values": e.values_json})
+    text = say("corrected", c.lang, old=fmt_num(old), new=fmt_num(new))
+    return Out("correct", speak_text=text, card={"title": text, "lines": [line]}, chime=True)
 
 
 # ── questions ─────────────────────────────────────────────────────────────────────────────
@@ -349,6 +415,16 @@ async def totals(c: C, reg: RegSpec, period: str, month: int | None = None) -> O
     rows = [store.as_dict(e) for e in await store.entries(c.db, c.biz.id, [reg.id], start=start, end=end)]
     plabel = period_label("month" if month else period or "today", c.lang)
     if reg.kind == "collection":
+        # "aaj subah kitna doodh aaya": only that shift (the register's own morning / evening words)
+        from app.services.rules import has_phrase
+
+        said = " ".join((c.extra.get("said") or "").lower().split())
+        shift = ("evening" if has_phrase(said, reg.spec.get("evening_words", []))
+                 else "morning" if has_phrase(said, reg.spec.get("morning_words", [])) else "")
+        if shift:
+            rows = [r for r in rows if (r["values"].get("shift") or "morning") == shift]
+            plabel += " · " + word({"morning": {"hi": "सुबह", "mr": "सकाळ", "en": "morning"},
+                                    "evening": {"hi": "शाम", "mr": "संध्याकाळ", "en": "evening"}}[shift], c.lang)
         litres = calc.total(rows, "litres")
         amt = calc.total(rows)
         value = f"{fmt_num(litres.value)} L · {fmt_money(amt.value)}"
@@ -498,7 +574,7 @@ async def make_document(c: C, doc_type: str, person: Person | None, period: str,
     c.db.add(doc)
     await c.db.flush()
     biz = {"name": c.biz.name, "city": c.biz.city, "state": c.biz.state, "phone": c.biz.phone, "upi_id": c.biz.upi_id}
-    html = documents.render_html(doc_type, base_lang(c.lang), c.rtl, biz, person.name if person else "", period,
+    html = documents.render_html(doc_type, pdf_lang(c.lang), c.rtl, biz, person.name if person else "", period,
                                  headers, rows, gross, paid, due, formula, number=number)
     doc.storage_path = await documents.store(doc.id, html)
     await c.db.commit()
@@ -627,7 +703,7 @@ async def make_bill(c: C, person_name: str | None, is_context: bool, items: list
             # Walk-in customer: paid at the counter.
             return await settle_bill(c, {"items": lines, "total": gross, "person": None, "walk_in": True},
                                      on_credit=False)
-    headers, rows = documents.bill_table(lines, base_lang(c.lang))
+    headers, rows = documents.bill_table(lines, pdf_lang(c.lang))
     doc = await make_document(c, "slip" if orders else "bill", person, "", headers, rows, gross, paid, res.value,
                               f"{res.working} = {fmt_num(gross)}", {"items": lines, "gross": gross, "paid": paid,
                                                                    "on_credit": res.value > 0,
@@ -729,14 +805,15 @@ async def statement(c: C, person_name: str | None, is_context: bool, period: str
     dicts = [store.as_dict(e) for e in rows]
     plabel = start.strftime("%b %Y") if (period == "month" or month) else period_label(period or "all", c.lang)
     colls = [d for d, e in zip(dicts, rows) if (c.reg_by_id(e.register_id) or RegSpec("", "", "", {})).kind == "collection"]
-    lang = base_lang(c.lang)
+    lang = pdf_lang(c.lang)
     if colls:
-        pays = [d for d, e in zip(dicts, rows) if (c.reg_by_id(e.register_id) or RegSpec("", "", "", {})).kind == "ledger"]
-        res = calc.milk_statement(colls, pays)
+        ledger_rows = [d for d, e in zip(dicts, rows) if (c.reg_by_id(e.register_id) or RegSpec("", "", "", {})).kind == "ledger"]
+        pays = [d for d in ledger_rows if not d["values"].get("deduction")]
+        feed = [d for d in ledger_rows if d["values"].get("deduction")]
+        res = calc.milk_statement(colls, pays, feed)
         days = [l for l in res.lines if "date" in l]
         summ = res.lines[-1]
-        headers = {"hi": ["तारीख", "लीटर", "फैट", "रकम"], "mr": ["तारीख", "लिटर", "फॅट", "रक्कम"],
-                   "en": ["Date", "Litres", "Fat", "Amount"]}[lang]
+        headers = _heads(lang, "date", "litres", "fat", "amount")
         table = [[d["date"], fmt_num(d["litres"]), fmt_num(d["fat"]) if d["fat"] else "-", fmt_money(d["amount"])]
                  for d in days]
         due = res.value
@@ -744,8 +821,7 @@ async def statement(c: C, person_name: str | None, is_context: bool, period: str
                                   f"{res.working} = {fmt_num(due)} · {fmt_num(summ['litres'])} L", {"days": days})
         return doc_out(c, "statement", doc, person, say("statement_ready", c.lang, name=person.name, amount=fmt_money(due)))
     # Ledger statement with running balance.
-    headers = {"hi": ["तारीख", "विवरण", "रकम", "बाकी"], "mr": ["तारीख", "तपशील", "रक्कम", "बाकी"],
-               "en": ["Date", "Details", "Amount", "Balance"]}[lang]
+    headers = _heads(lang, "date", "details", "amount", "balance")
     running = 0.0
     if period not in ("", "all"):
         before = await store.entries(c.db, c.biz.id, person_id=person.id, end=start)
@@ -757,7 +833,12 @@ async def statement(c: C, person_name: str | None, is_context: bool, period: str
             continue
         running += d["delta"]
         reg = c.reg_by_id(e.register_id)
-        note = (e.values_json or {}).get("note") or (c.title(reg) if reg else "")
+        v = e.values_json or {}
+        note = v.get("note") or (c.title(reg) if reg else "")
+        if v.get("delivery") and v.get("litres"):  # a dairy buyer's milk: "2 L × ₹60"
+            note = f"{fmt_num(float(v['litres']))} L × {fmt_money(float(v.get('rate') or 0))}"
+        elif v.get("deduction") == "feed":
+            note = f"{v.get('item') or 'feed'}"
         table.append([d["occurred_at"].astimezone(IST).strftime("%d %b"), note,
                       ("+" if d["delta"] > 0 else "−") + fmt_money(abs(d["delta"])), fmt_money(running)])
     formula = f"{fmt_num(opening)} → {fmt_num(running)}" if opening else ""
@@ -802,29 +883,45 @@ async def labour_bill(c: C, person_name: str | None, is_context: bool, period: s
     res = calc.labour_wage(rows, float(rate), rate_type, float(settings.get("hours_per_day") or 8),
                            half_label=word(HALF_DAYS, c.lang))
     await c.db.commit()
+    value, working, adv = res.value, res.working, 0.0
+    if person is not None:  # his outstanding advance comes off the wages (never below 0; the rest stays)
+        from app.services import docflow
+
+        adv = min(await docflow.outstanding(c, person.id), res.value)
+        if adv:
+            value = round(res.value - adv, 2)
+            working = f"{res.working} − {fmt_money(adv)} {word(ADVANCE_WORD, c.lang)}"
     who = person.name if person else word(ALL_WORD, c.lang)
     c.session["pending"] = {"type": "labour_pdf", "slot": "pdf", "person": person.name if person else None,
                             "everyone": person is None, "period": period or "month", "month": month,
-                            "value": res.value, "working": res.working, "detail": res.lines[0]}
-    q = say("make_pdf_q", c.lang, working=res.working, amount=fmt_money(res.value))
+                            "value": value, "working": working, "detail": res.lines[0], "advance": adv}
+    q = say("make_pdf_q", c.lang, working=working, amount=fmt_money(value))
     return followup(c, "labour_calc", q, [word(ACTION_LABELS["confirm"], c.lang), word(ACTION_LABELS["cancel"], c.lang)],
-                    card={"title": who, "value": fmt_money(res.value), "working": res.working, "tone": "owed"})
+                    card={"title": who, "value": fmt_money(value), "working": working, "tone": "owed"})
 
 
 async def labour_pdf(c: C, p: dict) -> Out:
     person = store.match_people(p["person"], c.people)[0] if p.get("person") else None
     start, _ = _range(p.get("period") or "month", p.get("month"))
     d = p["detail"]
-    lang = base_lang(c.lang)
-    headers = {"hi": ["विवरण", "दिन", "रेट", "रकम"], "mr": ["तपशील", "दिवस", "दर", "रक्कम"],
-               "en": ["Details", "Days", "Rate", "Amount"]}[lang]
-    rows = [[word({"hi": "पूरे दिन", "mr": "पूर्ण दिवस", "en": "Full days"}, c.lang), fmt_num(d["full_days"]),
+    lang = pdf_lang(c.lang)
+    headers = _heads(lang, "details", "days", "rate", "amount")
+    rows = [[word(PDF_HEAD["full_days"], lang), fmt_num(d["full_days"]),
              fmt_money(d["day_rate"]), fmt_money(d["full_days"] * d["day_rate"])]]
     if d["half_days"]:
-        rows.append([word(HALF_DAYS, c.lang), fmt_num(d["half_days"]), fmt_money(d["day_rate"] / 2),
+        rows.append([word(PDF_HEAD["half_days"], lang), fmt_num(d["half_days"]), fmt_money(d["day_rate"] / 2),
                      fmt_money(d["half_days"] * d["day_rate"] / 2)])
-    doc = await make_document(c, "labour_bill", person, start.strftime("%b %Y"), headers, rows, p["value"], 0.0,
-                              p["value"], f"{p['working']} = {fmt_money(p['value'])}", {"detail": d})
+    adv = float(p.get("advance") or 0)
+    if adv:
+        rows.append([word(ADVANCE_WORD, lang), "", "", "− " + fmt_money(adv)])
+    doc = await make_document(c, "labour_bill", person, start.strftime("%b %Y"), headers, rows,
+                              round(p["value"] + adv, 2), 0.0, p["value"], f"{p['working']} = {fmt_money(p['value'])}",
+                              {"detail": d, "advance": adv})
+    if adv and person is not None:
+        from app.services import docflow
+
+        docflow.settle_advances(c, [(person.id, adv)], "")
+        await c.db.commit()
     c.session["pending"] = None
     return doc_out(c, "labour_bill", doc, person, say("bill_ready", c.lang, amount=fmt_money(p["value"])))
 

@@ -18,7 +18,15 @@ from datetime import date, datetime, timedelta
 from app.services import calc
 from app.services.calc import IST
 from app.services.numbers import fmt_money, fmt_num
-from app.services.personas import t, title_in
+from app.services.personas import t
+
+
+def title_in(d, lang: str) -> str:
+    """KPI / insight text in the owner's language: written hi / mr / en, else the reviewed language pack
+    (config.text_in, D44), so a Tamil owner reads Tamil KPI names, not English."""
+    from app.services.config import text_in
+
+    return text_in(d, lang)[0]
 
 PERIODS = {"week": 7, "month": 30, "quarter": 90}
 SEVERITY_ORDER = {"critical": 0, "warning": 1, "opportunity": 2, "good": 3, "info": 4}

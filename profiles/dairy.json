@@ -9,10 +9,12 @@
   "business_tab": {"key": "milk", "icon": "water_drop", "label": {"en": "Milk", "hi": "दूध", "mr": "दूध"}},
   "words": {
     "customer": {"en": "Buyer", "hi": "ग्राहक", "mr": "ग्राहक"},
-    "farmer": {"en": "Farmer", "hi": "किसान", "mr": "शेतकरी"},
+    "farmer": {"en": "Farmer", "hi": "किसान", "mr": "शेतकरी"}, "people_tab": {"en": "Farmers", "hi": "किसान", "mr": "शेतकरी"},
     "supplier": {"en": "Feed supplier", "hi": "चारा सप्लायर", "mr": "पशुखाद्य पुरवठादार"},
     "inventory": {"en": "Cattle feed", "hi": "पशु आहार", "mr": "पशुखाद्य"}
   },
+  "home": ["shop", "trade", "books", "khata_split"],
+  "speaky_mode": "interpreter",
   "people_roles": ["farmer", "customer", "supplier"],
   "doc_kinds": ["farmer_statement", "buyer_bill"],
   "default_doc": "farmer_statement",

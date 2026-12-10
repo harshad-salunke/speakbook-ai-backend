@@ -12,6 +12,7 @@
     "supplier": {"en": "Supplier", "hi": "सप्लायर", "mr": "पुरवठादार"},
     "inventory": {"en": "Shop items", "hi": "दुकान का सामान", "mr": "दुकानाचा माल"}
   },
+  "planner": {"extra_tools": ["labour_bill", "quote_to_bill"], "why": "Kirana baseline kept byte-identical (rule 7, PLAN U3); remove only with an impact assessment and the Kirana eval"},
   "people_roles": ["customer", "supplier"],
   "doc_kinds": ["sale_bill"],
   "default_doc": "sale_bill",

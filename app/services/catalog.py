@@ -159,6 +159,27 @@ MODULES: dict[str, dict] = {
                   "registers": ["milk", "maid"], "workflows": []},
 }
 
+# Capability flags a module turns on (PLAN U1). A business type's preset already sets the flags of its
+# essential modules (profiles/<type>.json or derived from registers), so these count only for a module
+# the owner enables on top: a tailor who also sells cloth gets `stock` with no code change.
+MODULE_CAPABILITIES: dict[str, list[str]] = {
+    "credit": ["customer_credit", "supplier_payable"],
+    "inventory": ["stock", "purchase_scan"],
+    "purchasing": ["purchase_scan"],
+    "appointments": ["appointments"],
+    "staff": ["labour_attendance"],
+    "tailoring": ["orders_with_measurements"],
+    "site_management": ["sites", "labour_attendance"],
+    "milk_collection": ["milk_collection"],
+}
+
+
+def module_capabilities(persona: str, active: list[str]) -> dict[str, bool]:
+    """Flags from the modules a business has beyond its type's essential set."""
+    essential = set(business_type(persona)["essential"])
+    return {flag: True for m in active if m not in essential for flag in MODULE_CAPABILITIES.get(m, [])}
+
+
 # ── Business types: which modules are essential (on by default) and which may be suggested ─
 BUSINESS_TYPES: dict[str, dict] = {
     "kirana": {"essential": ["customers", "credit", "sales", "expenses", "inventory", "purchasing", "expiry_tracking"],
@@ -173,6 +194,8 @@ BUSINESS_TYPES: dict[str, dict] = {
     "dairy": {"essential": ["credit", "milk_collection"], "optional": ["customers", "expenses"]},
     "tuition": {"essential": ["credit", "expenses", "classes"], "optional": ["customers"]},
     "household": {"essential": ["household", "expenses"], "optional": []},
+    "restaurant": {"essential": ["credit", "sales", "expenses", "inventory", "purchasing"],
+                   "optional": ["customers", "staff"]},
     "custom": {"essential": ["customers", "credit", "sales", "expenses"], "optional": ["inventory", "staff", "appointments"]},
 }
 
@@ -220,6 +243,12 @@ INSIGHT_LENSES: dict[str, dict] = {
                    "worker_days": t("Maid days worked", "बाई के दिन", "बाईचे दिवस")},
         "income": False,
     },
+    "restaurant": {
+        "headline": ["money_in", "money_out", "net", "payable"],
+        "labels": {"money_in": t("Sales", "बिक्री", "विक्री"),
+                   "money_out": t("Kitchen and other costs", "रसोई और दूसरे खर्च", "स्वयंपाकघर व इतर खर्च"),
+                   "low_stock": t("Kitchen stock running low", "कम रसोई का सामान", "कमी स्वयंपाकघरातील माल")},
+    },
     "custom": {"headline": ["money_in", "money_out", "receivable", "net"]},
 }
 
@@ -240,6 +269,19 @@ MODULE_SIGNALS: dict[str, list[str]] = {
     "expenses": ["kharcha", "expense", "खर्चा", "खर्च"],
     "customers": ["customer", "grahak", "ग्राहक"],
 }
+
+
+# The module that makes a business "one of" a type, for anything matched by type (schemes, PLAN U1 K11):
+# a kirana that turns on tailoring is also a tailor. Types without one (kirana, medical, custom) match by
+# their own type only, because their modules are shared by many types.
+SIGNATURE_MODULE: dict[str, str] = {"tailor": "tailoring", "contractor": "site_management", "dairy": "milk_collection",
+                                    "salon": "appointments", "tuition": "classes", "household": "household"}
+
+
+def matches_types(persona: str, modules: list[str], types: list[str] | None) -> bool:
+    """Does a business (its type and active modules) belong to any of `types`?"""
+    types = list(types or [])
+    return persona in types or any(SIGNATURE_MODULE.get(ty) in modules for ty in types if ty in SIGNATURE_MODULE)
 
 
 def business_type(persona: str) -> dict:

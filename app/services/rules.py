@@ -54,6 +54,9 @@ _CHAT_FILLER = {"ji", "jee", "sir", "madam", "bhai", "bhaiya", "dost", "yaar", "
                 "well", "fine", "i", "am", "im", "i'm", "main", "mai", "hoon", "hu", "badhiya", "sahi", "bahut",
                 "जी", "भाई", "आप", "आपको", "भी", "और", "सब", "सबको", "मैं", "हूँ", "बढ़िया", "बहुत", "please", "pls",
                 "its", "it's", "is", "the", "my", "me", "your", "for", "everything", "all", "everyone", "okay", "ok"}
+CORRECTION_RX = re.compile(r"(\d+(?:\.\d+)?)\s*(?:nahi|nahin|nhi|नहीं|नही|nako|नको|ki jagah|ke badle|की जगह|के बदले|ऐवजी)"
+                           r"\s*,?\s*(?:balki\s+|बल्कि\s+)?(\d+(?:\.\d+)?)")
+CORRECTION_NOT_RX = re.compile(r"\bnot\s+(\d+(?:\.\d+)?)\s*,?\s*(?:but\s+|it\s+is\s+|it's\s+)?(\d+(?:\.\d+)?)")
 UNDO_PHRASES = ["galat ho gaya", "galat hua", "wapas karo", "wapas lo", "undo", "cancel last", "pichla hata",
                 "last entry hata", "hata do pichli", "गलत हो गया", "वापस करो", "पिछला हटा", "चूक झाली", "मागे घे",
                 "रद्द कर", "remove last", "delete last"]
@@ -63,6 +66,14 @@ PAID_WORDS = {"advance", "एडवांस", "ॲडव्हान्स", "j
 RATE_WORDS = {"rate", "bhav", "dar", "रेट", "भाव", "दर", "rs/", "per", "price", "prices", "mrp", "daam", "dam",
               "keemat", "kimat", "kimmat", "दाम", "कीमत", "किंमत", "मूल्य", "cost", "selling"}
 RATE_AFTER = {"each", "per", "rs/", "prati", "pratyek", "प्रति", "har", "ek"}  # "10 each", "10 per packet"
+# A price followed by one of these is the TOTAL paid for the quantity, not a per-unit rate:
+# "10 kilo cheeni 400 mein" = ₹400 (was 10 × 400 = ₹4,000). "30 rupaye kilo" / "400 each" stay per unit.
+TOTAL_AFTER = {"mein", "me", "mai", "में", "मे", "madhe", "madhye", "मध्ये", "मधे", "la", "ला", "total", "kul", "कुल",
+               "एकूण", "ekun", "for"}
+TOTAL_BEFORE = {"total", "kul", "कुल", "एकूण", "ekun", "for"}
+# "aa gaya" = arrived: stock IN, although "gaya" alone is an out word ("10 kilo cheeni aa gaya" was −10).
+ARRIVED_WORDS = ["aa gaya", "aa gaye", "aa gayi", "aa gai", "aa chuka", "aa chuke", "आ गया", "आ गए", "आ गई", "आ गयी",
+                 "आ चुका", "आला आहे", "आले आहे"]
 QTY_WORDS = {"quantity", "qty", "quantities", "nag", "नग", "मात्रा", "sankhya", "संख्या", "count"}
 # Words that describe stock but are never the item's name ("inventory of biscuit with price 10").
 STOCK_HINTS = {"inventory", "inventry", "stock", "maal", "माल", "स्टॉक", "इन्वेंटरी", "item", "items", "product",
@@ -133,6 +144,7 @@ class Intent:
     items: list[dict] = field(default_factory=list)
     paid: float = 0.0
     amount: float | None = None
+    value: float | None = None  # "correct": the new number (amount = the old one)
     options: list[str] = field(default_factory=list)
     text: str = ""
     confidence: float = 1.0
@@ -235,8 +247,14 @@ class PersonHit:
     index: int = -1
 
 
+PLACE_MARKERS = {"pe", "par", "पर", "पे", "वर", "site", "साइट"}
+
+
 def find_person(toks: list[Tok], vocab: Vocab, known: list[str], allow_unknown: bool = True) -> PersonHit:
     words = [t.text for t in toks]
+
+    def is_place(i: int) -> bool:  # "Kothrud pe 8 mazdoor": a site, never a worker's name
+        return i + 1 < len(words) and words[i + 1] in PLACE_MARKERS
     for i, w in enumerate(words):
         if w in CONTEXT_PRONOUNS:
             nxt = words[i + 1] if i + 1 < len(words) else ""
@@ -244,7 +262,7 @@ def find_person(toks: list[Tok], vocab: Vocab, known: list[str], allow_unknown: 
     # Known people first (also catches multi-word names "Ramesh Patil").
     best: tuple[float, int, int] | None = None
     for i, t in enumerate(toks):
-        if t.is_num:
+        if t.is_num or is_place(i):
             continue
         base, _ = _strip_dev_suffix(t.text)
         for k in known:
@@ -259,7 +277,7 @@ def find_person(toks: list[Tok], vocab: Vocab, known: list[str], allow_unknown: 
         return PersonHit(None)
     # Unknown name: a non-vocab word followed by a case marker, or carrying a Devanagari suffix.
     for i, t in enumerate(toks):
-        if t.is_num or vocab.is_vocab(t.text) or len(t.text) < 2 or t.text in (",", ":", "।"):
+        if t.is_num or vocab.is_vocab(t.text) or len(t.text) < 2 or t.text in (",", ":", "।") or is_place(i):
             continue
         base, suf = _strip_dev_suffix(t.text)
         if suf and not vocab.is_vocab(base):
@@ -269,7 +287,7 @@ def find_person(toks: list[Tok], vocab: Vocab, known: list[str], allow_unknown: 
             return PersonHit(_display(t.text, t), False, marker, i)
     # Otherwise the first non-vocab word at the start of the clause ("Ramesh 250 udhaar").
     for i, t in enumerate(toks[:3]):
-        if t.is_num or t.text in (",", ":", "।"):
+        if t.is_num or t.text in (",", ":", "।") or is_place(i):
             continue
         if not vocab.is_vocab(t.text) and len(t.text) >= 2 and not t.text.isdigit():
             return PersonHit(_display(t.text, t), False, "", i)
@@ -349,7 +367,9 @@ def check_range(reg: RegSpec, key: str, value: float) -> dict | None:
 
 
 # ── main entry point ──────────────────────────────────────────────────────────────────────
-def parse(text: str, regs: list[RegSpec], known_people: list[str], persona: str = "") -> list[Intent]:
+def parse(text: str, regs: list[RegSpec], known_people: list[str], labour_bills: bool = True) -> list[Intent]:
+    """labour_bills: the business can bill labour (capability `labour_attendance`); a bill request
+    with no items then means a labour bill when there is an attendance register."""
     norm = _norm(text)
     if not norm:
         return [Intent("empty", confidence=0.0)]
@@ -358,6 +378,10 @@ def parse(text: str, regs: list[RegSpec], known_people: list[str], persona: str 
     words = {t.text for t in toks if not t.is_num}
     period, month = detect_period(norm)
 
+    m = CORRECTION_RX.search(norm) or CORRECTION_NOT_RX.search(norm)
+    if m:  # "galat, 300 nahi 350": the last entry's number was misheard
+        return [Intent("correct", amount=float(m.group(1)), value=float(m.group(2)))]
+
     if has_phrase(norm, UNDO_PHRASES):
         return [Intent("undo")]
 
@@ -365,14 +389,14 @@ def parse(text: str, regs: list[RegSpec], known_people: list[str], persona: str 
         return [_profile_update(text, norm)]
 
     if words & BILL_WORDS or (words & STATEMENT_WORDS and not _is_question(toks, norm)):
-        return [_bill(text, toks, regs, vocab, known_people, persona, period, month)]
+        return [_bill(text, toks, regs, vocab, known_people, labour_bills, period, month)]
 
     if _is_question(toks, norm):
         return [_question(norm, toks, regs, vocab, known_people, period, month)]
 
     intents = []
     for clause in _clauses(toks, regs):
-        it = _entry_clause(clause, regs, vocab, known_people, persona)
+        it = _entry_clause(clause, regs, vocab, known_people)
         if it:
             intents.append(it)
     intents = _merge_measure_clauses(intents)
@@ -451,7 +475,7 @@ def _merge_measure_clauses(intents: list[Intent]) -> list[Intent]:
 
 
 # ── entries ───────────────────────────────────────────────────────────────────────────────
-def _entry_clause(toks: list[Tok], regs: list[RegSpec], vocab: Vocab, known: list[str], persona: str) -> Intent | None:
+def _entry_clause(toks: list[Tok], regs: list[RegSpec], vocab: Vocab, known: list[str]) -> Intent | None:
     toks = [t for t in toks if t.text not in (",", ":", "।")]
     if not toks:
         return None
@@ -539,10 +563,42 @@ def _entry_clause(toks: list[Tok], regs: list[RegSpec], vocab: Vocab, known: lis
     return None
 
 
+REPAY_WORDS = ["chukaya", "chukaye", "chuka diya", "lautaya", "lautaye", "wapas kiya", "wapas kiye", "jama kiya",
+               "jama kiye", "bhar diya", "चुकाया", "चुकाए", "लौटाया", "लौटाए", "वापस किए", "जमा किए", "जमा किया",
+               "परत केले", "फेडले", "जमा केले", "repaid", "paid back"]
+GAVE_WORDS = ["diye", "diya", "di", "दिए", "दिया", "दी", "दिले", "दिली", "gave", "lent"]
+
+
+def said_yesterday(text: str) -> bool:
+    """'Ramesh kal aaya tha', 'काल 12 मजूर आले', 'yesterday': the entry belongs to yesterday.
+    Hindi 'kal' is also 'tomorrow', so it needs a past-tense marker (tha / the / thi)."""
+    low = " ".join((text or "").lower().split())
+    if re.search(r"(?<!\w)(yesterday|काल)(?!\w)", low):
+        return True
+    return bool(re.search(r"(?<!\w)(kal|कल)(?!\w)", low) and re.search(r"(?<!\w)(tha|the|thi|था|थे|थी)(?!\w)", low))
+
+
+def ambiguous_credit(text: str) -> bool:
+    """'Ramesh ne 500 rupaye udhaar diye': a giver, a credit word and a giving verb, no repay word.
+    Lent to us, or took on credit? The direction cannot be told: ask (both paths use this)."""
+    low = " ".join((text or "").lower().split())
+    giver = bool(re.search(r"(?<!\w)(ne|ने|se|से|kadun|कडून)(?!\w)", low))
+    return giver and has_phrase(low, P.CREDIT_WORDS) and has_phrase(low, GAVE_WORDS) and not has_phrase(low, REPAY_WORDS)
+
+
 def _money_flow(text: str, marker: str) -> str:
     if marker in ("ko", "को", "ला") and has_phrase(text, ["diye", "diya", "di", "दिए", "दिया", "दिले", "दिली",
                                                          "bheje", "paid", "advance"]):
         return "out"
+    giver = marker in ("ne", "ने", "se", "से", "kadun", "कडून")
+    if has_phrase(text, P.CREDIT_WORDS) and has_phrase(text, REPAY_WORDS):
+        return "in"  # "Ramesh ne udhaar chukaya / lautaya / jama kiya": credit paid back
+    if giver and has_phrase(text, P.MONEY_IN_WORDS) and not has_phrase(text, P.CREDIT_WORDS):
+        return "in"  # the person GAVE: "Priya ne 500 advance diye" is an advance paid to us, not by us
+    if giver and has_phrase(text, P.CREDIT_WORDS) and has_phrase(text, GAVE_WORDS):
+        # "Ramesh ne 500 udhaar diye": he lent us, or he took credit? Never guess money direction:
+        # an empty flow asks with two choices (credit / money received). Money-direction rule, U4.
+        return ""
     if has_phrase(text, P.MONEY_OUT_WORDS):
         return "out"
     if has_phrase(text, P.CREDIT_WORDS):
@@ -571,7 +627,7 @@ def _quantity(reg, toks, text, words, vocab, person, hit) -> Intent | None:
             elif run:
                 break
         item = " ".join(run) if run else (reg.spec.get("items") or [""])[0] if reg.spec.get("daily") else None
-    unit, qty, rate = "", None, None
+    unit, qty, rate, total = "", None, None, None
 
     def before(i: int) -> set[str]:
         # the two words before a number, skipping fillers: "price is 10", "quantity of 50"
@@ -590,6 +646,8 @@ def _quantity(reg, toks, text, words, vocab, person, hit) -> Intent | None:
         if prev & QTY_WORDS and not prev & RATE_WORDS:
             qty = t.num
             unit = UNIT_WORDS.get(nxt, unit)
+        elif qty is not None and not prev & RATE_WORDS and (nxt in TOTAL_AFTER or prev & TOTAL_BEFORE):
+            total = t.num  # "20 bag 8000 mein": the whole amount paid
         elif t.money or prev & RATE_WORDS or nxt in RATE_AFTER - {"ek"}:
             rate = t.num
         elif qty is None:
@@ -603,15 +661,20 @@ def _quantity(reg, toks, text, words, vocab, person, hit) -> Intent | None:
         unit = (reg.settings or {}).get("unit") or reg.spec.get("default_settings", {}).get("unit", "")
     sign = 1
     is_set = has_phrase(text, reg.spec.get("set_words", []))
-    if not is_set and has_phrase(text, reg.spec.get("out_words", [])) and not has_phrase(text, reg.spec.get("in_words", [])):
+    if not is_set and has_phrase(text, reg.spec.get("out_words", [])) and not has_phrase(text, reg.spec.get("in_words", [])) \
+            and not has_phrase(text, ARRIVED_WORDS):
         sign = -1
     values = {"item": item or "", "qty": sign * qty, "unit": unit}
     if is_set:
         values["set"] = True
         values["qty"] = qty
+    amount = 0.0
+    if total is not None and rate is None:
+        values["rate"] = round(total / qty, 2) if qty else total
+        d = Draft(reg, None, round(total, 2), 0.0, values, check_range(reg, "qty", qty))
+        return Intent("entries", drafts=[d], confidence=0.9 if item else 0.65)
     rate = rate or (reg.settings or {}).get("prices", {}).get((item or "").lower()) or (
         (reg.settings or {}).get("rate") if reg.spec.get("daily") else None)
-    amount = 0.0
     if rate:
         values["rate"] = rate
         amount = round(qty * rate, 2)
@@ -642,7 +705,15 @@ def _attendance(reg, toks, text, words, person, hit) -> Intent | None:
     return Intent("entries", person=person, person_is_context=hit.is_context, drafts=[d])
 
 
+MILK_OUT_WORDS = ["deliver", "delivery", "deliver kiya", "becha", "beche", "bheja", "bheje", "डिलीवरी", "डिलिव्हरी",
+                  "बेचा", "बेचे", "भेजा", "विकले", "पाठवले"]
+
+
 def _collection(reg, toks, text, person, hit) -> Intent | None:
+    # Milk going TO someone ("Ramesh ko 2 litre deliver kiya") is a sale or delivery, never a collection
+    # FROM them: booking it here would turn what a buyer owes into what we owe (money direction, U4).
+    if hit.marker in ("ko", "को", "ला") or has_phrase(text, MILK_OUT_WORDS):
+        return None
     litres, fat = None, None
     for i, t in enumerate(toks):
         if not t.is_num:
@@ -750,7 +821,7 @@ def _question(norm, toks, regs, vocab, known, period, month) -> Intent:
 
 
 # ── bills and statements ──────────────────────────────────────────────────────────────────
-def _bill(text, toks, regs, vocab, known, persona, period, month) -> Intent:
+def _bill(text, toks, regs, vocab, known, labour_bills, period, month) -> Intent:
     hit = find_person([t for t in toks if t.text not in BILL_WORDS | STATEMENT_WORDS], vocab, known)
     norm = _norm(text)
     if set(t.text for t in toks) & STATEMENT_WORDS and not set(t.text for t in toks) & BILL_WORDS:
@@ -774,7 +845,7 @@ def _bill(text, toks, regs, vocab, known, persona, period, month) -> Intent:
         else:
             seg.append(t)
     has_labour = any(r.kind == "attendance" for r in regs)
-    if not items and has_labour and persona in ("contractor", ""):
+    if not items and has_labour and labour_bills:
         return Intent("labour_bill", person=hit.name, person_is_context=hit.is_context, period=period or "month",
                       month=month)
     if not items:

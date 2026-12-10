@@ -26,7 +26,7 @@ from app.core.config import get_settings
 from app.models import Entry, Purchase, PurchaseLine, Scan
 from app.services import calc, documents, gemini, ledger, profiles, store
 from app.services.numbers import fmt_money, fmt_num
-from app.services.sheets import SheetError
+from app.services.sheets import NotFound, SheetError
 from app.services.turnctx import C
 
 log = logging.getLogger("speakbook")
@@ -243,7 +243,7 @@ async def confirm_purchase(c: C, body: dict) -> dict:
     if body.get("scan_id"):
         scan = await c.db.get(Scan, body["scan_id"])
         if scan is None or scan.business_id != c.biz.id:
-            raise SheetError("Scan not found")
+            raise NotFound("Scan not found")
     image_hash = scan.image_hash if scan else str(body.get("image_hash") or "")
     site = None
     if profiles.can(c.biz, "sites"):
@@ -333,7 +333,7 @@ async def confirm_purchase(c: C, body: dict) -> dict:
 async def undo_purchase(c: C, purchase_id: str) -> dict:
     p = await c.db.get(Purchase, purchase_id)
     if p is None or p.business_id != c.biz.id:
-        raise SheetError("Purchase not found")
+        raise NotFound("Purchase not found")
     if p.status != "confirmed":
         return {"undone": 0}
     now = now_ist()

@@ -79,7 +79,10 @@ async def add_entries(body: EntriesIn, user: CurrentUser = Depends(get_current_u
                 continue
         person = await store.get_or_create_person(db, biz, e.person, c.people) if e.person else None
         values = {**e.values, "batch": batch, **({"client_id": e.client_id} if e.client_id else {})}
-        row = Entry(business_id=biz.id, register_id=reg.id, person_id=person.id if person else None,
+        site_id = await store.own_site_id(db, biz.id, values.get("site_id"))
+        if values.get("site_id") and not site_id:
+            values = {k: v for k, v in values.items() if k not in ("site_id", "site")}
+        row = Entry(business_id=biz.id, register_id=reg.id, person_id=person.id if person else None, site_id=site_id,
                     values_json=values, amount=e.amount, delta=e.delta, source=e.source, created_by=user.id,
                     occurred_at=e.occurred_at or now_ist())
         db.add(row)
@@ -200,7 +203,8 @@ async def person_page(person_id: str, user: CurrentUser = Depends(get_current_us
     reminder = say("reply_reminder", rlang, greeting=pack(rlang.split("_")[0]).reply_greeting,
                    name=p.name.split()[0], amount=fmt_money(bal.value)) if bal.value > 0 else ""
     return {"person": {"id": p.id, "name": p.name, "phone": p.phone, "whatsapp": p.whatsapp,
-                       "preferred_language": p.preferred_language, "aliases": p.aliases, "notes": p.notes},
+                       "preferred_language": p.preferred_language, "aliases": p.aliases, "notes": p.notes,
+                       "credit_limit": p.credit_limit},
             "balance": bal.value, "balance_text": fmt_money(abs(bal.value)), "working": bal.working,
             "timeline": timeline, "reminder_text": reminder,
             "reminder_actions": tools.send_actions(c, p, reminder) if reminder else []}
@@ -213,6 +217,8 @@ class PersonPatch(BaseModel):
     preferred_language: str | None = None
     aliases: list[str] | None = None
     notes: str | None = None
+    role: str | None = None  # contact type: customer | supplier | client | worker | farmer | buyer
+    credit_limit: float | None = Field(None, ge=0)  # 0 removes the limit
 
 
 @router.put("/people/{person_id}")
@@ -221,11 +227,15 @@ async def update_person(person_id: str, body: PersonPatch, biz: Business = Depen
     p = await db.get(Person, person_id)
     if p is None or p.business_id != biz.id:
         raise HTTPException(404, "Person not found")
+    from app.services.config import PERSON_ROLES
+
+    if body.role is not None and body.role not in PERSON_ROLES:
+        raise HTTPException(422, "Unknown role")
     for k, v in body.model_dump(exclude_none=True).items():
-        setattr(p, k, v)
+        setattr(p, k, (v or None) if k == "credit_limit" else v)
     await db.commit()
     return {"id": p.id, "name": p.name, "phone": p.phone, "whatsapp": p.whatsapp,
-            "preferred_language": p.preferred_language}
+            "preferred_language": p.preferred_language, "role": p.role or "", "credit_limit": p.credit_limit}
 
 
 # ── calc ──────────────────────────────────────────────────────────────────────────────────

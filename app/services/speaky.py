@@ -29,7 +29,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import case, delete, select
 
 from app.core.clock import now_ist
 from app.core.config import get_settings
@@ -38,8 +38,8 @@ from app.services import calc, docflow, documents, gemini, ledger, numbers, prof
 from app.services import speaky_lang as L
 from app.services.lang import NO_WORDS, PACKS, YES_WORDS
 from app.services.messages import base_lang
-from app.services.numbers import fmt_num
-from app.services.sheets import SheetError
+from app.services.numbers import fmt_money, fmt_num
+from app.services.sheets import NotFound, SheetError
 from app.services.turnctx import C
 
 settings = get_settings()
@@ -58,6 +58,7 @@ DEFAULT_SETTINGS = {
     "greeting_chime": True,
     "customer_languages": [],  # [] = from the business's state
     "pause_ms": 2000,
+    "mode": None,  # None = the type's default (preset speaky_mode); else retail_counter | interpreter | tailor_intake
     "hands_free": True,
     "sounds": True,
 }
@@ -112,6 +113,9 @@ def clean_settings(patch: dict) -> dict:
             v = [str(x) for x in (v or []) if str(x) in PACKS][:5]
         elif k == "shop_timing":
             v = str(v or "")[:80]
+        elif k == "mode":
+            if v not in (None, *SPEAKY_MODES):
+                raise SheetError("Mode must be retail_counter, interpreter or tailor_intake")
         else:
             v = bool(v)
         out[k] = v
@@ -456,7 +460,11 @@ async def history(c: C, sess: SpeakySession, limit: int = HISTORY_TURNS) -> list
     answers. Lines only — never stock figures or owner questions' internal data."""
     rows = (await c.db.execute(select(SpeakyTurn).where(SpeakyTurn.session_id == sess.id,
                                                         SpeakyTurn.business_id == c.biz.id)
-                               .order_by(SpeakyTurn.created_at.desc()).limit(limit))).scalars().all()
+                               # A line and Speaky's reply to it are saved in the same request and can share a
+                               # timestamp: on a tie the reply comes after the line (it was flaky before).
+                               .order_by(SpeakyTurn.created_at.desc(),
+                                         case((SpeakyTurn.speaker == "ai", 1), else_=0).desc())
+                               .limit(limit))).scalars().all()
     out = []
     for r in reversed(rows):
         if r.speaker == "ai":
@@ -1236,12 +1244,123 @@ async def turn_audio(c: C, sess: SpeakySession, speaker: str, wav: bytes, latenc
                                                                    "ears_brain": int((time.monotonic() - t0) * 1000)})
 
 
+SPEAKY_MODES = ("retail_counter", "interpreter", "tailor_intake")
+LOWER_GARMENTS = {"pant", "pants", "trouser", "salwar", "pyjama", "jeans", "skirt", "lehenga", "सलवार", "पैंट"}
+
+
+def _intake_parse(c: C, text: str, it: dict) -> dict:
+    """Garment (order items + rate card), measurements (MEASURE_FIELDS words + number) and delivery day
+    from what the customer said; only what was said is kept (numbers as said)."""
+    from app.services import profiles
+    from app.services.finale_voice import _due_from
+    from app.services.personas import MEASURE_FIELDS
+
+    low = " ".join(text.lower().split())
+    orders = next(iter(c.kinds("order")), None)
+    garments = [g.lower() for g in ((orders.spec.get("items") if orders else None) or [])] + \
+        list(profiles.rate_card(c.biz).keys())
+    for g in garments:
+        if re.search(rf"(?<![\wऀ-ॿ]){re.escape(g)}(?![\wऀ-ॿ])", low):
+            it["garment"] = profiles.garment_key(c.biz, g)
+            break
+    meas = dict(it.get("measurements") or {})
+    for f in MEASURE_FIELDS:
+        for w in f["words"]:
+            m = re.search(rf"(?<![\wऀ-ॿ]){re.escape(w)}\s*[:\-]?\s*(\d+(?:\.\d+)?)", low)
+            if m:
+                meas[f["key"]] = float(m.group(1))
+                break
+    it["measurements"] = meas
+    due = _due_from(text)
+    if due:
+        it["due"] = due
+    return it
+
+
+def _intake_needed(garment: str) -> list[str]:
+    return ["waist", "length"] if garment in LOWER_GARMENTS else ["chest", "length"]
+
+
+def _field_labels(keys: list[str], lang: str) -> str:
+    """Measurement names in the customer's language (built-in hi / mr / en, else the language pack)."""
+    from app.services.config import text_in
+    from app.services.personas import MEASURE_FIELDS
+
+    by = {f["key"]: f["label"] for f in MEASURE_FIELDS}
+    return ", ".join(text_in(by[k], lang)[0] for k in keys if k in by)
+
+
+def _intake(c: C, sess: SpeakySession, speaker: str, text: str, h: Heard, reply: Reply) -> None:
+    """Tailor intake (PLAN U4): the customer describes the garment; Speaky quotes the rate card and asks
+    for the measurements it lacks; the owner's words are relayed. Ends ready for the owner's approval
+    (a draft order + measurements, never a bill)."""
+    from app.services import profiles
+
+    if speaker == "owner":
+        _interpret(sess, speaker, text, h, reply)
+        reply.state = "INTAKE"
+        return
+    ctx = _ctx(sess)
+    it = _intake_parse(c, text, dict(ctx.get("intake") or {}))
+    garment = it.get("garment")
+    reply.state, reply.next_mic = "INTAKE", "customer"
+    if not garment:
+        reply.customer.append(("intake_which", {}))
+    else:
+        orders = next(iter(c.kinds("order")), None)
+        price = profiles.rate_card(c.biz, ((orders.settings if orders else {}) or {}).get("rates")).get(garment)
+        if price and not it.get("quoted"):
+            reply.customer.append(("intake_quote", {"garment": garment, "price": float(price)}))
+            it["quoted"], it["price"] = True, float(price)
+        missing = [k for k in _intake_needed(garment) if k not in it["measurements"]]
+        if missing:
+            reply.customer.append(("intake_need", {"fields": _field_labels(missing, sess.customer_lang or "hi")}))
+        else:
+            reply.customer.append(("intake_done", {"garment": garment}))
+            sizes = ", ".join(f"{k} {fmt_num(v)}" for k, v in it["measurements"].items())
+            reply.owner_note = " · ".join(x for x in (garment, sizes, it.get("due", ""),
+                                                      fmt_money(it["price"]) if it.get("price") else "") if x)
+            reply.state, reply.next_mic, it["ready"] = "INTAKE_READY", "owner", True
+    ctx["intake"] = it
+    _set_ctx(sess, ctx)
+
+
+def speaky_mode(biz: Business) -> str:
+    """Speaky's mode (D41, PLAN U4): the owner's choice in Speaky settings, else the type's default
+    (preset `speaky_mode`: interpreter for contractor and dairy), else retail_counter (today's counter,
+    Kirana and tailor unchanged). tailor_intake is chosen by the owner."""
+    from app.services import profiles
+
+    mode = shop_settings(biz).get("mode") or profiles.of_persona_speaky_mode(biz.persona) or "retail_counter"
+    return mode if mode in SPEAKY_MODES else "retail_counter"
+
+
+def _interpret(sess: SpeakySession, speaker: str, text: str, h: Heard, reply: Reply) -> None:
+    """Interpreter mode: the other person's words reach the owner in the owner's language; the owner's
+    reply reaches them in theirs. Numbers only as said (the same guard as every relay)."""
+    reply.state = "INTERPRETING"
+    if speaker == "owner":
+        if h.relay:
+            reply.customer_free.append((h.relay, text))
+        elif text:
+            reply.customer.append(("owner_says", {"text": text}))
+        reply.next_mic = "customer"
+    else:
+        reply.owner_note = h.meaning or text  # without AI: their own words, never a guess
+        reply.next_mic = "owner"
+
+
 async def _core(c: C, sess: SpeakySession, speaker: str, text: str, detected: str, h: Heard, items: list[dict],
                 t0: float, latency: dict | None) -> dict:
     reply = Reply()
     reply.thinking.append(think("t_listen", sess.owner_lang, "listen"))
     ctx = _ctx(sess)
-    if speaker == "owner":
+    mode = speaky_mode(c.biz)
+    if mode == "interpreter":
+        _interpret(sess, speaker, text, h, reply)
+    elif mode == "tailor_intake":
+        _intake(c, sess, speaker, text, h, reply)
+    elif speaker == "owner":
         if ctx.get("pending"):
             reply = await owner_answer(c, sess, items, text=text, h=h)
             reply.thinking.insert(0, think("t_listen", sess.owner_lang, "listen"))
@@ -1357,7 +1476,7 @@ async def open_session(c: C, mode: str = "app", person_id: str | None = None,
 async def get_session(c: C, session_id: str) -> SpeakySession:
     sess = await c.db.get(SpeakySession, session_id)
     if sess is None or sess.business_id != c.biz.id:
-        raise SheetError("Session not found")
+        raise NotFound("Session not found")
     return sess
 
 
@@ -1393,9 +1512,11 @@ async def approve(c: C, sess: SpeakySession, payment: str = "") -> dict:
     if sess.document_id:
         doc = await docflow.get(c, sess.document_id)
         return {"document": docflow.doc_json(c, doc), "already": True}
+    ctx = _ctx(sess)
+    if speaky_mode(c.biz) == "tailor_intake":
+        return await _approve_intake(c, sess, ctx)
     if not sess.basket_json:
         raise SheetError("The basket is empty")
-    ctx = _ctx(sess)
     split = ctx.get("split") or {}
     payment = payment or ("split" if split.get("mode") == "split" and split.get("accepted") is not False
                           else "credit" if split.get("mode") == "credit" else "cash")
@@ -1442,6 +1563,41 @@ async def approve(c: C, sess: SpeakySession, payment: str = "") -> dict:
             "due": dj["due"] if payment in ("credit", "split") else 0.0,
             "speak": [{"to": "customer", "lang": cl, "text": L.say("thanks", cl), "phrase_key": "thanks"}],
             "upi_id": c.biz.upi_id or "", "session": session_json(sess)}
+
+
+async def _approve_intake(c: C, sess: SpeakySession, ctx: dict) -> dict:
+    """Owner approved a tailor intake: the order (rate-card price, delivery day) and the measurements
+    are saved for the customer, together (one Undo). No bill: that comes at delivery."""
+    from app.services import tools
+
+    it = ctx.get("intake") or {}
+    if not it.get("ready"):
+        raise SheetError("The order is not complete yet")
+    if it.get("saved"):
+        return {"order": it, "already": True, "speak": []}
+    orders = next(iter(c.kinds("order")), None)
+    meas = next(iter(c.kinds("measure")), None)
+    if orders is None:
+        raise SheetError("This business has no orders register")
+    person = c.person_by_id(sess.person_id)
+    name = person.name if person else (ctx.get("customer_name") or
+                                       f"Grahak {lang_name(sess.customer_lang or sess.owner_lang, 'en')} "
+                                       f"{now_ist().strftime('%d %b %H:%M')}")
+    price = float(it.get("price") or 0)
+    items = [{"register_id": orders.id, "person": name, "amount": price, "delta": price,
+              "values": {"item": it["garment"], "qty": 1, "price": price, "due": it.get("due", ""),
+                         "status": "pending", "source": "speaky"}, "confidence": 1.0}]
+    if meas is not None and it.get("measurements"):
+        items.append({"register_id": meas.id, "person": name, "amount": 0, "delta": 0,
+                      "values": dict(it["measurements"]), "confidence": 1.0})
+    await tools.save_entries(c, items)
+    it["saved"] = True
+    ctx["intake"] = it
+    _set_ctx(sess, ctx)
+    sess.state = "ORDER_DONE"
+    await c.db.commit()
+    return {"order": it, "speak": [{"to": "owner", "lang": sess.owner_lang,
+                                    "text": f"{name} · {it['garment']} · {fmt_money(price)}"}]}
 
 
 async def customer_copy(c: C, doc, customer_lang: str) -> str:

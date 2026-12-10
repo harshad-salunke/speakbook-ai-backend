@@ -18,7 +18,7 @@ import logging
 import re
 from datetime import timedelta
 
-from app.services import (billing, calc, docflow, finance, inventory, ledger, profiles, scan, schemes, store,
+from app.services import (billing, calc, docflow, finance, inventory, ledger, profiles, prompts, scan, schemes, store,
                           tools)
 from app.services.lang import is_no, is_yes
 from app.services.messages import base_lang, join_options, say, word
@@ -124,6 +124,124 @@ async def attach_site(c: C, text: str, items: list[dict]) -> None:
         return
     for it in items:
         it["values"] = {**(it.get("values") or {}), "site_id": site.id, "site": site.name}
+
+
+HSN_RX = re.compile(r"^\s*(.+?)\s+(?:ka|ki|ke|का|की|के|चा|ची|चे)\s+hsn\s*(?:code|कोड)?\s+(\d{4}|\d{6}|\d{8})\s*$",
+                    re.IGNORECASE)
+
+
+async def set_hsn(c: C, name: str, code: str) -> Out:
+    from app.models import Item
+
+    await ledger.sync(c)
+    hit = inventory.match(await inventory.items(c), name)
+    if hit is None:
+        msg = _t("no_item", c.lang, item=name)
+        return Out("hsn", speak_text=msg, card=_card(msg), ok=False)
+    item = await c.db.get(Item, hit["id"])
+    if item is None or item.business_id != c.biz.id:
+        msg = _t("no_item", c.lang, item=name)
+        return Out("hsn", speak_text=msg, card=_card(msg), ok=False)
+    item.hsn = code
+    await c.db.commit()
+    msg = f"{item.name} · HSN {code}"
+    return Out("hsn", speak_text=msg, card=_card(msg), chime=True)
+
+
+GIVE_MARK = ("ko", "को", "ला")
+_LITRE = r"(?:litre|liter|ltr|लीटर|लिटर)"
+_LITRES_RX = re.compile(r"(\d+(?:\.\d+)?)\s*" + _LITRE)
+_RATE_RX = re.compile(r"(\d+(?:\.\d+)?)\s*(?:(?:rupaye|rupees|rs|₹|रुपये|रुपए)\s*(?:per|prati|प्रति|ka|का|चा|/)?"
+                      r"|(?:per|prati|प्रति|ka|का|चा|/))\s*" + _LITRE)
+_TOTAL_RX = re.compile(r"(\d+(?:\.\d+)?)\s*(?:rupaye|rupees|rs|₹|रुपये|रुपए|ka|का|चे)(?!\s*(?:per|prati|प्रति|/)?\s*" + _LITRE + ")")
+
+
+async def milk_delivery(c: C, text: str) -> Out | None:
+    """Dairy (U4): 'Ramesh ko 2 litre doodh diya, 60 rupaye litre' → the buyer owes 2 × 60 = ₹120
+    (his account, marked as a delivery; he is tagged a buyer). Rate: said now, else his last
+    delivery's rate; else ask once. Never booked as a collection (money direction)."""
+    if not profiles.can(c.biz, "milk_collection"):
+        return None
+    low = " ".join(text.lower().split())
+    words = low.split(" ")
+    i = next((k for k, w in enumerate(words) if w in GIVE_MARK), None)
+    m = _LITRES_RX.search(low)
+    ledger_reg = next(iter(c.kinds("ledger")), None)
+    if not i or not m or ledger_reg is None:
+        return None
+    raw = " ".join(text.split()).split(" ")  # the name as the owner wrote it ("Suresh", not "suresh")
+    src = raw if len(raw) == len(words) else words
+    name = " ".join(src[max(0, i - 2):i]).strip(" ,")
+    litres = float(m.group(1))
+    rate = None
+    r = _RATE_RX.search(low, m.end())
+    if r:
+        rate = float(r.group(1))
+    else:
+        t = next((x for x in _TOTAL_RX.finditer(low) if float(x.group(1)) != litres), None)
+        if t:
+            rate = round(float(t.group(1)) / litres, 2)
+    person = next(iter(store.match_people(name, c.people)), None)
+    if rate is None and person is not None:  # the rate this buyer was last charged (from the books)
+        past = [e for e in await store.entries(c.db, c.biz.id, [ledger_reg.id], person_id=person.id)
+                if (e.values_json or {}).get("delivery")]
+        if past:
+            rate = float((max(past, key=lambda e: e.occurred_at).values_json or {}).get("rate") or 0) or None
+    if rate is None:
+        msg = word({"hi": "किस रेट से? ऐसे बोलिए: '{n} को {l} लीटर, 60 रुपये लीटर'",
+                    "mr": "कोणत्या दराने? असे सांगा: '{n} ला {l} लिटर, 60 रुपये लिटर'",
+                    "en": "At what rate? Say: '{n} ko {l} litre, 60 rupees a litre'"}, c.lang).format(
+            n=name, l=fmt_num(litres))
+        return Out("ask_rate", speak_text=msg, card=_card(msg), reopen_mic=8)
+    amount = calc.total([{"amount": litres * rate, "values": {}}], "amount").value
+    out = await tools.save_entries(c, [{"register_id": ledger_reg.id, "person": name, "amount": amount, "delta": amount,
+                                        "values": {"flow": "credit", "delivery": True, "litres": litres, "rate": rate},
+                                        "confidence": 1.0}])
+    buyer = next(iter(store.match_people(name, c.people)), None)
+    if buyer is not None and not buyer.role:
+        buyer.role = "buyer"
+        await c.db.commit()
+    msg = word({"hi": "{n} को {l} लीटर × {r} = {a} (उधार में)", "mr": "{n} ला {l} लिटर × {r} = {a} (उधारीत)",
+                "en": "{n}: {l} L × {r} = {a} (on account)"}, c.lang).format(
+        n=name, l=fmt_num(litres), r=fmt_money(rate), a=fmt_money(amount))
+    out.speak_text, out.intent = msg, "milk_delivery"
+    out.card = {**(out.card or {}), "title": msg}
+    return out
+
+
+def feed_to_farmer(c: C, text: str, items: list[dict]) -> None:
+    """Dairy (U4/U5): 'Ramesh ko 2 bori dana diya 800' takes the feed out of stock AND books ₹800
+    against Ramesh, so his milk slip deducts it. Only with a named person and a price the owner said."""
+    if not profiles.can(c.biz, "milk_collection") or not text:
+        return
+    words = " ".join(text.split()).split(" ")
+    i = next((k for k, w in enumerate(words) if w.lower() in GIVE_MARK), None)
+    ledger = next(iter(c.kinds("ledger")), None)
+    if not i or ledger is None or any(it.get("person") for it in items if c.reg_by_id(it.get("register_id", "")) and
+                                       c.reg_by_id(it["register_id"]).kind == "ledger"):
+        return
+    name = " ".join(words[max(0, i - 2):i]).strip(" ,")
+    extra = []
+    for it in items:
+        reg = c.reg_by_id(it.get("register_id", ""))
+        v = it.get("values") or {}
+        try:
+            qty = float(v.get("qty") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not reg or reg.kind != "quantity" or qty >= 0:
+            continue
+        amount = float(it.get("amount") or 0) or abs(qty) * float(v.get("rate") or 0)
+        if not amount:  # the price the owner said: the number that is not the quantity
+            said = [n for n in numbers_in(text) if n != abs(qty)]
+            if said:
+                each = has_phrase(text.lower(), ("ka ek", "ki ek", "each", "per", "प्रति", "का एक", "एक का", "har ek"))
+                amount = said[-1] * abs(qty) if each else said[-1]
+        if amount > 0 and name:
+            extra.append({"register_id": ledger.id, "person": name, "amount": round(amount, 2),
+                          "delta": round(amount, 2), "values": {"flow": "credit", "deduction": "feed",
+                                                                 "item": v.get("item", "")}})
+    items.extend(extra)
 
 
 def apply_rate_chart(c: C, items: list[dict]) -> None:
@@ -604,9 +722,168 @@ async def measurements_from_screen(c: C, text: str) -> Out:
     return await tools.propose_entries(c, [item], spoken_check=True)
 
 
+BUDGET_RX = re.compile(r"^\s*(.+?)\s+(?:ka|ki|का|की|चा|चे)\s+(?:budget|बजट|बजेट)")
+SITE_SUMMARY_W = ("ka hisaab", "ka hisab", "ka kharcha", "ki report", "ka summary", "का हिसाब", "का खर्चा",
+                  "की रिपोर्ट", "चा हिशोब", "चा खर्च", "site summary", "site report")
+SITE_PERIODS = {"today": {"hi": "आज", "mr": "आज", "en": "today"}, "yesterday": {"hi": "कल", "mr": "काल", "en": "yesterday"},
+                "week": {"hi": "इस हफ्ते", "mr": "या आठवड्यात", "en": "this week"},
+                "month": {"hi": "इस महीने", "mr": "या महिन्यात", "en": "this month"},
+                "all": {"hi": "अब तक", "mr": "आतापर्यंत", "en": "so far"}}
+
+
+MEASURE_ASK_W = ("measurement", "measurements", "naap", "nap", "नाप", "माप", "maap")
+
+
+def _named_person(c: C, low: str) -> bool:
+    return any(p.name.lower() in low for p in c.people if p.name)
+
+
+MILK_GIVE_W = ("deliver", "delivery", "diya", "diye", "di", "दिया", "दिए", "दिले", "becha", "बेचा", "विकले", "bheja", "भेजा")
+ORDER_READY_W = ("ready", "taiyar", "tayyar", "taiyaar", "तैयार", "तयार", "ban gaya", "ban gayi", "बन गया", "बन गई",
+                 "silai ho gayi", "सिलाई हो गई")
+ORDER_DELIVERED_W = ("delivered", "de diya", "de diye", "de di", "दे दिया", "दे दिए", "दे दी", "dilivar", "le gaya",
+                     "le gayi", "ले गया", "ले गई", "दिला", "दिले", "नेला", "नेले")
+OWNER_MARK = ("ka", "ki", "ke", "का", "की", "के", "चा", "ची", "चे", "चं")
+STATUS_WORD = {"ready": {"hi": "तैयार", "mr": "तयार", "en": "ready"},
+               "delivered": {"hi": "दे दिया", "mr": "दिले", "en": "delivered"}}
+
+
+ORDINALS = {"pehla": 1, "pahla": 1, "first": 1, "पहला": 1, "पहिला": 1, "doosra": 2, "dusra": 2, "second": 2,
+            "दूसरा": 2, "दुसरा": 2, "teesra": 3, "tisra": 3, "third": 3, "तीसरा": 3, "तिसरा": 3,
+            "last": -1, "aakhri": -1, "आखिरी": -1, "शेवटचा": -1}
+
+
+async def order_status(c: C, name: str, item: str, status: str, nth: int = 0) -> Out | None:
+    """Tailor (U4): 'Rahul ka shirt ready hai' / 'Rahul ka blouse de diya' marks that customer's latest
+    open order (of that item, when named) ready or delivered. None = not an order of this business."""
+    regs = [r.id for r in c.kinds("order")]
+    if not regs or status not in STATUS_WORD:
+        return None
+    people = store.match_people(name, c.people) if name else []
+    if len(people) != 1:
+        return None
+    rows = [e for e in await store.entries(c.db, c.biz.id, regs, person_id=people[0].id)]
+    open_rank = {"pending": 0, "ready": 1}
+    rows = [e for e in rows if (e.values_json or {}).get("status", "pending") in open_rank
+            and open_rank[(e.values_json or {}).get("status", "pending")] < open_rank.get(status, 2)
+            and (not item or str((e.values_json or {}).get("item", "")).lower() == item.lower())]
+    if not rows:
+        msg = word({"hi": "{p} का कोई खुला ऑर्डर नहीं मिला", "mr": "{p} ची कोणतीही बाकी ऑर्डर सापडली नाही",
+                    "en": "No open order of {p}"}, c.lang).format(p=people[0].name)
+        return Out("order_status", speak_text=msg, card=_card(msg), ok=False)
+    rows = sorted(rows, key=lambda x: x.occurred_at)
+    if nth and not (-len(rows) <= (nth - 1 if nth > 0 else nth) < len(rows)):
+        msg = word({"hi": "{p} के इतने खुले ऑर्डर नहीं हैं ({n})", "mr": "{p} च्या इतक्या बाकी ऑर्डर नाहीत ({n})",
+                    "en": "{p} has only {n} open order(s)"}, c.lang).format(p=people[0].name, n=len(rows))
+        return Out("order_status", speak_text=msg, card=_card(msg), ok=False)
+    # "doosra order" = the second open order by date; none said = the newest
+    e = rows[(nth - 1 if nth > 0 else nth)] if nth else rows[-1]
+    e.values_json = {**(e.values_json or {}), "status": status}
+    await c.db.commit()
+    msg = f"{people[0].name} · {(e.values_json or {}).get('item', '')} · {word(STATUS_WORD[status], c.lang)}"
+    return Out("order_status", speak_text=msg, card=_card(msg), chime=True)
+
+
+def _order_said(c: C, text: str) -> tuple[str, str, str, int] | None:
+    """(person, item, status, nth) from 'Rahul ka shirt ready hai' / 'Rahul ka doosra order de diya';
+    None when it is not an order update."""
+    low = " ".join(text.lower().split())
+    status = "delivered" if has_phrase(low, ORDER_DELIVERED_W) else "ready" if has_phrase(low, ORDER_READY_W) else ""
+    if not status or numbers_in(low):
+        return None
+    words = low.replace(",", " ").split()
+    i = next((k for k, w in enumerate(words) if w in OWNER_MARK), None)
+    if not i:
+        return None
+    items = {str(x).lower() for r in c.kinds("order") for x in r.spec.get("items", [])}
+    item = next((w for w in words[i + 1:] if w in items), "")
+    nth = next((ORDINALS[w] for w in words[i + 1:] if w in ORDINALS), 0)
+    return " ".join(words[:i]), item, status, nth
+
+
+async def site_summary(c: C, text: str, period: str = "month") -> Out | None:
+    """Contractor (U4): one site's labour days, expenses, client payments received and material used
+    in a period, from the entries that carry the site (entries.site_id). Every figure from calc."""
+    if not profiles.can(c.biz, "sites"):
+        return None
+    site = ledger.find_site_in(text, await ledger.all_sites(c))
+    if site is None:
+        return None
+    start, end = calc.period_range(period)
+    rows = [e for e in await store.entries(c.db, c.biz.id, start=start, end=end)
+            if e.site_id == site.id or (e.values_json or {}).get("site_id") == site.id]
+    by_kind: dict[str, list[dict]] = {}
+    for e in rows:
+        reg = c.reg_by_id(e.register_id)
+        if reg:
+            by_kind.setdefault(reg.kind, []).append(store.as_dict(e))
+    days = calc.person_days(by_kind.get("attendance", []))
+    spent = calc.total(by_kind.get("money", []), "amount")
+    received = calc.total([{**r, "amount": -r["delta"]} for r in by_kind.get("ledger", []) if r["delta"] < 0], "amount")
+    used: dict[str, float] = {}
+    for r in by_kind.get("quantity", []):
+        q = float(r["values"].get("qty") or 0)
+        if q < 0:
+            key = f"{r['values'].get('item', '')} {r['values'].get('unit', '')}".strip()
+            used[key] = used.get(key, 0.0) + -q
+    L = c.lang
+    lines = [{"label": word({"hi": "मजदूर दिन", "mr": "मजूर दिवस", "en": "Labour days"}, L), "value": fmt_num(days)},
+             {"label": word({"hi": "खर्चा", "mr": "खर्च", "en": "Spent"}, L), "value": fmt_money(spent.value)},
+             {"label": word({"hi": "क्लाइंट से मिला", "mr": "क्लायंटकडून मिळाले", "en": "Received from client"}, L),
+              "value": fmt_money(received.value)}]
+    lines += [{"label": k, "value": fmt_num(v)} for k, v in list(used.items())[:4]]
+    if site.budget:  # budget vs everything spent on this site so far (not only this period)
+        all_money = [store.as_dict(e) for e in await store.entries(c.db, c.biz.id)
+                     if (e.site_id == site.id or (e.values_json or {}).get("site_id") == site.id)
+                     and getattr(c.reg_by_id(e.register_id), "kind", "") == "money"]
+        so_far = calc.total(all_money, "amount").value
+        pct = round(100 * so_far / site.budget)
+        lines.append({"label": word({"hi": "बजट", "mr": "बजेट", "en": "Budget"}, L),
+                      "value": f"{fmt_money(so_far)} / {fmt_money(site.budget)} ({pct}%)",
+                      "tone": "alert" if so_far > site.budget else "neutral"})
+    per = word(SITE_PERIODS.get(period, SITE_PERIODS["month"]), L)
+    msg = word({"hi": "{s} ({p}): {d} मजदूर दिन, खर्चा {x}, मिला {r}", "mr": "{s} ({p}): {d} मजूर दिवस, खर्च {x}, मिळाले {r}",
+                "en": "{s} ({p}): {d} labour days, spent {x}, received {r}"}, L).format(
+        s=site.name, p=per, d=fmt_num(days), x=fmt_money(spent.value), r=fmt_money(received.value))
+    return Out("site_summary", speak_text=msg, card=_card(f"{site.name} · {per}", lines=lines, working=spent.working))
+
+
 async def rules(c: C, text: str) -> Out | None:
     """The no-AI path for the finale requests. None = not one of them."""
     low = " ".join(text.lower().split())
+    if c.kinds("measure") and has_phrase(low, MEASURE_ASK_W) and not numbers_in(low) and not _named_person(c, low):
+        # "Customer ki measurement save karo": whose, and which sizes? (one question, no guessing)
+        q = word({"hi": "किसका नाप? नाम और नाप बोलिए, जैसे 'राहुल छाती 38 लंबाई 28'",
+                  "mr": "कोणाचे माप? नाव आणि माप सांगा, उदा. 'राहुल छाती 38 लांबी 28'",
+                  "en": "Whose measurements? Say the name and sizes, like 'Rahul chest 38 length 28'"}, c.lang)
+        return Out("ask_person", speak_text=q, card=_card(q), reopen_mic=8)
+    m = HSN_RX.search(text)
+    if m and ledger.stock_regs(c):  # "cheeni ka HSN 1701": the code printed on GST bills
+        return await set_hsn(c, m.group(1).strip(), m.group(2))
+    if c.kinds("collection") and has_phrase(low, MILK_GIVE_W):  # dairy: milk delivered to a buyer
+        out = await milk_delivery(c, text)
+        if out is not None:
+            return out
+    said = _order_said(c, text) if c.kinds("order") else None
+    if said:
+        out = await order_status(c, *said)
+        if out is not None:
+            return out
+    mb = BUDGET_RX.search(low)
+    if mb and profiles.can(c.biz, "sites") and numbers_in(low):  # "Kothrud ka budget 5 lakh"
+        site = ledger.find_site_in(mb.group(1), await ledger.all_sites(c))
+        if site is not None:
+            site.budget = numbers_in(low)[-1]
+            await c.db.commit()
+            msg = f"{site.name} · " + word({"hi": "बजट", "mr": "बजेट", "en": "budget"}, c.lang) + f" {fmt_money(site.budget)}"
+            return Out("site_budget", speak_text=msg, card=_card(msg), chime=True)
+    if has_phrase(low, SITE_SUMMARY_W) and profiles.can(c.biz, "sites"):
+        from app.services.rules import detect_period
+
+        period, _ = detect_period(low)
+        out = await site_summary(c, text, period or "month")
+        if out is not None:
+            return out
     if c.ctx.surface == "bubble" and c.ctx.visible_text:
         out = await screen_route(c, text)
         if out is not None:
@@ -679,6 +956,24 @@ async def rules(c: C, text: str) -> Out | None:
         out = await scheme_answer(c, text)
         if out is not None:
             return out
+    out = await price_question(c, text)  # "cheeni ka rate kya hai"
+    if out is not None:
+        return out
+    out = await set_sell_price(c, text)  # "atta ka rate 35"
+    if out is not None:
+        return out
+    out = await item_margin(c, text)  # "cheeni pe kitna margin hai"
+    if out is not None:
+        return out
+    out = await set_credit_limit(c, text)  # "Ramesh ki limit 2000"
+    if out is not None:
+        return out
+    out = await worker_advance(c, text)  # "Ramesh ko 2000 advance diya" for a known worker
+    if out is not None:
+        return out
+    out = await supplier_payment(c, text)  # "Sharma ko 5000 payment kiya" for a known supplier
+    if out is not None:
+        return out
     out = await material_use(c, text)  # before orders: "blouse mein 1 meter kapda laga" is usage
     if out is not None:
         return out
@@ -851,6 +1146,295 @@ async def material_use(c: C, text: str) -> Out | None:
     return None
 
 
+# ── contractor: worker advance and material issued to a site (U4) ───────────────────────────
+WORKER_PAY_RX = re.compile(r"^\s*(?:aaj\s+|आज\s+)?(?P<name>[\wऀ-ॿ]+(?:\s+[\wऀ-ॿ]+)?)\s+(?:ko|को|ला)\s+", re.IGNORECASE)
+WORKER_PAY_W = ["advance", "adv", "एडवांस", "ॲडव्हान्स", "उचल", "uchal", "payment", "पेमेंट", "paid", "pay kiya", "diya",
+                "diye", "de diya", "de diye", "दिया", "दिए", "दे दिया", "दिले", "दिली", "kharchi", "खर्ची"]
+WORKER_REPAY_W = ["wapas", "वापस", "lautaya", "लौटाया", "chukaya", "चुकाया", "परत", "jama", "जमा"]
+ISSUE_W = ["lagaya", "lagaye", "lagayi", "laga", "lage", "lagi", "लगाया", "लगाए", "लगा", "लगे", "लगी", "bheja", "bheje",
+           "bhej diya", "bhej diye", "भेजा", "भेजे", "भेज दिया", "issue", "issued", "use", "used", "use kiya", "dala", "dale",
+           "डाला", "डाले", "पाठवले", "पाठवली", "वापरले", "वापरली", "लावले", "लावली", "gaya", "gaye", "गया", "गए", "गेले"]
+BUY_W = ["kharida", "kharide", "kharidi", "khareed", "purchase", "purchased", "bought", "mangaya", "mangaye", "mangwaya",
+         "aaya", "aaye", "aayi", "aya", "खरीदा", "खरीदे", "खरीदी", "मंगाया", "मंगाए", "आया", "आए", "आई", "घेतले",
+         "घेतली", "आले", "आला", "received", "liya", "liye", "लिया", "लिए", "aa gaya", "aa gaye", "aa gayi", "आ गया",
+         "आ गए", "आ गई", "delivered", "delivery aayi"]
+
+
+async def _is_worker(c: C, person) -> bool:
+    """A worker or staff member: saved with that role, or on the attendance register at least once."""
+    if (person.role or "") in ("worker", "staff"):
+        return True
+    regs = [r.id for r in c.kinds("attendance")]
+    return bool(regs) and bool(await store.entries(c.db, c.biz.id, regs, person_id=person.id))
+
+
+async def worker_advance(c: C, text: str, name: str | None = None, amount: float | None = None) -> Out | None:
+    """'Ramesh ko 2000 advance diya' / 'Ramesh ko 2000 payment kiya' for a known worker → an advance on
+    his account (delta +amount, note worker_advance). The weekly labour bill already subtracts the
+    advances paid in its period (calc.weekly_labour). None = not a known worker (the normal path decides).
+    The amount must be a number the owner said (rule 1)."""
+    if not c.kinds("attendance") or not profiles.can(c.biz, "labour_attendance"):
+        return None
+    low = " ".join(text.lower().split())
+    if name is None:
+        m = WORKER_PAY_RX.search(text)
+        if not m or not has_phrase(low, WORKER_PAY_W) or has_phrase(low, WORKER_REPAY_W):
+            return None
+        name = m.group("name")
+    said = numbers_in(low)
+    if amount is None:
+        amount = said[0] if len(said) == 1 else None
+    if not amount or amount <= 0 or amount not in said:
+        return None
+    found = store.match_people(name, c.people)
+    if not found or not await _is_worker(c, found[0]):
+        return None
+    person = found[0]
+    reg = c.reg("client_payments") or next(iter(c.kinds("ledger")), None)
+    if reg is None:
+        return None
+    if not person.role:
+        person.role = "worker"
+    items = [{"register_id": reg.id, "person": person.name, "amount": amount, "delta": amount,
+              "values": {"flow": "out", "note": "worker_advance"}}]
+    await attach_site(c, text, items)
+    return await tools.propose_entries(c, items)
+
+
+async def supplier_payment(c: C, text: str) -> Out | None:
+    """'Sharma ko 5000 payment kiya / diye' for a known supplier (saved as supplier from a purchase bill, or
+    one we owe money to) → money out on his account (delta +amount), which lowers what we owe him.
+    Card: 'Paid to supplier'. None = not a known supplier (the normal path decides). Any business."""
+    m = WORKER_PAY_RX.search(text)
+    low = " ".join(text.lower().split())
+    if not m or not has_phrase(low, WORKER_PAY_W) or has_phrase(low, WORKER_REPAY_W):
+        return None
+    said = numbers_in(low)
+    if len(said) != 1 or said[0] <= 0:
+        return None
+    found = store.match_people(m.group("name"), c.people)
+    if not found:
+        return None
+    person = found[0]
+    if person.role != "supplier":  # not saved as a supplier: only someone we owe money to
+        regs = [r.id for r in c.kinds("ledger")]
+        rows = [store.as_dict(e) for e in await store.entries(c.db, c.biz.id, regs, person_id=person.id)] if regs else []
+        if not rows or calc.balance(rows).value >= 0:
+            return None
+    reg = c.reg("udhaar") or next(iter(c.kinds("ledger")), None)
+    if reg is None:
+        return None
+    items = [{"register_id": reg.id, "person": person.name, "amount": said[0], "delta": said[0],
+              "values": {"flow": "out", "note": "supplier_payment"}}]
+    await attach_site(c, text, items)
+    return await tools.propose_entries(c, items)
+
+
+# ── C12: credit limit per customer, and the day an udhaar is promised back ────────────────
+LIMIT_RX = re.compile(r"^\s*(?P<name>[\wऀ-ॿ]+(?:\s+[\wऀ-ॿ]+)?)\s+(?:ki|ka|ke|की|का|के|chi|cha|ची|चा|ला)\s+"
+                      r"(?:udhaar\s+|udhar\s+|credit\s+|उधार\s+|उधारी\s+)?(?:limit|लिमिट|seema|सीमा|मर्यादा)(?:\s|$)",
+                      re.IGNORECASE)
+LIMIT_OFF_W = ["hatao", "hata do", "nikal do", "remove", "हटाओ", "हटा दो", "काढा", "no limit", "band karo"]
+PROMISE_W = ["tak", "तक", "पर्यंत", "paryant", "by", "dega", "degi", "denge", "देगा", "देगी", "देंगे", "देईल", "will pay"]
+LIMIT_SAY = {
+    "set": {"hi": "{name} की उधार लिमिट {amount}", "mr": "{name} ची उधारी मर्यादा {amount}",
+            "en": "{name}'s credit limit: {amount}"},
+    "off": {"hi": "{name} की उधार लिमिट हटा दी", "mr": "{name} ची उधारी मर्यादा काढली", "en": "{name}'s credit limit removed"},
+    "over": {"hi": "{name} का उधार {total}, लिमिट {limit} से ज़्यादा", "mr": "{name} ची उधारी {total}, मर्यादा {limit} पेक्षा जास्त",
+             "en": "{name} now owes {total}, over the {limit} limit"},
+    "who": {"hi": "किसकी लिमिट? जैसे 'रमेश की लिमिट 2000'", "mr": "कोणाची मर्यादा? उदा. 'रमेशची मर्यादा 2000'",
+            "en": "Whose limit? Like 'Ramesh ki limit 2000'"},
+}
+
+
+async def set_credit_limit(c: C, text: str) -> Out | None:
+    """'Ramesh ki limit 2000' / 'Ramesh ki udhaar limit hatao'. The limit only warns (never blocks)."""
+    m = LIMIT_RX.search(text)
+    if not m or not c.kinds("ledger"):
+        return None
+    low = " ".join(text.lower().split())
+    found = store.match_people(m.group("name"), c.people)
+    if not found:
+        msg = word(LIMIT_SAY["who"], c.lang)
+        return Out("ask_person", speak_text=msg, card=_card(msg), reopen_mic=8)
+    p = found[0]
+    nums = numbers_in(low)
+    if has_phrase(low, LIMIT_OFF_W) or (nums and nums[-1] == 0):
+        p.credit_limit = None
+        msg = word(LIMIT_SAY["off"], c.lang).format(name=p.name)
+    elif nums:
+        p.credit_limit = nums[-1]
+        msg = word(LIMIT_SAY["set"], c.lang).format(name=p.name, amount=fmt_money(nums[-1]))
+    else:
+        return None
+    await c.db.commit()
+    return Out("credit_limit", speak_text=msg, card=_card(msg, person_id=p.id), chime=True)
+
+
+async def credit_limit_note(c: C, saved_people: dict[str, float]) -> dict | None:
+    """After udhaar is saved: an alert line when a person's balance is now past his limit (C12)."""
+    for pid, bal in saved_people.items():
+        p = c.person_by_id(pid)
+        if p and p.credit_limit and bal > p.credit_limit:
+            return {"label": word(LIMIT_SAY["over"], c.lang).format(name=p.name, total=fmt_money(bal),
+                                                                     limit=fmt_money(p.credit_limit)),
+                    "value": "", "tone": "alert"}
+    return None
+
+
+def attach_due(c: C, text: str, items: list[dict]) -> None:
+    """'Ramesh 500 udhaar, 15 tarikh tak dega' / 'Friday tak': the day the money is promised back is saved
+    on the udhaar entry (values.due, ISO date). Home reminds when it comes and the money is still due."""
+    low = " ".join((text or "").lower().split())
+    if not items or not has_phrase(low, PROMISE_W):
+        return
+    due = _due_from(low)
+    if not due:
+        return
+    for it in items:
+        reg = c.reg_by_id(it["register_id"])
+        if reg is not None and reg.kind == "ledger" and float(it.get("delta") or 0) > 0:
+            it["values"] = {**(it.get("values") or {}), "due": due}
+
+
+# Words that say the owner BOUGHT the stock (a buy price), not sold it. "aaya" alone says nothing about price.
+PURCHASE_W = ["kharida", "kharide", "kharidi", "khareeda", "khareedi", "kharid", "purchase", "purchased", "bought",
+              "mangaya", "mangaye", "mangwaya", "खरीदा", "खरीदे", "खरीदी", "मंगाया", "मंगवाया", "घेतले", "घेतली", "विकत घेतले"]
+
+
+MARGIN_W = ["margin", "munafa", "munaafa", "मुनाफा", "मुनाफ़ा", "नफा", "मार्जिन", "kitna bachta", "कितना बचता", "profit on"]
+MARGIN_SAY = {
+    "ok": {"hi": "{item}: खरीद {buy}, बिक्री {sell}, हर {unit} पर {m} ({pct}%)",
+           "mr": "{item}: खरेदी {buy}, विक्री {sell}, प्रत्येक {unit} वर {m} ({pct}%)",
+           "en": "{item}: buy {buy}, sell {sell}, {m} per {unit} ({pct}%)"},
+    "no_buy": {"hi": "{item} का खरीद भाव नहीं पता। बोलिए: '{item} 40 रुपये किलो खरीदा'",
+               "mr": "{item} चा खरेदी भाव माहीत नाही. सांगा: '{item} 40 रुपये किलो घेतले'",
+               "en": "I don't know the buy price of {item}. Say: '{item} bought at 40 a kilo'"},
+    "no_sell": {"hi": "{item} का बिक्री भाव नहीं पता। बोलिए: '{item} का रेट 45'",
+                "mr": "{item} चा विक्री भाव माहीत नाही. सांगा: '{item} चा दर 45'",
+                "en": "I don't know the selling price of {item}. Say: '{item} ka rate 45'"},
+}
+
+
+SELL_PRICE_RX = re.compile(r"^\s*(?P<item>[^\d]+?)\s+(?:ka|ki|ke|का|की|के|चा|ची|चे)\s+(?:selling\s+|sale\s+|बिक्री\s+|विक्री\s+)?"
+                           r"(?:rate|bhav|bhaav|daam|dam|price|रेट|भाव|दाम|दर|किंमत)\s+(?:hai\s+|है\s+)?(?P<n>\d+(?:\.\d+)?)",
+                           re.IGNORECASE)
+PRICE_SAY = {"hi": "{item} का बिक्री भाव {price}", "mr": "{item} चा विक्री भाव {price}", "en": "{item} selling price: {price}"}
+
+
+PRICE_WORD_RX = re.compile(r"(?:^|\s)(?:rate|bhav|bhaav|daam|dam|price|रेट|भाव|दाम|दर|किंमत)(?:\s|$|\?)", re.IGNORECASE)
+PRICE_ASK_RX = re.compile(r"(?:kitne|kitna|kitni|कितने|कितना|कितनी|किती)\s+(?:ka|ki|ke|का|की|के|ला|रुपये|rupaye)(?:\s|$|\?)"
+                          r"|(?:kya|क्या|काय)\s+(?:hai|है|आहे)|batao|bataiye|बताओ|बताइए|सांगा|\?|what|how much",
+                          re.IGNORECASE)
+PRICE_ANSWER = {
+    "ok": {"hi": "{item}: {price} प्रति {unit}", "mr": "{item}: {price} प्रति {unit}", "en": "{item}: {price} per {unit}"},
+    "buy": {"hi": " (खरीद {buy})", "mr": " (खरेदी {buy})", "en": " (you buy at {buy})"},
+}
+
+
+async def price_question(c: C, text: str) -> Out | None:
+    """F12 (no AI): 'cheeni ka rate kya hai' / 'cheeni kitne ki hai' → the item's selling price (the buy price
+    on the card only). Was answered with the stock quantity. Stock questions ('kitni bachi') are not touched."""
+    low = " ".join(text.lower().split())
+    if numbers_in(low) or not ledger.stock_regs(c) or not PRICE_ASK_RX.search(low):
+        return None
+    if not PRICE_WORD_RX.search(low) and not re.search(r"(?:kitne|kitna|kitni|कितने|कितना|कितनी|किती)\s+(?:ka|ki|ke|का|की|के)", low):
+        return None
+    stock = await ledger.levels(c)
+    words = re.findall(r"[\wऀ-ॿ]+", low)
+    it = None
+    for n in (2, 1):
+        for i in range(len(words) - n + 1):
+            it = it or inventory.match(stock, " ".join(words[i:i + n]))
+    if it is None:
+        return None
+    if not it["price"]:
+        msg = word(MARGIN_SAY["no_sell"], c.lang).format(item=it["name"])
+        return Out("price", speak_text=msg, card=_card(msg))
+    msg = word(PRICE_ANSWER["ok"], c.lang).format(item=it["name"], price=fmt_money(it["price"]), unit=it["unit"] or "unit")
+    # The buy price is shown, never spoken: the owner may be asking at the counter, in front of a customer.
+    title = msg + (word(PRICE_ANSWER["buy"], c.lang).format(buy=fmt_money(it["buy_price"])) if it.get("buy_price") else "")
+    return Out("price", speak_text=msg, card=_card(title, value=fmt_money(it["price"])))
+
+
+async def set_sell_price(c: C, text: str) -> Out | None:
+    """'Atta ka rate 35' / 'cheeni ka bhav 45 rupaye kilo': the selling price of an item already in stock."""
+    m = SELL_PRICE_RX.search(text)
+    if not m or not ledger.stock_regs(c) or has_phrase(text.lower(), PURCHASE_W):
+        return None
+    it = inventory.match(await ledger.levels(c), m.group("item").strip())
+    if it is None:
+        return None
+    price = float(m.group("n"))
+    await ledger.set_price(c, it["name"], sell=price)
+    msg = word(PRICE_SAY, c.lang).format(item=it["name"], price=fmt_money(price))
+    return Out("set_price", speak_text=msg, card=_card(msg), chime=True)
+
+
+async def item_margin(c: C, text: str) -> Out | None:
+    """'Cheeni pe kitna margin hai?' → buy and sell price of the item and the margin per unit, from calc."""
+    low = " ".join(text.lower().split())
+    if not has_phrase(low, MARGIN_W) or not ledger.stock_regs(c):
+        return None
+    stock = await ledger.levels(c)
+    words = re.findall(r"[\wऀ-ॿ]+", low)
+    it = None
+    for n in (2, 1):  # "parle g", then single words
+        for i in range(len(words) - n + 1):
+            it = it or inventory.match(stock, " ".join(words[i:i + n]))
+    if it is None:
+        return None
+    sell, buy, name, unit = it["price"], it["buy_price"], it["name"], it["unit"] or "unit"
+    if not buy:
+        msg = word(MARGIN_SAY["no_buy"], c.lang).format(item=name)
+        return Out("margin", speak_text=msg, card=_card(msg))
+    if not sell:
+        msg = word(MARGIN_SAY["no_sell"], c.lang).format(item=name)
+        return Out("margin", speak_text=msg, card=_card(msg))
+    r = calc.margin(sell, buy)
+    msg = word(MARGIN_SAY["ok"], c.lang).format(item=name, buy=fmt_money(buy), sell=fmt_money(sell), unit=unit,
+                                                 m=fmt_money(r.value), pct=fmt_num(r.lines[0]["pct"]))
+    return Out("margin", speak_text=msg, card=_card(msg, value=fmt_money(r.value), working=r.working,
+                                                    tone="received" if r.value > 0 else "alert"))
+
+
+def mark_purchase(c: C, text: str, items: list[dict]) -> None:
+    """C10 (2026-12-11): '20 kilo atta 30 rupaye kilo kharida' — the 30 is what the owner PAID, so it is the
+    item's buy price (values.buy_rate, used for margin and cost of goods), never its selling price. Before,
+    it became the selling price and later bills charged customers the cost price."""
+    low = " ".join((text or "").lower().split())
+    if not items or not has_phrase(low, PURCHASE_W):
+        return
+    for it in items:
+        reg = c.reg_by_id(it["register_id"])
+        v = it.get("values") or {}
+        q = v.get("qty")
+        if reg is None or reg.kind != "quantity" or not isinstance(q, (int, float)) or q <= 0:
+            continue
+        if v.get("rate") not in (None, "", 0):
+            v = {k: x for k, x in v.items() if k != "rate"}
+            v["buy_rate"] = float(it["values"]["rate"])
+            it["values"] = v
+
+
+def issue_material(c: C, text: str, items: list[dict]) -> None:
+    """Businesses with sites: 'Kothrud pe 10 bag cement lagaya / bheja / issue kiya' takes the material
+    OUT of stock (−10, source issue). A purchase ('20 bag kharide', 'aaya') stays stock in. attach_site
+    then tags the site, so the site summary shows it under material used."""
+    if not profiles.can(c.biz, "sites") or not items:
+        return
+    low = " ".join((text or "").lower().split())
+    if not has_phrase(low, ISSUE_W) or has_phrase(low, BUY_W):
+        return
+    for it in items:
+        reg = c.reg_by_id(it["register_id"])
+        v = it.get("values") or {}
+        q = v.get("qty")
+        if reg is None or reg.kind != "quantity" or v.get("set") or not isinstance(q, (int, float)) or q <= 0:
+            continue
+        it["values"] = {**v, "qty": -q, "source": "issue"}
+
+
 async def feed_sale(c: C, text: str) -> Out | None:
     """Dairy: 'Shankar ko 2 bori pashu aahar diya' → feed out (sale) + the farmer owes its price."""
     if not profiles.can(c.biz, "milk_collection") or not has_phrase(text.lower(), GIVE_W):
@@ -881,30 +1465,7 @@ async def feed_sale(c: C, text: str) -> Out | None:
 
 
 # ── planner tools (AI on) ─────────────────────────────────────────────────────────────────
-TOOLS_DOC = """
-- draft_document {person, kind, period}   The bill agent: make a bill / statement / quotation / labour
-    bill from what is ALREADY in the books for that person and period (it asks what to add if
-    nothing is there). kind: bill | quotation | labour_bill | statement. period like "today", "is hafte",
-    "December", "1 se 15 tareekh". Use make_bill instead when the owner lists items and quantities.
-- edit_document {instruction}         Change the bill that is open ("tel 2 litre karo", "Parle-G hata do",
-    "20 rupaye discount", "naam Ramesh Patil likho", "advance 300 tha"). instruction = owner's words.
-- finalize_document {}                Make the open bill final (print / share / pakka karo).
-- quote_to_bill {person}              Turn the latest quotation into a bill.
-- adjust_stock {item, qty, unit}      The owner counted stock: set the level ("aata ka stock 25 kilo kar do").
-- set_min_stock {item, qty}           Low-stock line ("aata 10 kilo se kam ho toh batana").
-- read_screen {action}                Work on the TEXT of the bubble's screen, ONLY when the owner's
-    words point at it ("is bill ko stock mein daalo", "iska bill banao", "ye kya hai", "ise Ramesh ke
-    khate mein daalo"). action: stock (a supplier bill → add to stock) | bill (a customer's order →
-    make the bill) | explain | to_account (a payment screenshot → add to a person's account) |
-    measurements (tailor).
-- galla {counted}                     End-of-day cash count ("galle mein 8450 hai").
-- explain_scheme {name}               A government scheme question ("Mudra loan kya hai?", "mere liye kaunsi
-    yojana hai?" -> name "mine"). Answers only from verified records.
-- schedule_reminder {person, when}    A recurring PAYMENT reminder to a customer: "Har Monday Ramesh ko
-    yaad dilao". (A reminder for the owner themself is add_task.)
-- match_payment {person}              "Ramesh ka payment aaya kya?" (UPI alerts only).
-- get_finance_summary {period}        Money in / out, profit, cash vs UPI.
-"""
+TOOLS_DOC = prompts.read("tools_finale.md")  # backend/prompts/planner/tools_finale.md (PLAN U3)
 
 
 async def dispatch(c: C, name: str, args: dict, text: str) -> Out | None:
@@ -983,6 +1544,26 @@ async def dispatch(c: C, name: str, args: dict, text: str) -> Out | None:
         msg = _t("pay_yes", c.lang, name=p["matched_name"] or p["payer_name"], amount=p["amount_display"],
                  app=p["source_app"] or "UPI", when=p["received_at"][:10]) if p else _t("pay_no", c.lang, name=person or "")
         return Out("payment_check", speak_text=msg, card=_card(msg))
+    if name == "order_status":
+        nth = next((ORDINALS[w] for w in text.lower().split() if w in ORDINALS), 0)
+        out = await order_status(c, str(args.get("person") or ""), str(args.get("item") or ""),
+                                 str(args.get("status") or ""), nth)
+        if out is not None:
+            return out
+    if name == "worker_advance":
+        amt = args.get("amount")
+        out = await worker_advance(c, text, person, amt if isinstance(amt, float) else None) if person else None
+        if out is None:  # not a known worker (or a number not said): ask, never guess who or how much
+            msg = word({"hi": "यह मजदूर कौन है? पहले उसकी हाज़िरी लिखिए, या 'उधार' / 'खर्चा' बोलिए",
+                        "mr": "हा मजूर कोण? आधी त्याची हजेरी लिहा, किंवा 'उधारी' / 'खर्च' सांगा",
+                        "en": "Which worker? Mark his attendance first, or say credit / expense"}, c.lang)
+            return Out("ask_person", speak_text=msg, card=_card(msg), reopen_mic=8)
+        return out
+    if name == "site_summary":
+        period = str(args.get("period") or "")
+        if period not in ("today", "yesterday", "week", "month", "all"):
+            period = "month"
+        return await site_summary(c, f"{args.get('site') or ''} {text}", period)
     if name == "get_finance_summary":
         s = await finance.summary(c, str(args.get("period") or "today"))
         lab = {"hi": "आए {i}, गए {o}, मुनाफ़ा {p}", "mr": "आले {i}, गेले {o}, नफा {p}", "en": "In {i}, out {o}, profit {p}"}

@@ -16,8 +16,8 @@ import re
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Business, Conversation, Skill
-from app.services import (ai, assistant, brain, calc, finale_voice, gemini, inventory, react, rules, skills_engine,
-                          store, tools, turnctx)
+from app.services import (ai, assistant, brain, calc, finale_voice, gemini, inventory, profiles, prompts, react,
+                          rules, skills_engine, store, tools, turnctx)
 from app.services.lang import is_no, is_yes
 from app.services.messages import ALL_WORD, NEW_WORD, base_lang, say, word
 from app.services.numbers import fmt_money, numbers_in
@@ -207,7 +207,7 @@ async def handle_text(c: C, text: str) -> Out:
         return await skills_engine.run_skill(c, skill, "")
 
     known = [p.name for p in c.people] + [a for p in c.people for a in (p.aliases or [])]
-    intents = rules.parse(text, c.regs, known, c.biz.persona)
+    intents = rules.parse(text, c.regs, known, profiles.can(c.biz, "labour_attendance"))
     first = intents[0]
 
     if first.kind == "ask_register" and c.ctx.register_key:
@@ -249,6 +249,8 @@ async def execute(c: C, intents: list[Intent]) -> Out:
         return await _ask_register(c, first)
     if k == "undo":
         return await tools.undo_last(c)
+    if k == "correct":
+        return await tools.correct_last(c, first.amount, first.value)
     if k == "balance":
         return await tools.get_balance(c, first.person, first.person_is_context)
     if k == "pending_list":
@@ -299,7 +301,11 @@ async def _entries(c: C, intents: list[Intent]) -> Out:
             if not person and (d.needs_person or it.person_is_context):
                 missing = missing if missing is not None else len(items)
             items.append(tools.serialize(d, person))
-    await finale_voice.attach_site(c, c.extra.get("said") or intents[0].text or "", items)
+    said_text = c.extra.get("said") or intents[0].text or ""
+    finale_voice.issue_material(c, said_text, items)
+    finale_voice.mark_purchase(c, said_text, items)
+    finale_voice.attach_due(c, said_text, items)
+    await finale_voice.attach_site(c, said_text, items)
     if missing is not None:
         reg = c.reg_by_id(items[missing]["register_id"])
         return await tools.ask_person(c, {"type": "entries", "items": items, "missing": missing}, reg,
@@ -514,13 +520,7 @@ def _name_from(text: str, c: C) -> str | None:
     return " ".join(words[:2]) if words else None
 
 
-# ── Gemini fallback ───────────────────────────────────────────────────────────────────────
-def _profile_summary(c: C) -> dict:
-    return {"persona": c.biz.persona, "business": c.biz.name,
-            "registers": [{"key": r.key, "kind": r.kind, "title": c.title(r)} for r in c.regs],
-            "people": [p.name for p in c.people[:40]], "languages": c.langs}
-
-
+# ── planner helpers ───────────────────────────────────────────────────────────────────────
 async def _skills_brief(c: C) -> list[dict]:
     from sqlalchemy import select
 
@@ -530,16 +530,12 @@ async def _skills_brief(c: C) -> list[dict]:
 
 
 async def gemini_fallback(c: C, text: str) -> Out:
-    try:
-        name, args = await ai.choose_tool(text, _profile_summary(c), c.ctx.__dict__, c.session.get("history", []), c.langs)
-    except gemini.AiKeyNotSet:
-        msg = say("not_understood", c.lang)
-        return Out("not_understood", speak_text=msg, card={"title": msg, "working": say("ai_off", c.lang)},
-                   reopen_mic=6, ok=False)
-    except gemini.GeminiError:
-        msg = say("offline", c.lang)
-        return Out("offline", speak_text=msg, card={"title": msg, "tone": "alert"}, ok=False)
-    return await dispatch(c, name, args, text, c.lang)
+    """The rules engine did not understand. This runs only without AI (with AI the planner has
+    already answered), so it says so. The old one-shot tool chooser and its second tool schema
+    (`ai.TOOLS`) were retired in PLAN U3 (F3 / G2): the planner prompt is the one tool list."""
+    msg = say("not_understood", c.lang)
+    return Out("not_understood", speak_text=msg, card={"title": msg, "working": say("ai_off", c.lang)},
+               reopen_mic=6, ok=False)
 
 
 def _planned_register(c: C, e: dict):
@@ -558,9 +554,47 @@ def _planned_register(c: C, e: dict):
     return None
 
 
+def _is_register_word(c: C, name: str) -> bool:
+    """'Milk Collection', 'doodh': a register's own title or words, never a person."""
+    vocab = set()
+    for r in c.regs:
+        titles = r.spec.get("title")
+        vocab |= {str(v).lower() for v in (titles.values() if isinstance(titles, dict) else [titles or ""])}
+        vocab |= {str(w).lower() for w in r.spec.get("words") or []}
+        vocab.add(r.key.lower())
+    toks = [t for t in re.split(r"\s+", name.lower().strip()) if t]
+    return name.lower().strip() in vocab or bool(toks) and all(
+        t in vocab or any(v.startswith(t) for v in vocab if " " in v or len(t) >= 5) for t in toks)
+
+
+def _name_said(name: str, text: str) -> bool:
+    """Was this name said in the sentence, in any script ("रमेश" = "Ramesh")?"""
+    words = re.findall(r"[^\s,.!?।]+", text or "")
+    spans = [" ".join(words[i:i + n]) for n in (1, 2) for i in range(len(words) - n + 1)]
+    return any(store.name_score(name, sp) >= 0.8 for sp in spans)
+
+
+# Names the planner sometimes puts in an empty person slot (live eval): never a real person.
+PLACEHOLDER_NAMES = {"unknown", "none", "null", "n/a", "na", "-", "?", "someone", "customer", "farmer", "supplier",
+                     "client", "worker", "buyer", "koi", "grahak", "kisan", "ग्राहक", "किसान", "शेतकरी", "कोई"}
+
+
 async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
     """Run one planned tool. Every number shown or saved is computed here, not by the model."""
     log.info("tool=%s", name)
+    if name in prompts.all_tools() and name not in prompts.allowed_tools(c):
+        # A plan for a tool this business does not have (not offered in its prompt, PLAN U3): never
+        # run it; say what SpeakBook can do here instead.
+        log.warning("refused tool=%s: not enabled for this business", name)
+        return assistant.capabilities(c, lang)
+    args, dropped = prompts.clean_args(name, args)
+    if dropped:
+        log.info("tool=%s: dropped invalid args %s", name, dropped)  # key names only, no values (rule 5)
+    slot = prompts.missing_slot(name, args)
+    if slot:  # U3: one short question for the missing detail; the answer goes back to the planner
+        q = word(prompts.SLOT_QUESTIONS[slot], lang)
+        c.session["pending"] = {"type": "ai_followup", "slot": "free", "question": q, "original": text}
+        return tools.followup(c, "ask_followup", q, [])
     fx = await finale_voice.dispatch(c, name, args if isinstance(args, dict) else {}, text)
     if fx is not None:
         return fx
@@ -572,7 +606,11 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
         person = None
     if name == "add_entries":
         items = []
-        for e in args.get("entries") or []:
+        entries = args.get("entries")
+        if not entries and args.get("register"):  # the planner sometimes sends one entry flat (live eval)
+            entries = [args]
+        low = " ".join(text.lower().split())
+        for e in entries or []:
             if not isinstance(e, dict):
                 continue
             reg = _planned_register(c, e)
@@ -588,6 +626,21 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
                 # "biscuit, price 10, quantity 50": the price may arrive as price/mrp/amount; it is
                 # the register's `rate` (price of one unit) and must never be dropped.
                 values = inventory.normalize_stock_values(values)
+                if values.get("unit"):  # "kilo" / "bori" → kg / bag, as on the rules path (one item, one unit)
+                    values["unit"] = profiles.unit_of(str(values["unit"]))
+            if reg.kind == "collection" and (has_phrase(low, rules.MILK_OUT_WORDS)
+                                             or re.search(r"(?<!\w)(ko|को|ला)(?!\w)", low)):
+                # Milk given / sold TO someone is never milk collected FROM them (money direction):
+                # it is a delivery to a buyer (rate said or his last rate), else the old refusal.
+                delivered = await finale_voice.milk_delivery(c, text)
+                if delivered is not None:
+                    return delivered
+                t = say("milk_out_not_collection", c.lang, name=e.get("person") or "")
+                return Out("not_understood", speak_text=t, card={"title": t, "tone": "alert"}, reopen_mic=6, ok=False)
+            if reg.kind == "ledger" and rules.ambiguous_credit(low):
+                # "Ramesh ne 500 rupaye udhaar diye": lent us, or took credit? Ask (money-direction rule).
+                return await _ask_register(c, Intent("ask_register", person=e.get("person"), amount=amount,
+                                                     options=[f"{reg.key}:credit", f"{reg.key}:paid"], text=text))
             for key, val in values.items():
                 if isinstance(val, (int, float)):
                     prob = rules.check_range(reg, key, float(val))
@@ -598,10 +651,27 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
             p_name = e.get("person")
             if p_name == "@chat":
                 p_name = c.ctx.chat_title or None
+            if isinstance(p_name, str) and p_name.strip().lower() in PLACEHOLDER_NAMES:
+                p_name = None  # the planner filled a slot it did not hear ("unknown"): ask instead
+            if reg.kind == "collection" and p_name and (not _name_said(p_name, text) or _is_register_word(c, p_name)):
+                p_name = None  # whose milk is never invented: the farmer must be named in this sentence
             # A number the owner did not say is the only reason to ask before saving.
             said_nums = set(numbers_in(text))
+            # 0 is never an invented number, and one item ("Rahul ka shirt") implies a quantity of 1.
             heard = (not amount or amount in said_nums) and all(
-                abs(v) in said_nums for v in values.values() if isinstance(v, (int, float)) and not isinstance(v, bool))
+                abs(v) in said_nums for k, v in values.items()
+                if isinstance(v, (int, float)) and not isinstance(v, bool) and v and not (k == "qty" and v == 1))
+            if reg.kind == "order":  # as on the rules path: rate-card price when none was said, weekday → date
+                if not values.get("price") and values.get("item"):
+                    card = profiles.rate_card(c.biz, (reg.settings or {}).get("rates"))
+                    price = card.get(profiles.garment_key(c.biz, str(values["item"])))
+                    if price:
+                        values["price"] = price
+                        amount = amount or round(float(values.get("qty") or 1) * price, 2)
+                        delta = amount
+                due = finale_voice._due_from(text)
+                if due:
+                    values["due"] = due
             if reg.kind == "quantity":
                 qty = abs(float(values.get("qty") or 0))
                 rate = float(values.get("rate") or 0)
@@ -615,8 +685,21 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
                           "amount": amount, "delta": delta, "values": values, "confidence": 0.95 if heard else 0.4})
         if not items:
             return Out("not_understood", speak_text=say("not_understood", c.lang), reopen_mic=6)
+        for i, it in enumerate(items):  # milk collected with no farmer: ask whose (no farmer-less totals)
+            reg = c.reg_by_id(it["register_id"])
+            if reg and reg.kind == "collection" and not it.get("person"):
+                return await tools.ask_person(c, {"type": "entries", "items": items, "missing": i}, reg, with_new=True)
+        finale_voice.issue_material(c, text, items)
+        finale_voice.mark_purchase(c, text, items)
+        finale_voice.attach_due(c, text, items)
         await finale_voice.attach_site(c, text, items)
         return await tools.propose_entries(c, items, spoken_check=True)
+    if name == "correct_last":
+        old_n, new_n = args.get("old"), args.get("new")
+        said = set(numbers_in(text))
+        if isinstance(old_n, float) and isinstance(new_n, float) and old_n in said and new_n in said:
+            return await tools.correct_last(c, old_n, new_n)  # both numbers were said (rule 1)
+        return Out("not_understood", speak_text=say("not_understood", c.lang), reopen_mic=6)
     if name == "get_balance":
         return await tools.get_balance(c, person, is_ctx)
     if name == "get_totals":
@@ -650,7 +733,16 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
                 i["price"] = None
             if i["price"] is None:
                 i["price"] = next((v for k, v in known.items() if store.name_score(k, i["name"]) >= 0.85), None)
-        return await tools.make_bill(c, person, is_ctx, items, float(args.get("paid") or 0))
+        out = await tools.make_bill(c, person, is_ctx, items, float(args.get("paid") or 0))
+        from app.services import docflow
+
+        disc = docflow.discount_in(text)
+        if disc and out.document:  # "…, apply a 5 percent discount": the bill gets it at once (U5)
+            doc = await docflow.get(c, out.document["id"])
+            doc, _ = await docflow.edit(c, doc, ops=[disc])
+            out.speak_text = docflow.ready_text(c, doc)
+            out.card = {**(out.card or {}), **docflow.doc_card(c, doc, out.speak_text).card}
+        return out
     if name == "pending_list":
         return await tools.pending_list(c, payable=bool(args.get("payable")))
     if name == "statement":

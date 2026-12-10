@@ -12,7 +12,7 @@ becomes 1 and is flagged for a check, a price is looked up in the stock).
 import logging
 
 from app.core.config import get_settings
-from app.services import calc, gemini, inventory, rules, tools
+from app.services import calc, gemini, inventory, profiles, rules, tools
 from app.services.numbers import fmt_money, numbers_in
 from app.services.turnctx import C
 
@@ -61,7 +61,7 @@ def _rules_items(c: C, text: str) -> tuple[str | None, list[dict]]:
     rest = " ".join(t.raw for t in toks).strip(" ,:")
     if not rest:
         return person, []
-    intent = rules.parse(f"bill: {rest}", c.regs, [], c.biz.persona)[0]
+    intent = rules.parse(f"bill: {rest}", c.regs, [], profiles.can(c.biz, "labour_attendance"))[0]
     if intent.kind != "bill":
         return person, []
     return person, [dict(i) for i in intent.items]

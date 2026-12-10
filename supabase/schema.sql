@@ -233,6 +233,12 @@ end $$;
 -- ══ Finale additions (additive; safe to re-run) ═════════════════════════════════════════
 alter table people add column if not exists role varchar(20) default '';
 alter table documents add column if not exists status varchar(20);
+-- PLAN M7 U1 (additive): entries per site, and entries that settle an order or a document.
+-- RLS: entries already has its policy (owns_business), nothing new to add.
+alter table entries add column if not exists site_id varchar(36);
+alter table entries add column if not exists ref_id varchar(36);
+create index if not exists ix_entries_site_id on entries(site_id);
+-- people.role contact types (no app users, D42): customer, supplier, client, worker, farmer, buyer.
 alter table documents add column if not exists kind varchar(30);
 alter table documents add column if not exists version integer;
 alter table documents add column if not exists parent_id varchar(36);
@@ -244,6 +250,24 @@ alter table documents add column if not exists due double precision;
 alter table documents add column if not exists site_id varchar(36);
 alter table documents add column if not exists booked_batch varchar(20);
 alter table documents add column if not exists updated_at timestamptz;
+
+-- PLAN F14 / D46: shared AI rate limit (RATE_LIMIT_STORE=db). Hashed token + minute only, no user content.
+-- Backend-only: RLS on and no policy, so app clients can neither read nor write it.
+create table if not exists rate_limit_hits (key varchar(16) not null, minute integer not null,
+  hits integer default 0, primary key (key, minute));
+alter table rate_limit_hits enable row level security;
+-- PLAN M7 U4: a site's planned spend, compared with what was spent (additive).
+alter table sites add column if not exists budget double precision;
+-- PLAN M7 U5: HSN code per stocked item, printed on GST bills (additive).
+alter table items add column if not exists hsn varchar(8);
+-- PLAN C12: a customer's udhaar limit (warning only, never blocks); null = no limit (additive).
+alter table people add column if not exists credit_limit double precision;
+-- PLAN M7 U5: document numbers per (business, series, financial year), taken atomically.
+create table if not exists number_series (
+  id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
+  series varchar(10) not null, fy varchar(5) default '', next_no integer default 1,
+  constraint uq_number_series unique (business_id, series, fy));
+create index if not exists ix_number_series_business on number_series(business_id);
 
 create table if not exists sites (
   id varchar(36) primary key, business_id varchar(36) not null references businesses(id) on delete cascade,
@@ -336,7 +360,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['sites','items','stock_movements','purchases','purchase_lines','scans','insights',
-                         'business_scheme_status','payment_inbox','reminders','notifications'] loop
+                         'business_scheme_status','payment_inbox','reminders','notifications','number_series'] loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists own_rows on %I', t);
     execute format('create policy own_rows on %I for all using (public.owns_business(business_id)) '

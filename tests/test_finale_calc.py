@@ -136,3 +136,9 @@ def test_edit_parsing():
     assert docflow.parse_edit("naam Ramesh Patil likho", lines) == [{"op": "name", "value": "Ramesh Patil"}]
     assert docflow.parse_edit("advance 300 tha", lines) == [{"op": "advance", "value": 300.0}]
     assert docflow.parse_edit("Suresh ne kal 300 rupaye diye the dukaan pe", lines) == []
+
+
+def test_weekly_labour_advance_never_below_zero():
+    """An advance bigger than the wages: pay ₹0, the rest carries to the next bill (2026-12-11)."""
+    r = calc.weekly_labour([{"worker": "Ramesh", "full": 2, "half": 0}], 600, {"Ramesh": 3500})
+    assert r.lines[0]["pay"] == 0 and r.lines[0]["advance"] == 1200 and r.lines[0]["carry"] == 2300 and r.value == 0

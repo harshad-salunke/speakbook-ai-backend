@@ -27,6 +27,15 @@ class SheetError(ValueError):
     """A spec or row that failed validation. Message is safe to show the owner."""
 
 
+class NotFound(SheetError):
+    """The thing does not exist for THIS business (missing, or another business's): HTTP 404 (rule 2).
+    Still a SheetError, so every existing `except SheetError` keeps working."""
+
+
+def http_status(e: Exception) -> int:
+    return 404 if isinstance(e, NotFound) else 422
+
+
 # ── configuration ─────────────────────────────────────────────────────────────────────────
 def active_modules(biz: Business) -> list[str]:
     return list((biz.profile_json or {}).get("modules") or [])
@@ -59,7 +68,7 @@ async def sheets(db: AsyncSession, biz: Business) -> list[Sheet]:
 async def get_sheet(db: AsyncSession, biz: Business, sheet_id: str) -> Sheet:
     s = await db.get(Sheet, sheet_id)
     if s is None or s.business_id != biz.id:
-        raise SheetError("Sheet not found")
+        raise NotFound("Sheet not found")
     return s
 
 
@@ -356,7 +365,7 @@ async def update_row(db: AsyncSession, biz: Business, sheet: Sheet, row_id: str,
     if sheet.source == "people":
         p = await db.get(Person, row_id)
         if p is None or p.business_id != biz.id:
-            raise SheetError("Row not found")
+            raise NotFound("Row not found")
         if clean.get("name"):
             p.name = clean["name"]
         if "phone" in clean:
@@ -365,7 +374,7 @@ async def update_row(db: AsyncSession, biz: Business, sheet: Sheet, row_id: str,
         return {"id": p.id, "values": {"name": p.name, "phone": p.phone}}
     row = await db.get(SheetRow, row_id)
     if row is None or row.business_id != biz.id or row.sheet_id != sheet.id or row.deleted_at:
-        raise SheetError("Row not found")
+        raise NotFound("Row not found")
     merged = {**(row.values_json or {}), **clean}
     for c in sheet.columns_json:
         if c.get("required") and not merged.get(c["key"]):
@@ -381,7 +390,7 @@ async def delete_row(db: AsyncSession, biz: Business, sheet: Sheet, row_id: str)
         raise SheetError("Rows of this sheet are deleted from their register or people list")
     row = await db.get(SheetRow, row_id)
     if row is None or row.business_id != biz.id or row.sheet_id != sheet.id:
-        raise SheetError("Row not found")
+        raise NotFound("Row not found")
     row.deleted_at = now_ist()
     await db.commit()
 

@@ -1,0 +1,935 @@
+{
+ "capabilities": {
+  "business_tab": {
+   "icon": "inventory_2",
+   "key": "stock",
+   "label": {
+    "en": "Stock",
+    "hi": "स्टॉक",
+    "mr": "माल"
+   },
+   "title": "स्टॉक"
+  },
+  "capabilities": {
+   "appointments": false,
+   "customer_credit": true,
+   "labour_attendance": false,
+   "milk_collection": false,
+   "orders_with_measurements": false,
+   "purchase_scan": true,
+   "quotation": false,
+   "sale_deducts_stock": true,
+   "sites": false,
+   "stock": true,
+   "supplier_payable": true
+  },
+  "default_doc": "sale_bill",
+  "doc_kinds": [
+   "sale_bill"
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "focus": true,
+  "people_roles": [
+   "customer",
+   "supplier"
+  ],
+  "persona": "kirana",
+  "rate_card": {},
+  "rate_chart": [],
+  "units": [
+   "L",
+   "bag",
+   "box",
+   "brass",
+   "dozen",
+   "g",
+   "kg",
+   "m",
+   "ml",
+   "pc",
+   "pkt",
+   "roll",
+   "ton",
+   "trip"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "दुकान का सामान",
+   "supplier": "सप्लायर"
+  }
+ },
+ "home": {
+  "briefing": {
+   "lines": [],
+   "text": "आज के लिए कुछ खास नहीं."
+  },
+  "business": {
+   "briefing_time": "08:00",
+   "city": "Pune",
+   "district": "",
+   "languages": [
+    "hi",
+    "mr"
+   ],
+   "name": "Kirana Test",
+   "owner_name": "Ramesh",
+   "persona": "kirana",
+   "phone": "",
+   "profile": {
+    "business_tab": {
+     "icon": "inventory_2",
+     "key": "stock",
+     "label": {
+      "en": "Stock",
+      "hi": "स्टॉक",
+      "mr": "माल"
+     }
+    },
+    "capabilities": {
+     "appointments": false,
+     "customer_credit": true,
+     "labour_attendance": false,
+     "milk_collection": false,
+     "orders_with_measurements": false,
+     "purchase_scan": true,
+     "quotation": false,
+     "sale_deducts_stock": true,
+     "sites": false,
+     "stock": true,
+     "supplier_payable": true
+    },
+    "catalog": [
+     {
+      "aliases": [
+       "atta",
+       "आटा",
+       "पीठ",
+       "gehun ka aata",
+       "flour",
+       "wheat flour",
+       "chakki atta"
+      ],
+      "category": "grocery",
+      "name": "aata",
+      "unit": "kg"
+     },
+     {
+      "aliases": [
+       "rice",
+       "चावल",
+       "तांदूळ",
+       "basmati",
+       "tandul",
+       "akki",
+       "ಅಕ್ಕಿ",
+       "arisi",
+       "அரிசி",
+       "biyyam",
+       "బియ్యం",
+       "chal",
+       "চাল"
+      ],
+      "category": "grocery",
+      "name": "chawal",
+      "unit": "kg"
+     },
+     {
+      "aliases": [
+       "daal",
+       "दाल",
+       "डाळ",
+       "toor dal",
+       "arhar",
+       "moong dal"
+      ],
+      "category": "grocery",
+      "name": "dal",
+      "unit": "kg"
+     },
+     {
+      "aliases": [
+       "oil",
+       "तेल",
+       "fortune tel",
+       "fortune oil",
+       "soyabean oil",
+       "sunflower oil",
+       "mustard oil",
+       "sarson tel",
+       "enne",
+       "ಎಣ್ಣೆ",
+       "ennai",
+       "எண்ணெய்",
+       "nune",
+       "నూనె",
+       "fortune enne"
+      ],
+      "category": "grocery",
+      "name": "tel",
+      "unit": "L"
+     },
+     {
+      "aliases": [
+       "sugar",
+       "चीनी",
+       "साखर",
+       "shakkar",
+       "sakhar",
+       "sakkare",
+       "ಸಕ್ಕರೆ",
+       "sakkarai",
+       "சர்க்கரை",
+       "chakkera",
+       "చక్కెర",
+       "chini",
+       "চিনি",
+       "khand"
+      ],
+      "category": "grocery",
+      "name": "cheeni",
+      "unit": "kg"
+     },
+     {
+      "aliases": [
+       "salt",
+       "नमक",
+       "मीठ",
+       "tata namak"
+      ],
+      "category": "grocery",
+      "name": "namak",
+      "unit": "pkt"
+     },
+     {
+      "aliases": [
+       "chai",
+       "tea",
+       "चाय",
+       "चहा",
+       "tea powder"
+      ],
+      "category": "grocery",
+      "name": "chai patti",
+      "unit": "pkt"
+     },
+     {
+      "aliases": [
+       "soap",
+       "साबुन",
+       "साबण",
+       "lux",
+       "lifebuoy"
+      ],
+      "category": "home care",
+      "name": "sabun",
+      "unit": "pc"
+     },
+     {
+      "aliases": [
+       "biscuits",
+       "बिस्कुट",
+       "बिस्किट"
+      ],
+      "category": "snacks",
+      "name": "biscuit",
+      "unit": "pkt"
+     },
+     {
+      "aliases": [
+       "jira",
+       "cumin",
+       "जीरा",
+       "जिरे",
+       "jire",
+       "jeerige",
+       "ಜೀರಿಗೆ",
+       "seeragam",
+       "சீரகம்",
+       "jeelakarra",
+       "జీలకర్ర"
+      ],
+      "category": "grocery",
+      "name": "jeera",
+      "unit": "kg"
+     },
+     {
+      "aliases": [
+       "घी",
+       "तूप",
+       "desi ghee"
+      ],
+      "category": "grocery",
+      "name": "ghee",
+      "unit": "kg"
+     }
+    ],
+    "default_doc": "sale_bill",
+    "doc_kinds": [
+     "sale_bill"
+    ],
+    "examples": {
+     "en": [
+      "Ramesh 250 udhaar",
+      "Ramesh paid 100",
+      "Today's sales 4500",
+      "Ramesh ka bill: aata 5 kilo, tel 1 litre",
+      "10 bags of aata came",
+      "Set aata stock to 25 kilo",
+      "Galle mein 8450 hai"
+     ],
+     "hi": [
+      "रमेश 250 उधार",
+      "रमेश ने 100 दिए",
+      "आज की बिक्री 4500",
+      "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+      "10 बोरी आटा आया",
+      "आटा का स्टॉक 25 किलो कर दो",
+      "गल्ले में 8450 है"
+     ],
+     "mr": [
+      "रमेश 250 उधारी",
+      "रमेशने 100 दिले",
+      "आजची विक्री 4500",
+      "रमेशचे बिल: पीठ 5 किलो, तेल 1 लिटर",
+      "10 पोती पीठ आले",
+      "गल्ल्यात 8450 आहेत"
+     ]
+    },
+    "icon": "storefront",
+    "insight_rules": [
+     "collect",
+     "low_stock",
+     "lapsed_customer",
+     "profit_week",
+     "supplier_due",
+     "scheme"
+    ],
+    "modules": [
+     "customers",
+     "sales",
+     "expenses",
+     "credit",
+     "inventory",
+     "purchasing",
+     "expiry_tracking"
+    ],
+    "people_roles": [
+     "customer",
+     "supplier"
+    ],
+    "persona": "kirana",
+    "pinned": [
+     "pay_reminder",
+     "customer_hisaab",
+     "supplier_order",
+     "pro_reply",
+     "explain"
+    ],
+    "platform_version": 1,
+    "quick_questions": [
+     {
+      "label": {
+       "en": "Today's account",
+       "hi": "आज का हिसाब",
+       "mr": "आजचा हिशोब"
+      },
+      "query": "aaj ka hisaab"
+     },
+     {
+      "label": {
+       "en": "Who owes?",
+       "hi": "किसका बाकी?",
+       "mr": "कोणाचे बाकी?"
+      },
+      "query": "kiska baaki hai"
+     },
+     {
+      "label": {
+       "en": "Today's sales",
+       "hi": "आज की बिक्री",
+       "mr": "आजची विक्री"
+      },
+      "query": "aaj ki bikri kitni"
+     },
+     {
+      "label": {
+       "en": "Low stock",
+       "hi": "कम स्टॉक",
+       "mr": "कमी माल"
+      },
+      "query": "kya khatam hone wala hai"
+     }
+    ],
+    "registers": [
+     {
+      "big_figure": "balance_total",
+      "fields": [
+       {
+        "key": "amount",
+        "label": {
+         "en": "Amount",
+         "hi": "रकम",
+         "mr": "रक्कम"
+        },
+        "max": 1000000,
+        "min": 1,
+        "type": "money"
+       }
+      ],
+      "icon": "account_balance_wallet",
+      "key": "udhaar",
+      "kind": "ledger",
+      "person_noun": {
+       "en": "customer",
+       "hi": "ग्राहक",
+       "mr": "ग्राहक"
+      },
+      "person_required": true,
+      "title": {
+       "en": "Udhaar",
+       "hi": "उधार",
+       "mr": "उधारी"
+      },
+      "words": [
+       "udhaar",
+       "udhar",
+       "udhari",
+       "udhaari",
+       "credit",
+       "khata",
+       "khate",
+       "le gaya",
+       "le gayi",
+       "liya",
+       "liye",
+       "उधार",
+       "उधारी",
+       "उधारीत",
+       "खाते",
+       "ले गया",
+       "लिया",
+       "नेले",
+       "கடன்",
+       "అప్పు",
+       "ಸಾಲ",
+       "കടം",
+       "ধার",
+       "ধারে",
+       "ধাৰ",
+       "ઉધાર",
+       "ਉਧਾਰ",
+       "ଉଧାର",
+       "ادھار",
+       "baaki",
+       "baki",
+       "बाकी",
+       "बाक़ी"
+      ]
+     },
+     {
+      "big_figure": "stock_items",
+      "fields": [
+       {
+        "key": "item",
+        "label": {
+         "en": "Item",
+         "hi": "सामान",
+         "mr": "माल"
+        },
+        "type": "text"
+       },
+       {
+        "key": "qty",
+        "label": {
+         "en": "Quantity",
+         "hi": "मात्रा",
+         "mr": "संख्या"
+        },
+        "max": 100000,
+        "min": 0,
+        "type": "number"
+       },
+       {
+        "key": "unit",
+        "label": {
+         "en": "Unit",
+         "hi": "इकाई",
+         "mr": "एकक"
+        },
+        "type": "text"
+       },
+       {
+        "key": "rate",
+        "label": {
+         "en": "Rate",
+         "hi": "रेट",
+         "mr": "दर"
+        },
+        "max": 1000000,
+        "min": 0,
+        "type": "money"
+       }
+      ],
+      "icon": "inventory_2",
+      "in_words": [
+       "aaya",
+       "aaye",
+       "aayi",
+       "mangaya",
+       "kharida",
+       "liya",
+       "aaya hai",
+       "received",
+       "in",
+       "आया",
+       "आए",
+       "आले",
+       "आला",
+       "मंगाया",
+       "खरीदा",
+       "घेतले"
+      ],
+      "items": [
+       "aata",
+       "atta",
+       "chawal",
+       "rice",
+       "dal",
+       "daal",
+       "tel",
+       "oil",
+       "cheeni",
+       "sugar",
+       "namak",
+       "chai",
+       "sabun",
+       "biscuit",
+       "doodh",
+       "ghee",
+       "आटा",
+       "चावल",
+       "दाल",
+       "तेल",
+       "चीनी",
+       "साखर",
+       "पीठ",
+       "तांदूळ",
+       "डाळ",
+       "मीठ"
+      ],
+      "key": "stock",
+      "kind": "quantity",
+      "low_stock": 5,
+      "out_words": [
+       "gaya",
+       "gaye",
+       "laga",
+       "lage",
+       "use",
+       "kharch",
+       "bika",
+       "biki",
+       "nikla",
+       "khatam",
+       "गया",
+       "लगा",
+       "लगे",
+       "बिका",
+       "खत्म",
+       "वापरले",
+       "संपले",
+       "गेले",
+       "becha",
+       "beche",
+       "bechi",
+       "bech diya",
+       "bech diye",
+       "sold",
+       "बेचा",
+       "बेचे",
+       "बेची",
+       "बेच दिया",
+       "विकले",
+       "विकली",
+       "विकला"
+      ],
+      "person_required": false,
+      "set_words": [
+       "bacha",
+       "bachi",
+       "bache",
+       "baki hai",
+       "remaining",
+       "left",
+       "बचा",
+       "बची",
+       "बचे",
+       "शिल्लक"
+      ],
+      "title": {
+       "en": "Stock",
+       "hi": "स्टॉक",
+       "mr": "माल"
+      },
+      "words": [
+       "stock",
+       "maal",
+       "स्टॉक",
+       "माल"
+      ]
+     },
+     {
+      "big_figure": "today_total",
+      "fields": [
+       {
+        "key": "amount",
+        "label": {
+         "en": "Amount",
+         "hi": "रकम",
+         "mr": "रक्कम"
+        },
+        "max": 10000000,
+        "min": 1,
+        "type": "money"
+       },
+       {
+        "key": "note",
+        "label": {
+         "en": "Note",
+         "hi": "नोट",
+         "mr": "टीप"
+        },
+        "type": "text"
+       }
+      ],
+      "icon": "point_of_sale",
+      "key": "sales",
+      "kind": "money",
+      "person_required": false,
+      "title": {
+       "en": "Sales",
+       "hi": "बिक्री",
+       "mr": "विक्री"
+      },
+      "words": [
+       "bikri",
+       "bikree",
+       "sale",
+       "sales",
+       "becha",
+       "galla",
+       "बिक्री",
+       "विक्री",
+       "गल्ला",
+       "dhanda"
+      ]
+     },
+     {
+      "big_figure": "today_total",
+      "fields": [
+       {
+        "key": "amount",
+        "label": {
+         "en": "Amount",
+         "hi": "रकम",
+         "mr": "रक्कम"
+        },
+        "max": 10000000,
+        "min": 1,
+        "type": "money"
+       },
+       {
+        "key": "note",
+        "label": {
+         "en": "Note",
+         "hi": "नोट",
+         "mr": "टीप"
+        },
+        "type": "text"
+       }
+      ],
+      "icon": "payments",
+      "key": "expenses",
+      "kind": "money",
+      "person_required": false,
+      "title": {
+       "en": "Expenses",
+       "hi": "खर्चा",
+       "mr": "खर्च"
+      },
+      "words": [
+       "kharcha",
+       "kharch",
+       "expense",
+       "kharche",
+       "खर्चा",
+       "खर्च",
+       "bill bhara",
+       "bijli",
+       "rent",
+       "kiraya",
+       "किराया",
+       "भाडे"
+      ]
+     }
+    ],
+    "skills": [
+     "pay_reminder",
+     "customer_hisaab",
+     "supplier_order",
+     "pro_reply",
+     "explain",
+     "make_bill",
+     "today_summary",
+     "to_english",
+     "to_mine",
+     "thank_you"
+    ],
+    "stock_out_on": "sale",
+    "stock_register": "stock",
+    "title": {
+     "en": "Kirana / shop",
+     "hi": "किराना दुकान",
+     "mr": "किराणा दुकान"
+    },
+    "validation": {
+     "line_amount": [
+      0,
+      10000000
+     ],
+     "qty": [
+      0.001,
+      100000
+     ],
+     "rate": [
+      0,
+      1000000
+     ]
+    },
+    "words": {
+     "customer": {
+      "en": "Customer",
+      "hi": "ग्राहक",
+      "mr": "ग्राहक"
+     },
+     "inventory": {
+      "en": "Shop items",
+      "hi": "दुकान का सामान",
+      "mr": "दुकानाचा माल"
+     },
+     "supplier": {
+      "en": "Supplier",
+      "hi": "सप्लायर",
+      "mr": "पुरवठादार"
+     }
+    }
+   },
+   "state": "Maharashtra",
+   "upi_id": ""
+  },
+  "cards": [
+   {
+    "big_figure": "balance_total",
+    "caption": "बाकी",
+    "count": 0,
+    "fields": [
+     {
+      "key": "amount",
+      "label": {
+       "en": "Amount",
+       "hi": "रकम",
+       "mr": "रक्कम"
+      },
+      "max": 1000000,
+      "min": 1,
+      "type": "money"
+     }
+    ],
+    "figure": "₹0",
+    "icon": "account_balance_wallet",
+    "key": "udhaar",
+    "kind": "ledger",
+    "settings": {},
+    "title": "उधार",
+    "tone": "owed"
+   },
+   {
+    "big_figure": "stock_items",
+    "caption": "सामान · 0 कम",
+    "count": 0,
+    "fields": [
+     {
+      "key": "item",
+      "label": {
+       "en": "Item",
+       "hi": "सामान",
+       "mr": "माल"
+      },
+      "type": "text"
+     },
+     {
+      "key": "qty",
+      "label": {
+       "en": "Quantity",
+       "hi": "मात्रा",
+       "mr": "संख्या"
+      },
+      "max": 100000,
+      "min": 0,
+      "type": "number"
+     },
+     {
+      "key": "unit",
+      "label": {
+       "en": "Unit",
+       "hi": "इकाई",
+       "mr": "एकक"
+      },
+      "type": "text"
+     },
+     {
+      "key": "rate",
+      "label": {
+       "en": "Rate",
+       "hi": "रेट",
+       "mr": "दर"
+      },
+      "max": 1000000,
+      "min": 0,
+      "type": "money"
+     }
+    ],
+    "figure": "0",
+    "icon": "inventory_2",
+    "key": "stock",
+    "kind": "quantity",
+    "settings": {},
+    "title": "स्टॉक",
+    "tone": "neutral"
+   },
+   {
+    "big_figure": "today_total",
+    "caption": "आज",
+    "count": 0,
+    "fields": [
+     {
+      "key": "amount",
+      "label": {
+       "en": "Amount",
+       "hi": "रकम",
+       "mr": "रक्कम"
+      },
+      "max": 10000000,
+      "min": 1,
+      "type": "money"
+     },
+     {
+      "key": "note",
+      "label": {
+       "en": "Note",
+       "hi": "नोट",
+       "mr": "टीप"
+      },
+      "type": "text"
+     }
+    ],
+    "figure": "₹0",
+    "icon": "point_of_sale",
+    "key": "sales",
+    "kind": "money",
+    "settings": {},
+    "title": "बिक्री",
+    "tone": "received"
+   },
+   {
+    "big_figure": "today_total",
+    "caption": "आज",
+    "count": 0,
+    "fields": [
+     {
+      "key": "amount",
+      "label": {
+       "en": "Amount",
+       "hi": "रकम",
+       "mr": "रक्कम"
+      },
+      "max": 10000000,
+      "min": 1,
+      "type": "money"
+     },
+     {
+      "key": "note",
+      "label": {
+       "en": "Note",
+       "hi": "नोट",
+       "mr": "टीप"
+      },
+      "type": "text"
+     }
+    ],
+    "figure": "₹0",
+    "icon": "payments",
+    "key": "expenses",
+    "kind": "money",
+    "settings": {},
+    "title": "खर्चा",
+    "tone": "owed"
+   }
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "intelligence_keys": [
+   "earns",
+   "has_data",
+   "health",
+   "insights",
+   "kpis",
+   "summary",
+   "trend"
+  ],
+  "ledger": {
+   "payable": 0,
+   "payable_display": "₹0",
+   "payable_people": 0,
+   "receivable": 0,
+   "receivable_display": "₹0",
+   "receivable_people": 0
+  },
+  "quick_questions": [
+   {
+    "label": "आज का हिसाब",
+    "query": "aaj ka hisaab"
+   },
+   {
+    "label": "किसका बाकी?",
+    "query": "kiska baaki hai"
+   },
+   {
+    "label": "आज की बिक्री",
+    "query": "aaj ki bikri kitni"
+   },
+   {
+    "label": "कम स्टॉक",
+    "query": "kya khatam hone wala hai"
+   }
+  ]
+ },
+ "operations_today": {
+  "items": []
+ }
+}

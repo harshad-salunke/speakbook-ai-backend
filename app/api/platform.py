@@ -15,6 +15,7 @@ from app.core.security import CurrentUser, get_business, get_current_user
 from app.db import get_db
 from app.models import Business
 from app.services import sheets as sheet_svc
+from app.services.sheets import http_status as sheet_status
 
 router = APIRouter(prefix="/v1")
 MAX_UPLOAD = 8 * 1024 * 1024
@@ -139,7 +140,7 @@ async def add_row(sheet_id: str, body: RowIn, user: CurrentUser = Depends(get_cu
     try:
         return {"row": await sheet_svc.add_row(db, biz, s, body.values, "app", user.id)}
     except sheet_svc.SheetError as e:
-        raise HTTPException(422, str(e))
+        raise HTTPException(sheet_status(e), str(e))
 
 
 @router.put("/sheets/{sheet_id}/rows/{row_id}")
@@ -149,7 +150,7 @@ async def update_row(sheet_id: str, row_id: str, body: RowIn, biz: Business = De
     try:
         return {"row": await sheet_svc.update_row(db, biz, s, row_id, body.values)}
     except sheet_svc.SheetError as e:
-        raise HTTPException(422, str(e))
+        raise HTTPException(sheet_status(e), str(e))
 
 
 @router.delete("/sheets/{sheet_id}/rows/{row_id}")
@@ -159,7 +160,7 @@ async def delete_row(sheet_id: str, row_id: str, biz: Business = Depends(get_bus
     try:
         await sheet_svc.delete_row(db, biz, s, row_id)
     except sheet_svc.SheetError as e:
-        raise HTTPException(422, str(e))
+        raise HTTPException(sheet_status(e), str(e))
     return {"deleted": True}
 
 
