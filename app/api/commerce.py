@@ -23,6 +23,7 @@ from app.services import billing, documents, inventory, tools, turnctx
 from app.services.calc import IST
 from app.services.numbers import fmt_money
 from app.services.sheets import SheetError
+from app.services.sheets import http_status as sheet_status
 
 router = APIRouter(prefix="/v1")
 
@@ -118,7 +119,7 @@ async def invoice_create(body: InvoiceIn, user: CurrentUser = Depends(get_curren
         out = await tools.create_invoice(c, body.customer, [i.model_dump() for i in body.items],
                                          on_credit=body.payment == "credit", paid=body.paid)
     except SheetError as e:
-        raise HTTPException(422, str(e)) from e
+        raise HTTPException(sheet_status(e), str(e)) from e
     if out.intent != "bill" or not out.document:
         raise HTTPException(422, out.speak_text or "Could not make the bill")
     await db.commit()

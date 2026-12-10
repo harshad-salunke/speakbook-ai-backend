@@ -212,6 +212,13 @@ def _l(d: dict | list | str | None, lang: str):
     return d or ""
 
 
+def fits(biz: Business, types: list | None) -> bool:
+    """A scheme for these business types fits this business: by its type or an enabled module (K11)."""
+    from app.services import catalog
+
+    return catalog.matches_types(biz.persona, list((biz.profile_json or {}).get("modules") or []), types)
+
+
 def scheme_json(s: Scheme, lang: str, status: str = "", biz: Business | None = None) -> dict:
     name = _l(s.name, lang)
     benefit = _l(s.benefit, lang)
@@ -223,7 +230,7 @@ def scheme_json(s: Scheme, lang: str, status: str = "", biz: Business | None = N
             "states": s.states or [], "all_india": not s.states, "benefit": benefit or word(SEE_SITE, lang),
             "benefit_known": bool(benefit), "who_can_apply": who, "documents": docs, "how_to_apply": how or word(SEE_SITE, lang),
             "status": status, "see_site": word(SEE_SITE, lang),
-            "for_my_business": bool(biz and biz.persona in (s.business_types or [])),
+            "for_my_business": bool(biz and fits(biz, s.business_types)),
             "for_my_state": bool(biz and (not s.states or biz.state in s.states)),
             "new": False}
 
@@ -252,7 +259,7 @@ async def listing(c: C, filt: str = "mine") -> dict:
     updates = (await c.db.execute(select(SchemeUpdate).order_by(SchemeUpdate.found_at.desc()).limit(20))).scalars().all()
     ups = [{"id": u.id, "title": u.title, "summary": _l(u.summary_json, c.lang), "source_url": u.source_url,
             "scheme_id": u.scheme_id, "found_at": u.found_at.isoformat() if u.found_at else ""}
-           for u in updates if c.biz.persona in (u.business_types or [])]
+           for u in updates if fits(c.biz, u.business_types)]
     return {"schemes": out, "updates": ups, "notice": word(NO_PRIVATE, c.lang), "final_word": word(FINAL_WORD, c.lang)}
 
 
@@ -359,7 +366,7 @@ async def eligibility(c: C, answers: dict, scheme_id: str = "") -> dict:
     a.update({k: v for k, v in (answers or {}).items() if v is not None})
     q = select(Scheme).where(Scheme.verified == 1)
     rows = [s for s in (await c.db.execute(q)).scalars().all()
-            if (scheme_id and s.id == scheme_id) or (not scheme_id and c.biz.persona in (s.business_types or []))]
+            if (scheme_id and s.id == scheme_id) or (not scheme_id and fits(c.biz, s.business_types))]
     out = []
     for s in rows:
         r = check_one(s, a)

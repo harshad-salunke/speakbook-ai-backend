@@ -1,0 +1,769 @@
+{
+ "as": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "bn": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "brx": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": null,
+  "cards": [
+   [
+    "उधार",
+    "बाकी"
+   ],
+   [
+    "आमदनी",
+    "आज"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का हिसाब",
+   "किसका बाकी?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "doi": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": null,
+  "cards": [
+   [
+    "उधार",
+    "बाकी"
+   ],
+   [
+    "आमदनी",
+    "आज"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का हिसाब",
+   "किसका बाकी?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "en": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "Udhaar 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [],
+  "words": {}
+ },
+ "gu": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "hi": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": null,
+  "cards": [
+   [
+    "उधार",
+    "बाकी"
+   ],
+   [
+    "आमदनी",
+    "आज"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का हिसाब",
+   "किसका बाकी?"
+  ],
+  "same_as_hi_or_en": [],
+  "words": {}
+ },
+ "kn": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "kok": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": null,
+  "cards": [
+   [
+    "उधार",
+    "बाकी"
+   ],
+   [
+    "आमदनी",
+    "आज"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का हिसाब",
+   "किसका बाकी?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "ks": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "mai": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": null,
+  "cards": [
+   [
+    "उधार",
+    "बाकी"
+   ],
+   [
+    "आमदनी",
+    "आज"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का हिसाब",
+   "किसका बाकी?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "ml": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "mni": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "mr": {
+  "briefing": "आजसाठी विशेष काही नाही.",
+  "business_tab": null,
+  "cards": [
+   [
+    "उधारी",
+    "बाकी"
+   ],
+   [
+    "उत्पन्न",
+    "आज"
+   ],
+   [
+    "खर्च",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आजचा हिशोब",
+   "कोणाचे बाकी?"
+  ],
+  "same_as_hi_or_en": [
+   "examples",
+   "period"
+  ],
+  "words": {}
+ },
+ "ne": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": null,
+  "cards": [
+   [
+    "उधार",
+    "बाकी"
+   ],
+   [
+    "आमदनी",
+    "आज"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का हिसाब",
+   "किसका बाकी?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "or": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "pa": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "sa": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": null,
+  "cards": [
+   [
+    "उधार",
+    "बाकी"
+   ],
+   [
+    "आमदनी",
+    "आज"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का हिसाब",
+   "किसका बाकी?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "sat": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "sd": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "ta": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "te": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ },
+ "ur": {
+  "briefing": "Nothing special for today.",
+  "business_tab": null,
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Income",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions"
+  ],
+  "words": {}
+ }
+}

@@ -59,7 +59,7 @@ def install_request_logging(app: FastAPI) -> None:
     @app.middleware("http")
     async def log_requests(request: Request, call_next):
         start = time.perf_counter()
-        limited = ratelimit.check(request)
+        limited = await ratelimit.check_any(request)
         if limited is not None:
             request.scope["route_template"] = ratelimit.ai_route(request.url.path)
         response = limited or await call_next(request)

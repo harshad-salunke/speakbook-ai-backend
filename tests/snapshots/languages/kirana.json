@@ -1,0 +1,1175 @@
+{
+ "as": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ },
+ "bn": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ },
+ "brx": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "स्टॉक",
+  "cards": [
+   [
+    "उधार",
+    "बाकी"
+   ],
+   [
+    "स्टॉक",
+    "सामान · 0 कम"
+   ],
+   [
+    "बिक्री",
+    "आज"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का हिसाब",
+   "किसका बाकी?",
+   "आज की बिक्री",
+   "कम स्टॉक"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "दुकान का सामान",
+   "supplier": "सप्लायर"
+  }
+ },
+ "doi": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "स्टॉक",
+  "cards": [
+   [
+    "उधार",
+    "बाकी"
+   ],
+   [
+    "स्टॉक",
+    "सामान · 0 कम"
+   ],
+   [
+    "बिक्री",
+    "आज"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का हिसाब",
+   "किसका बाकी?",
+   "आज की बिक्री",
+   "कम स्टॉक"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "दुकान का सामान",
+   "supplier": "सप्लायर"
+  }
+ },
+ "en": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "Ramesh 250 udhaar",
+   "Ramesh paid 100",
+   "Today's sales 4500",
+   "Ramesh ka bill: aata 5 kilo, tel 1 litre",
+   "10 bags of aata came",
+   "Set aata stock to 25 kilo",
+   "Galle mein 8450 hai"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ },
+ "gu": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ },
+ "hi": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "स्टॉक",
+  "cards": [
+   [
+    "उधार",
+    "बाकी"
+   ],
+   [
+    "स्टॉक",
+    "सामान · 0 कम"
+   ],
+   [
+    "बिक्री",
+    "आज"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का हिसाब",
+   "किसका बाकी?",
+   "आज की बिक्री",
+   "कम स्टॉक"
+  ],
+  "same_as_hi_or_en": [],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "दुकान का सामान",
+   "supplier": "सप्लायर"
+  }
+ },
+ "kn": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ },
+ "kok": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "स्टॉक",
+  "cards": [
+   [
+    "उधार",
+    "बाकी"
+   ],
+   [
+    "स्टॉक",
+    "सामान · 0 कम"
+   ],
+   [
+    "बिक्री",
+    "आज"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का हिसाब",
+   "किसका बाकी?",
+   "आज की बिक्री",
+   "कम स्टॉक"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "दुकान का सामान",
+   "supplier": "सप्लायर"
+  }
+ },
+ "ks": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ },
+ "mai": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "स्टॉक",
+  "cards": [
+   [
+    "उधार",
+    "बाकी"
+   ],
+   [
+    "स्टॉक",
+    "सामान · 0 कम"
+   ],
+   [
+    "बिक्री",
+    "आज"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का हिसाब",
+   "किसका बाकी?",
+   "आज की बिक्री",
+   "कम स्टॉक"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "दुकान का सामान",
+   "supplier": "सप्लायर"
+  }
+ },
+ "ml": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ },
+ "mni": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ },
+ "mr": {
+  "briefing": "आजसाठी विशेष काही नाही.",
+  "business_tab": "माल",
+  "cards": [
+   [
+    "उधारी",
+    "बाकी"
+   ],
+   [
+    "माल",
+    "माल · 0 कमी"
+   ],
+   [
+    "विक्री",
+    "आज"
+   ],
+   [
+    "खर्च",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधारी",
+   "रमेशने 100 दिले",
+   "आजची विक्री 4500",
+   "रमेशचे बिल: पीठ 5 किलो, तेल 1 लिटर",
+   "10 पोती पीठ आले",
+   "गल्ल्यात 8450 आहेत"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आजचा हिशोब",
+   "कोणाचे बाकी?",
+   "आजची विक्री",
+   "कमी माल"
+  ],
+  "same_as_hi_or_en": [
+   "period"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "दुकानाचा माल",
+   "supplier": "पुरवठादार"
+  }
+ },
+ "ne": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "स्टॉक",
+  "cards": [
+   [
+    "उधार",
+    "बाकी"
+   ],
+   [
+    "स्टॉक",
+    "सामान · 0 कम"
+   ],
+   [
+    "बिक्री",
+    "आज"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का हिसाब",
+   "किसका बाकी?",
+   "आज की बिक्री",
+   "कम स्टॉक"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "दुकान का सामान",
+   "supplier": "सप्लायर"
+  }
+ },
+ "or": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ },
+ "pa": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ },
+ "sa": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "स्टॉक",
+  "cards": [
+   [
+    "उधार",
+    "बाकी"
+   ],
+   [
+    "स्टॉक",
+    "सामान · 0 कम"
+   ],
+   [
+    "बिक्री",
+    "आज"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का हिसाब",
+   "किसका बाकी?",
+   "आज की बिक्री",
+   "कम स्टॉक"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "दुकान का सामान",
+   "supplier": "सप्लायर"
+  }
+ },
+ "sat": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ },
+ "sd": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ },
+ "ta": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ },
+ "te": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ },
+ "ur": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Stock",
+  "cards": [
+   [
+    "Udhaar",
+    "due"
+   ],
+   [
+    "Stock",
+    "items · 0 low"
+   ],
+   [
+    "Sales",
+    "today"
+   ],
+   [
+    "Expenses",
+    "today"
+   ]
+  ],
+  "examples": [
+   "रमेश 250 उधार",
+   "रमेश ने 100 दिए",
+   "आज की बिक्री 4500",
+   "रमेश का बिल: आटा 5 किलो, तेल 1 लीटर",
+   "10 बोरी आटा आया",
+   "आटा का स्टॉक 25 किलो कर दो",
+   "गल्ले में 8450 है"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's account",
+   "Who owes?",
+   "Today's sales",
+   "Low stock"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Shop items",
+   "supplier": "Supplier"
+  }
+ }
+}

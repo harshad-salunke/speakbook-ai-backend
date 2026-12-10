@@ -10,7 +10,8 @@ access. New tables and new columns are added at startup (db.create_all + db.sync
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, Text, text
+from sqlalchemy import (JSON, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, Text,
+                        UniqueConstraint, text)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -76,6 +77,8 @@ class Person(Base):
     # customer | supplier | worker | farmer | client ("" = customer). Set when a purchase bill
     # names a supplier, attendance names a worker, a collection names a farmer.
     role: Mapped[str | None] = mapped_column(String(20), nullable=True, default="")
+    # Udhaar limit (C12): a new credit entry past it shows a warning on the card; never blocks. None = no limit.
+    credit_limit: Mapped[float | None] = mapped_column(Float, nullable=True)
     notes: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
@@ -93,6 +96,10 @@ class Entry(Base):
     person_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("people.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # PLAN U1 (additive, nullable): the site an entry belongs to (contractor labour, expenses, client
+    # payments roll up per site), and the order or document it settles (an advance on an order).
+    site_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    ref_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     values_json: Mapped[dict] = mapped_column(Json, default=dict)
     amount: Mapped[float] = mapped_column(Float, default=0.0)  # money value of the entry
     delta: Mapped[float] = mapped_column(Float, default=0.0)  # signed effect on person balance
@@ -264,6 +271,30 @@ class VoiceSession(Base):
 
 
 # ── Finale: catalog + stock ledger, purchases, sites, insights, schemes, Paisa ─────────────
+class RateLimitHit(Base):
+    """AI requests per (hashed bearer token, minute) when RATE_LIMIT_STORE=db (PLAN F14, D46): one count
+    shared by every worker and replica. No user content; old minutes are deleted as they pass."""
+    __tablename__ = "rate_limit_hits"
+    key: Mapped[str] = mapped_column(String(16), primary_key=True)
+    minute: Mapped[int] = mapped_column(Integer, primary_key=True)  # Unix time // 60
+    hits: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class NumberSeries(Base):
+    """Next document number per (business, series, financial year) (PLAN U5). Taken with one atomic
+    UPDATE … RETURNING, so two bills made at the same moment never share a number and a deleted
+    document never gives its number back. fy = "" when the business does not reset numbers yearly."""
+    __tablename__ = "number_series"
+    __table_args__ = (UniqueConstraint("business_id", "series", "fy", name="uq_number_series"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    business_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("businesses.id", ondelete="CASCADE"), index=True
+    )
+    series: Mapped[str] = mapped_column(String(10))
+    fy: Mapped[str] = mapped_column(String(5), default="")
+    next_no: Mapped[int] = mapped_column(Integer, default=1)
+
+
 class Site(Base):
     """A contractor's work site (Kothrud, Baner...). Stock, labour and expenses can belong to one."""
     __tablename__ = "sites"
@@ -275,6 +306,7 @@ class Site(Base):
     aliases: Mapped[list] = mapped_column(Json, default=list)
     client_person_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="active")  # active | done
+    budget: Mapped[float | None] = mapped_column(Float, nullable=True)  # U4: what the owner plans to spend
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -295,6 +327,7 @@ class Item(Base):
     last_buy_price: Mapped[float | None] = mapped_column(Float, nullable=True)
     min_qty: Mapped[float | None] = mapped_column(Float, nullable=True)  # set by voice; else learned
     category: Mapped[str] = mapped_column(String(60), default="")
+    hsn: Mapped[str | None] = mapped_column(String(8), nullable=True)  # GST bills (U5, opt-in)
     active: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 

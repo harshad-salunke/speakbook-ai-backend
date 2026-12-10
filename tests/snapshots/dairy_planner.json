@@ -1,0 +1,149 @@
+{
+ "profile": {
+  "business": "Dairy Test",
+  "languages": [
+   "hi",
+   "mr"
+  ],
+  "people": [],
+  "primary_language": "hi",
+  "registers": [
+   {
+    "fields": [
+     {
+      "key": "shift",
+      "label": "Shift",
+      "type": "enum"
+     },
+     {
+      "key": "litres",
+      "label": "Litres",
+      "type": "number"
+     },
+     {
+      "key": "fat",
+      "label": "Fat",
+      "type": "number"
+     },
+     {
+      "key": "rate",
+      "label": "Rate",
+      "type": "money"
+     }
+    ],
+    "key": "milk",
+    "kind": "collection",
+    "title": "दूध संकलन"
+   },
+   {
+    "fields": [
+     {
+      "key": "amount",
+      "label": "Amount",
+      "type": "money"
+     }
+    ],
+    "key": "farmer_payments",
+    "kind": "ledger",
+    "title": "किसान भुगतान"
+   },
+   {
+    "fields": [
+     {
+      "key": "rate",
+      "label": "Rate / litre",
+      "type": "money"
+     }
+    ],
+    "key": "rates",
+    "kind": "rate",
+    "title": "रेट"
+   },
+   {
+    "fields": [
+     {
+      "key": "amount",
+      "label": "Amount",
+      "type": "money"
+     },
+     {
+      "key": "note",
+      "label": "Note",
+      "type": "text"
+     }
+    ],
+    "key": "milk_sales",
+    "kind": "money",
+    "title": "दूध बिक्री"
+   },
+   {
+    "fields": [
+     {
+      "key": "item",
+      "label": "Item",
+      "type": "text"
+     },
+     {
+      "key": "qty",
+      "label": "Quantity",
+      "type": "number"
+     },
+     {
+      "key": "unit",
+      "label": "Unit",
+      "type": "text"
+     },
+     {
+      "key": "rate",
+      "label": "Rate",
+      "type": "money"
+     }
+    ],
+    "key": "feed",
+    "kind": "quantity",
+    "title": "पशु आहार"
+   }
+  ],
+  "stock_items": [],
+  "type": "dairy"
+ },
+ "prompt_sections": [
+  "PROFILE",
+  "SKILLS",
+  "SCREEN",
+  "CONVERSATION SO FAR",
+  "LANGUAGE CODES",
+  "OWNER JUST SAID"
+ ],
+ "system_sha256": "1b492d390c26364e91beefaf40042f61b3d6d2c5633be7271538b7814b74cba9",
+ "tools": [
+  "add_entries",
+  "get_balance",
+  "pending_list",
+  "get_totals",
+  "get_stock",
+  "make_bill",
+  "statement",
+  "undo_last",
+  "correct_last",
+  "update_profile",
+  "run_skill",
+  "text_task",
+  "react",
+  "business_insight",
+  "add_task",
+  "capabilities",
+  "ask_followup",
+  "answer",
+  "draft_document",
+  "edit_document",
+  "finalize_document",
+  "adjust_stock",
+  "set_min_stock",
+  "read_screen",
+  "explain_scheme",
+  "schedule_reminder",
+  "match_payment",
+  "get_finance_summary"
+ ]
+}

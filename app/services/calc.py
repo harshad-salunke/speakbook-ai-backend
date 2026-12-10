@@ -7,6 +7,7 @@ Entries are plain dicts: amount, delta, values, occurred_at (aware datetime), pe
 
 from collections import defaultdict
 from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
 from datetime import datetime, timedelta, timezone
 
 from app.core.clock import IST  # re-exported: calc.IST
@@ -162,8 +163,8 @@ def bill(items: list[dict], paid: float = 0.0) -> Result:
     return Result(due, working, lines + [{"gross": gross, "paid": paid}])
 
 
-def milk_statement(collections: list[dict], payments: list[dict]) -> Result:
-    """Day-by-day litres, fat, rate, amount; total, paid, due (owed to the farmer)."""
+def milk_statement(collections: list[dict], payments: list[dict], deductions: list[dict] | None = None) -> Result:
+    """Day-by-day litres, fat, rate, amount; total, paid, deducted (feed given), due (owed to the farmer)."""
     by_day: dict[str, dict] = defaultdict(lambda: {"litres": 0.0, "amount": 0.0, "fat": [], "rate": 0.0})
     for e in sorted(collections, key=lambda x: x["occurred_at"]):
         v = e.get("values") or {}
@@ -181,9 +182,10 @@ def milk_statement(collections: list[dict], payments: list[dict]) -> Result:
                       "amount": round(row["amount"], 2)})
     gross = round(sum(l["amount"] for l in lines), 2)
     paid = round(sum(float(p.get("amount") or 0) for p in payments), 2)
-    due = round(gross - paid, 2)
-    working = f"{fmt_num(gross)} − {fmt_num(paid)}" if paid else fmt_num(gross)
-    return Result(due, working, lines + [{"gross": gross, "paid": paid,
+    deducted = round(sum(float(p.get("amount") or 0) for p in deductions or []), 2)
+    due = round(gross - paid - deducted, 2)
+    working = fmt_num(gross) + (f" − {fmt_num(paid)}" if paid else "") + (f" − {fmt_num(deducted)} feed" if deducted else "")
+    return Result(due, working, lines + [{"gross": gross, "paid": paid, "deducted": deducted,
                                           "litres": round(sum(l["litres"] for l in lines), 2)}])
 
 
@@ -238,6 +240,146 @@ def doc_totals(lines: list[dict], discount: float = 0.0, advance: float = 0.0, p
     return Result(due, " ".join(parts) + f" = {fmt_num(due)}",
                   out + [{"gross": gross, "discount": discount, "net": net, "advance": advance, "paid": paid,
                           "due": due}])
+
+
+def _d(x) -> Decimal:
+    return Decimal(str(x if x not in (None, "") else 0))
+
+
+def _r2(x: Decimal) -> Decimal:
+    return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _f(x: Decimal) -> float:
+    return float(_r2(x))
+
+
+def invoice_totals(lines: list[dict], *, bill_discount_pct: float = 0, bill_discount_amt: float = 0,
+                   charges: list[dict] | None = None, tax_mode: str = "none", advance: float = 0,
+                   paid: float = 0, round_off: bool = True, retention_pct: float = 0) -> Result:
+    """The universal bill (PLAN U5, docs/universal-billing-system.md §3.3). Money in Decimal inside.
+
+    line amount = qty × rate − line discount; subtotal = Σ lines; bill discount = subtotal × pct (stays a
+    percentage, so it re-applies after edits) or a fixed amount; taxable = subtotal − bill discount +
+    taxable charges; tax per line rate on its share after the bill discount (tax_mode "intra" → CGST +
+    SGST, half each; "inter" → IGST; "none" → no tax); round-off to the rupee; due = total − advance − paid.
+    Refuses negative quantities, rates or charges, a discount above the subtotal, and advance + paid
+    above the total. lines: [{name, qty, rate|price, discount?, tax_rate?}]; charges: [{label, amount,
+    taxable?, tax_rate?}]."""
+    if tax_mode not in ("none", "intra", "inter"):
+        raise ValueError("tax_mode must be none, intra or inter")
+    pct = _d(bill_discount_pct)
+    if not Decimal(0) <= pct <= Decimal(100):
+        raise ValueError("discount % must be between 0 and 100")
+    out, subtotal = [], Decimal(0)
+    for l in lines:
+        qty = _d(l.get("qty") if l.get("qty") not in (None, "") else 1)
+        rate = _d(l.get("rate") if l.get("rate") is not None else l.get("price"))
+        ldisc = _d(l.get("discount"))
+        if qty < 0 or rate < 0 or ldisc < 0:
+            raise ValueError("quantity, rate and discount cannot be negative")
+        amount = _r2(qty * rate - ldisc)
+        if amount < 0:
+            raise ValueError("a line discount cannot exceed the line")
+        subtotal += amount
+        out.append({**l, "qty": float(qty), "rate": float(rate), "discount": float(ldisc), "amount": float(amount),
+                    "tax_rate": float(_d(l.get("tax_rate")))})
+    subtotal = _r2(subtotal)
+    bill_disc = _r2(subtotal * pct / 100) if pct else _r2(_d(bill_discount_amt))
+    if bill_disc < 0 or bill_disc > subtotal:
+        raise ValueError("the discount cannot be more than the bill")
+    share = (subtotal - bill_disc) / subtotal if subtotal else Decimal(0)
+    tax = Decimal(0)
+    if tax_mode != "none":
+        for l in out:
+            tax += _d(l["amount"]) * share * _d(l["tax_rate"]) / 100
+    charge_rows, taxable_ch, plain_ch = [], Decimal(0), Decimal(0)
+    for ch in charges or []:
+        amt = _r2(_d(ch.get("amount")))
+        if amt < 0:
+            raise ValueError("a charge cannot be negative")
+        taxed = bool(ch.get("taxable")) and tax_mode != "none"
+        if taxed:
+            taxable_ch += amt
+            tax += amt * _d(ch.get("tax_rate")) / 100
+        else:
+            plain_ch += amt
+        charge_rows.append({"label": str(ch.get("label") or ""), "amount": float(amt), "taxable": taxed})
+    tax = _r2(tax)
+    taxable = _r2(subtotal - bill_disc + taxable_ch)
+    exact = taxable + tax + plain_ch
+    total = exact.quantize(Decimal("1"), rounding=ROUND_HALF_UP) if round_off else _r2(exact)
+    roff = _r2(total - exact)
+    ret_pct = _d(retention_pct)
+    if not Decimal(0) <= ret_pct <= Decimal(20):
+        raise ValueError("retention must be between 0 and 20 %")
+    retention = _r2(total * ret_pct / 100)  # held back by the client until the work is handed over
+    adv, pd = _r2(_d(advance)), _r2(_d(paid))
+    if adv < 0 or pd < 0 or retention + adv + pd > total:
+        raise ValueError("advance and payments cannot be more than the bill")
+    due = _r2(total - retention - adv - pd)
+    cgst = sgst = igst = Decimal(0)
+    if tax_mode == "intra":
+        cgst = _r2(tax / 2)
+        sgst = tax - cgst
+    elif tax_mode == "inter":
+        igst = tax
+    # The working, as the owner hears it: "2 × 800 + 1 × 1,200 = 2,800 − 5% (140) = 2,660 + 50 delivery = 2,710"
+    w = " + ".join(f"{fmt_num(l['qty'])} × {fmt_num(l['rate'])}" + (f" − {fmt_num(l['discount'])}" if l["discount"] else "")
+                   for l in out) or "0"
+    w += f" = {fmt_num(_f(subtotal))}"
+    if bill_disc:
+        w += (f" − {fmt_num(float(pct))}% ({fmt_num(_f(bill_disc))})" if pct else f" − {fmt_num(_f(bill_disc))}")
+        w += f" = {fmt_num(_f(subtotal - bill_disc))}"
+    for ch in charge_rows:
+        w += f" + {fmt_num(ch['amount'])} {ch['label']}".rstrip()
+    if tax:
+        w += f" + {fmt_num(_f(tax))} GST"
+    if roff:
+        w += f" {'+' if roff > 0 else '−'} {fmt_num(abs(_f(roff)))} round-off"
+    w += f" = {fmt_num(_f(total))}"
+    if retention:
+        w += f" − {fmt_num(float(ret_pct))}% retention ({fmt_num(_f(retention))})"
+    if adv or pd:
+        w += "".join(f" − {fmt_num(_f(x))}" for x in (adv, pd) if x)
+    if retention or adv or pd:
+        w += f" = {fmt_num(_f(due))} due"
+    summary = {"subtotal": _f(subtotal), "discount": _f(bill_disc), "discount_pct": float(pct), "charges": charge_rows,
+               "taxable": _f(taxable), "tax": _f(tax), "cgst": _f(cgst), "sgst": _f(sgst), "igst": _f(igst),
+               "round_off": _f(roff), "total": _f(total), "retention": _f(retention),
+               "retention_pct": float(ret_pct), "advance": _f(adv), "paid": _f(pd), "due": _f(due),
+               "tax_mode": tax_mode}
+    return Result(_f(due), w, out + [summary])
+
+
+def credit_left(rows: list[dict]) -> dict[str, float]:
+    """What is still unpaid of each credit entry of ONE person (PLAN U5 payment status).
+    rows: [{id, delta, occurred_at, doc_id?}]; credit = delta > 0, payment = delta < 0. A payment
+    tagged with a bill's doc_id settles that bill first; every other payment settles the oldest credit
+    first (FIFO, as finance.on_time_rate). Returns {credit entry id: amount left}."""
+    rows = sorted(rows, key=lambda r: r["occurred_at"])
+    credits = [{"id": r["id"], "doc": r.get("doc_id"), "left": _d(r["delta"])} for r in rows if r["delta"] > 0]
+    loose = Decimal(0)
+    for p in (r for r in rows if r["delta"] < 0):
+        amt = -_d(p["delta"])
+        for cr in credits:
+            if p.get("doc_id") and cr["doc"] == p["doc_id"] and amt > 0:
+                take = min(cr["left"], amt)
+                cr["left"] -= take
+                amt -= take
+        loose += amt
+    for cr in credits:
+        take = min(cr["left"], loose)
+        cr["left"] -= take
+        loose -= take
+    return {cr["id"]: _f(cr["left"]) for cr in credits}
+
+
+def payment_status(amount: float, left: float) -> str:
+    """unpaid | partial | paid, from a bill's amount and what is still left of it."""
+    if left <= 0.005:
+        return "paid"
+    return "unpaid" if left >= amount - 0.005 else "partial"
 
 
 def doc_summary(res: Result) -> dict:
@@ -319,6 +461,13 @@ def profit(sales: float, cogs: float, expenses: float) -> Result:
     return Result(value, f"{fmt_num(sales)} − {fmt_num(cogs)} − {fmt_num(expenses)} = {fmt_num(value)}")
 
 
+def margin(sell: float, buy: float) -> Result:
+    """Per-unit margin (C10): sell − buy, and its share of the selling price in % (one decimal)."""
+    value = round(float(sell) - float(buy), 2)
+    pct = round(100 * value / float(sell), 1) if sell else 0.0
+    return Result(value, f"{fmt_num(sell)} − {fmt_num(buy)} = {fmt_num(value)} ({fmt_num(pct)}%)", [{"pct": pct}])
+
+
 def cogs(sold: list[dict]) -> Result:
     """sold: [{qty, buy_price}] -> cost of the goods sold. Lines without a buy price are skipped
     and counted, so the screen can say the profit is incomplete."""
@@ -356,16 +505,19 @@ def milk_rate(chart: list[dict], fat: float | None, flat: float = 0.0) -> float:
 
 
 def weekly_labour(rows: list[dict], wage: float, advances: dict[str, float] | None = None) -> Result:
-    """rows: [{worker, full, half}] per worker for the period. Pay = full × wage + half × wage/2 − advance."""
+    """rows: [{worker, full, half}] per worker for the period. Pay = full × wage + half × wage/2 − advance.
+    advances: what each worker still owes (outstanding advances). Only up to his wages is taken (pay never
+    goes below 0); the rest is `carry`, left on his account for the next bill (owner decision 2026-12-11)."""
     advances = advances or {}
     out, total = [], 0.0
     for r in rows:
         w = float(r.get("wage") or wage)
         gross = round(float(r.get("full") or 0) * w + float(r.get("half") or 0) * w / 2, 2)
-        adv = round(float(advances.get(r["worker"], 0)), 2)
+        owed = max(round(float(advances.get(r["worker"], 0)), 2), 0.0)
+        adv = min(owed, gross)
         pay = round(gross - adv, 2)
         total += pay
-        out.append({**r, "wage": w, "gross": gross, "advance": adv, "pay": pay})
+        out.append({**r, "wage": w, "gross": gross, "advance": adv, "carry": round(owed - adv, 2), "pay": pay})
     total = round(total, 2)
     return Result(total, " + ".join(fmt_num(o["pay"]) for o in out) if 1 < len(out) <= 6 else fmt_num(total),
                   out)

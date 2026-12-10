@@ -36,6 +36,9 @@ TPL = {
                         "en": "{name} has not come for {days} days; earlier every week."},
     "profit_week": {"hi": "इस हफ्ते मुनाफ़ा {this}, पिछले हफ्ते {last}।", "mr": "या आठवड्यात नफा {this}, मागच्या आठवड्यात {last}.",
                     "en": "Profit this week {this}, last week {last}."},
+    "promised": {"hi": "{name} ने {date} तक {amount} देने को कहा था, अभी बाकी है।",
+                 "mr": "{name} ने {date} पर्यंत {amount} देतो म्हटले होते, अजून बाकी आहे.",
+                 "en": "{name} promised to pay {amount} by {date}; still due."},
     "supplier_due": {"hi": "{name} को {amount} देना है, {days} दिन हो गए।", "mr": "{name} ला {amount} देणे आहे, {days} दिवस झाले.",
                      "en": "{amount} to pay {name}, {days} days now."},
     "deliveries_due": {"hi": "{when} {count} डिलीवरी: {list}।", "mr": "{when} {count} डिलिव्हरी: {list}.",
@@ -67,7 +70,7 @@ ACTIONS = {
     "speak": {"hi": "बोलिए", "mr": "बोला", "en": "Speak"},
 }
 WHEN = {"today": {"hi": "आज", "mr": "आज", "en": "today"}, "tomorrow": {"hi": "कल", "mr": "उद्या", "en": "tomorrow"}}
-PRIORITY = {"collect": 90, "low_stock": 85, "out_stock": 88, "deliveries_due": 95, "late_orders": 92, "wages_due": 90,
+PRIORITY = {"promised": 93, "collect": 90, "low_stock": 85, "out_stock": 88, "deliveries_due": 95, "late_orders": 92, "wages_due": 90,
             "site_material_low": 84, "milk_vs_avg": 86, "farmer_payments_due": 88, "supplier_due": 70,
             "lapsed_customer": 60, "profit_week": 65, "scheme": 50}
 
@@ -103,12 +106,37 @@ def due_date(v, today: date) -> date | None:
 
 
 # ── rules ─────────────────────────────────────────────────────────────────────────────────
+async def r_promised(c: C, langs) -> list[dict]:
+    """C12: udhaar promised back by a date ('15 tarikh tak dega') that has come, and he still owes."""
+    regs = [r.id for r in c.kinds("ledger")]
+    if not regs:
+        return []
+    today = calc.now_ist().date()
+    rows = await store.entries(c.db, c.biz.id, regs)
+    best = None
+    for e in rows:
+        d = due_date((e.values_json or {}).get("due"), today) if float(e.delta or 0) > 0 else None
+        if d is None or d > today or (best and d >= best[0]):
+            continue
+        bal = calc.balance([store.as_dict(x) for x in rows if x.person_id == e.person_id]).value
+        if bal > 0 and c.person_by_id(e.person_id):
+            best = (d, e.person_id, bal)
+    if best is None:
+        return []
+    d, pid, bal = best
+    name = c.person_by_id(pid).name
+    return [{"type": "promised", "facts": {"name": name, "amount": bal, "date": d.isoformat()}, "big": bal,
+             "texts": _texts("promised", langs, name=name, amount=fmt_money(bal), date=d.strftime("%d %b")),
+             "action": {"type": "remind", "person_id": pid}}]
+
+
 async def r_collect(c: C, langs) -> list[dict]:
     rec = await finance.receivables(c)
+    promised = await r_promised(c, langs)
     if not rec["people"]:
-        return []
+        return promised
     old = rec["people"][0]
-    return [{"type": "collect", "facts": {"count": rec["count"], "total": rec["total"], "name": old["name"],
+    return promised + [{"type": "collect", "facts": {"count": rec["count"], "total": rec["total"], "name": old["name"],
                                           "days": old["oldest_days"]},
              "big": rec["total"], "texts": _texts("collect", langs, count=rec["count"], total=fmt_money(rec["total"]),
                                                   name=old["name"], days=old["oldest_days"]),
@@ -316,14 +344,16 @@ async def r_farmers(c: C, langs) -> list[dict]:
 
 
 async def r_scheme(c: C, langs) -> list[dict]:
+    from app.services import schemes
+
     since = now_ist() - timedelta(days=14)
     seen = set((await c.db.execute(select(BusinessSchemeStatus.scheme_id).where(
         BusinessSchemeStatus.business_id == c.biz.id))).scalars())
     rows = (await c.db.execute(select(Scheme).where(Scheme.verified == 1))).scalars().all()
-    fit = [s for s in rows if c.biz.persona in (s.business_types or []) and s.id not in seen and
+    fit = [s for s in rows if schemes.fits(c.biz, s.business_types) and s.id not in seen and
            (not s.states or c.biz.state in s.states)]
     upd = (await c.db.execute(select(SchemeUpdate).where(SchemeUpdate.found_at >= since))).scalars().all()
-    upd = [u for u in upd if c.biz.persona in (u.business_types or [])]
+    upd = [u for u in upd if schemes.fits(c.biz, u.business_types)]
     if upd:
         u = upd[0]
         return [{"type": "scheme", "facts": {"update_id": u.id}, "big": None,

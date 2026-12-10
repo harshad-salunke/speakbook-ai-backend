@@ -1,8 +1,9 @@
 """Per-user rate limit on the routes that call Gemini (cost and abuse control).
 
-A sliding one-minute window per (user, route group), in process memory: each worker counts on
-its own, so the real ceiling is AI_RATE_LIMIT_PER_MIN × workers. The key is a hash of the
-bearer token, never the token itself.
+Two stores (RATE_LIMIT_STORE): "memory" (default) is a sliding one-minute window per user in process
+memory, so the real ceiling is AI_RATE_LIMIT_PER_MIN × workers; "db" is one fixed per-minute count
+per user in the database, shared by every worker and replica (PLAN F14, DECISIONS D46). The key is a
+hash of the bearer token, never the token itself.
 """
 
 import hashlib
@@ -45,6 +46,44 @@ def _sweep(now: float) -> None:
     _last_sweep = now
     for k in [k for k, q in _HITS.items() if not q or now - q[-1] > 60]:
         _HITS.pop(k, None)
+
+
+def _too_many(retry: int) -> JSONResponse:
+    return JSONResponse({"detail": "Too many requests, please wait a moment"}, status_code=429,
+                        headers={"Retry-After": str(max(1, retry))})
+
+
+async def check_shared(request: Request) -> JSONResponse | None:
+    """RATE_LIMIT_STORE=db: one per-minute count per user for every worker and replica (PLAN F14).
+    One atomic upsert per AI request; a database error never blocks the owner (fail-open)."""
+    limit = get_settings().ai_rate_limit_per_min
+    if limit <= 0 or ai_route(request.url.path) is None:
+        return None
+    from sqlalchemy import text
+
+    from app.db import session_scope
+
+    now = time.time()
+    minute = int(now // 60)
+    try:
+        async with session_scope() as db:
+            hits = (await db.execute(text(
+                "INSERT INTO rate_limit_hits (key, minute, hits) VALUES (:k, :m, 1) "
+                "ON CONFLICT (key, minute) DO UPDATE SET hits = rate_limit_hits.hits + 1 RETURNING hits"),
+                {"k": _key(request), "m": minute})).scalar_one()
+            if minute % 10 == 0:  # now and then: forget minutes that have passed
+                await db.execute(text("DELETE FROM rate_limit_hits WHERE minute < :m"), {"m": minute - 1})
+            await db.commit()
+    except Exception:  # noqa: BLE001 — never block the owner because the counter is down
+        return None
+    return _too_many(int(60 - now % 60)) if hits > limit else None
+
+
+async def check_any(request: Request) -> JSONResponse | None:
+    """The limit from the configured store."""
+    if get_settings().rate_limit_store == "db":
+        return await check_shared(request)
+    return check(request)
 
 
 def check(request: Request) -> JSONResponse | None:

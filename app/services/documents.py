@@ -8,6 +8,7 @@ otherwise to STORAGE_DIR. Public links are short and signed: /d/<id>.<sig>.
 import hashlib
 import hmac
 import logging
+import re
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
@@ -18,6 +19,7 @@ from jinja2 import Environment, select_autoescape
 
 from app.core.clock import now_ist
 from app.core.config import get_settings
+from app.services import pdf_words
 from app.services.calc import IST
 from app.services.numbers import fmt_money, fmt_num
 
@@ -49,7 +51,11 @@ LABELS = {
     "total": {"hi": "कुल", "mr": "एकूण", "en": "Total"}, "paid": {"hi": "जमा", "mr": "जमा", "en": "Paid"},
     "due": {"hi": "बाकी", "mr": "बाकी", "en": "Due"}, "date": {"hi": "तारीख", "mr": "तारीख", "en": "Date"},
     "pay_upi": {"hi": "UPI से भुगतान करें", "mr": "UPI ने पैसे भरा", "en": "Pay by UPI"},
+    "name": {"hi": "नाम", "mr": "नाव", "en": "To"},
 }
+# PDFs in the main languages beyond hi / mr / en (bn, ta, te, gu, kn): pdf_words.PDF_LANGS.
+pdf_words.merge(TITLES, "t")
+pdf_words.merge(LABELS, "l")
 
 _TEMPLATE = """<!doctype html><html lang="{{ lang }}" dir="{{ 'rtl' if rtl else 'ltr' }}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ title }} · {{ shop }}</title>
@@ -65,7 +71,7 @@ body { font-family: 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'N
 h1 { font-size: 22px; margin: 0; } .muted { color: #5B6475; font-size: 13px; }
 .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #14213D;
   padding-bottom: 10px; margin-bottom: 14px; }
-.tag { background: #F2A71B; color: #14213D; border-radius: 999px; padding: 4px 12px; font-weight: 700; font-size: 13px; }
+.tag { background: {{ accent_bg }}; color: {{ accent_fg }}; border-radius: 999px; padding: 4px 12px; font-weight: 700; font-size: 13px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th { text-align: left; color: #5B6475; font-weight: 600; border-bottom: 1px solid #E9E1D2; padding: 6px 4px; }
 td { padding: 7px 4px; border-bottom: 1px solid #E9E1D2; }
@@ -76,8 +82,8 @@ td { padding: 7px 4px; border-bottom: 1px solid #E9E1D2; }
 .qr { margin-top: 18px; display: flex; gap: 14px; align-items: center; }
 .qr img { width: 120px; height: 120px; background: #fff; padding: 6px; border-radius: 12px; }
 .foot { margin-top: 18px; font-size: 11px; color: #5B6475; text-align: center; }
-</style></head><body><div class="sheet">
-<div class="head"><div><h1>{{ shop }}</h1><div class="muted">{{ place }}{% if phone %} · {{ phone }}{% endif %}</div></div>
+{{ layout_css }}</style></head><body><div class="sheet">
+<div class="head"><div>{% if logo %}<img src="{{ logo }}" alt="" style="height:40px;max-width:160px;margin-bottom:6px;display:block">{% endif %}<h1>{{ shop }}</h1><div class="muted">{{ place }}{% if phone %} · {{ phone }}{% endif %}</div></div>
 <div class="tag">{{ title }}{% if number %} {{ number }}{% endif %}</div></div>
 <div class="muted">{{ person_label }} <b style="color:#14213D">{{ person or '-' }}</b> · {{ date_label }} {{ date }}{% if period %} · {{ period }}{% endif %}</div>
 <table style="margin-top:12px"><thead><tr>{% for h in headers %}<th class="{{ 'num' if loop.index > 1 else '' }}">{{ h }}</th>{% endfor %}</tr></thead>
@@ -91,7 +97,8 @@ td { padding: 7px 4px; border-bottom: 1px solid #E9E1D2; }
 {% if formula %}<div class="formula">{{ formula }}</div>{% endif %}
 {% for n in notes %}<div class="muted" style="margin-top:6px">{{ n }}</div>{% endfor %}
 {% if qr %}<div class="qr"><img src="{{ qr }}" alt="UPI QR"><div><b>{{ L.pay_upi }}</b><div class="muted">{{ upi }}</div></div></div>{% endif %}
-<div class="foot">SpeakBook AI</div></div></body></html>"""
+{% if footer_note %}<div class="muted" style="margin-top:6px">{{ footer_note }}</div>{% endif %}
+{% if footer %}<div class="foot">{{ footer }}</div>{% endif %}</div></body></html>"""
 
 _env = Environment(autoescape=select_autoescape(["html"]))
 _tpl = _env.from_string(_TEMPLATE)
@@ -108,21 +115,104 @@ def upi_qr_data_uri(upi_id: str, name: str, amount: float) -> str:
     return segno.make(uri, error="m").svg_data_uri(scale=4, dark="#14213D")
 
 
+# Bill colours (PLAN U5, Settings › Bill design): 8 named, contrast-checked accents, or a custom hex.
+INK, WHITE = "#14213D", "#FFFFFF"
+PALETTE = {"turmeric": "#F2A71B", "sindoor": "#C2410C", "leaf": "#2E7D4F", "indigo": "#3949AB",
+           "plum": "#8E24AA", "teal": "#00796B", "sky": "#1565C0", "ink": INK}
+_HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+def _lum(hex_: str) -> float:
+    def ch(x: int) -> float:
+        c = x / 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (int(hex_[i:i + 2], 16) for i in (1, 3, 5))
+    return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
+
+
+def contrast(a: str, b: str) -> float:
+    la, lb = sorted((_lum(a), _lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def accent(color: str) -> tuple[str, str]:
+    """(badge background, text colour) for a palette name or #RRGGBB; text is ink or white, whichever
+    reads better. Unknown / unreadable colours fall back to today's turmeric badge."""
+    bg = PALETTE.get(str(color or "").lower()) or (color if _HEX.match(str(color or "")) else PALETTE["turmeric"])
+    fg = INK if contrast(bg, INK) >= contrast(bg, WHITE) else WHITE
+    if max(contrast(bg, INK), contrast(bg, WHITE)) < 4.5:
+        return PALETTE["turmeric"], INK
+    return bg, fg
+
+
+# Bill layouts (PLAN U5): CSS added after the classic sheet. "classic" adds nothing, so every bill
+# made before (and every business that keeps the default) renders exactly as before.
+LAYOUTS = {
+    "classic": "",
+    # compact: plain white, tighter, for phones and WhatsApp
+    "compact": """
+@page { size: A6; margin: 8mm; }
+.sheet { background: #FFFFFF; background-image: none; padding: 12px; }
+body { background: #FFFFFF; } h1 { font-size: 18px; } table { font-size: 13px; } td, th { padding: 4px 2px; }
+.qr img { width: 96px; height: 96px; }""",
+    # thermal: 80 mm receipt printers, black on white, no colour or lines
+    "thermal": """
+@page { size: 80mm auto; margin: 3mm; }
+body, .sheet { background: #FFFFFF; background-image: none; color: #000000; }
+.sheet { max-width: 74mm; padding: 0; }
+.head { display: block; border-bottom: 1px dashed #000000; } h1 { font-size: 15px; text-align: center; }
+.tag { background: none; color: #000000; padding: 0; display: block; text-align: center; }
+table { font-size: 11px; } th, td { border-bottom: none; padding: 2px 0; color: #000000; }
+.muted, .formula, .foot { color: #000000; font-size: 10px; } .grand { font-size: 14px; }
+.due, .paid { color: #000000; } .qr img { width: 30mm; height: 30mm; }""",
+}
+
+
+LOGO_MAX = 200_000  # bytes; a logo is printed about 40 px high
+LOGO_TYPES = {bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]): ("png", "image/png"),
+              bytes([0xFF, 0xD8, 0xFF]): ("jpg", "image/jpeg")}
+
+
+def logo_kind(data: bytes) -> tuple[str, str] | None:
+    """(extension, mime) of a PNG or JPEG by its first bytes, else None (the name / header is not trusted)."""
+    return next((v for magic, v in LOGO_TYPES.items() if data.startswith(magic)), None)
+
+
+async def logo_data_uri(storage_path: str) -> str:
+    """The logo inlined in the bill (works in the HTML preview and the PDF); "" when it cannot be read."""
+    import base64
+
+    try:
+        data = await load_raw(storage_path)
+    except Exception:  # a missing logo never breaks a bill
+        return ""
+    kind = logo_kind(data or b"")
+    return f"data:{kind[1]};base64,{base64.b64encode(data).decode()}" if kind else ""
+
+
+def valid_color(color: str) -> bool:
+    if str(color).lower() in PALETTE:
+        return True
+    return bool(_HEX.match(str(color or ""))) and max(contrast(color, INK), contrast(color, WHITE)) >= 4.5
+
+
 def render_html(doc_type: str, lang: str, rtl: bool, business: dict, person: str, period: str,
                 headers: list[str], rows: list[list[str]], gross: float | None, paid: float, due: float,
                 formula: str, number: str = "", extras: list | None = None, notes: list | None = None,
-                title: str = "") -> str:
+                title: str = "", footer: str = "SpeakBook AI", footer_note: str = "", color: str = "",
+                layout: str = "classic", logo: str = "") -> str:
     L = {k: _l(v, lang) for k, v in LABELS.items()}
     return _tpl.render(
         lang=lang, rtl=rtl, title=title or _l(TITLES.get(doc_type, TITLES["bill"]), lang),
         extras=extras or [], notes=notes or [], shop=business.get("name") or "",
         place=", ".join(x for x in (business.get("city"), business.get("state")) if x), phone=business.get("phone"),
-        person=person, person_label={"hi": "नाम", "mr": "नाव", "en": "To"}.get(lang, "Name"),
+        person=person, person_label=L["name"],
         date_label=L["date"], date=now_ist().strftime("%d %b %Y"), period=period,
         headers=headers, rows=rows, gross=fmt_money(gross) if gross is not None else None,
         paid=fmt_money(paid) if paid else "", due=fmt_money(due), due_positive=due > 0, formula=formula,
         qr=upi_qr_data_uri(business.get("upi_id") or "", business.get("name") or "", due),
-        upi=business.get("upi_id"), L=L, number=number,
+        upi=business.get("upi_id"), L=L, number=number, footer=footer, footer_note=footer_note,
+        accent_bg=accent(color)[0], accent_fg=accent(color)[1], layout_css=LAYOUTS.get(layout, ""), logo=logo,
     )
 
 

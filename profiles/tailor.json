@@ -12,6 +12,7 @@
     "supplier": {"en": "Fabric supplier", "hi": "कपड़ा सप्लायर", "mr": "कापड पुरवठादार"},
     "inventory": {"en": "Materials", "hi": "सामग्री", "mr": "साहित्य"}
   },
+  "home": ["shop", "trade", "books", "khata_split"],
   "people_roles": ["customer", "supplier"],
   "doc_kinds": ["order_slip", "tailor_bill", "quotation"],
   "default_doc": "tailor_bill",

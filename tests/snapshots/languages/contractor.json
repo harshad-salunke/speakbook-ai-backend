@@ -1,0 +1,1174 @@
+{
+ "as": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ },
+ "bn": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ },
+ "brx": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "साइट",
+  "cards": [
+   [
+    "मजदूर हाज़िरी",
+    "आज"
+   ],
+   [
+    "माल",
+    "सामान · 0 कम"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ],
+   [
+    "क्लाइंट भुगतान",
+    "बाकी"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "इस हफ्ते मजदूर",
+   "कितना माल बचा",
+   "आज का खर्चा",
+   "क्लाइंट बाकी"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "क्लाइंट / पार्टी",
+   "inventory": "साइट का माल",
+   "supplier": "माल सप्लायर"
+  }
+ },
+ "doi": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "साइट",
+  "cards": [
+   [
+    "मजदूर हाज़िरी",
+    "आज"
+   ],
+   [
+    "माल",
+    "सामान · 0 कम"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ],
+   [
+    "क्लाइंट भुगतान",
+    "बाकी"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "इस हफ्ते मजदूर",
+   "कितना माल बचा",
+   "आज का खर्चा",
+   "क्लाइंट बाकी"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "क्लाइंट / पार्टी",
+   "inventory": "साइट का माल",
+   "supplier": "माल सप्लायर"
+  }
+ },
+ "en": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "12 workers came today",
+   "cement 40 bags",
+   "diesel 1500 expense",
+   "Aaj Kothrud pe 12 mazdoor aaye, cement 10 bori laga",
+   "Is hafte ka labour bill",
+   "Patil ji ka quotation banao"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ },
+ "gu": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ },
+ "hi": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "साइट",
+  "cards": [
+   [
+    "मजदूर हाज़िरी",
+    "आज"
+   ],
+   [
+    "माल",
+    "सामान · 0 कम"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ],
+   [
+    "क्लाइंट भुगतान",
+    "बाकी"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "इस हफ्ते मजदूर",
+   "कितना माल बचा",
+   "आज का खर्चा",
+   "क्लाइंट बाकी"
+  ],
+  "same_as_hi_or_en": [],
+  "words": {
+   "customer": "क्लाइंट / पार्टी",
+   "inventory": "साइट का माल",
+   "supplier": "माल सप्लायर"
+  }
+ },
+ "kn": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ },
+ "kok": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "साइट",
+  "cards": [
+   [
+    "मजदूर हाज़िरी",
+    "आज"
+   ],
+   [
+    "माल",
+    "सामान · 0 कम"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ],
+   [
+    "क्लाइंट भुगतान",
+    "बाकी"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "इस हफ्ते मजदूर",
+   "कितना माल बचा",
+   "आज का खर्चा",
+   "क्लाइंट बाकी"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "क्लाइंट / पार्टी",
+   "inventory": "साइट का माल",
+   "supplier": "माल सप्लायर"
+  }
+ },
+ "ks": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ },
+ "mai": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "साइट",
+  "cards": [
+   [
+    "मजदूर हाज़िरी",
+    "आज"
+   ],
+   [
+    "माल",
+    "सामान · 0 कम"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ],
+   [
+    "क्लाइंट भुगतान",
+    "बाकी"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "इस हफ्ते मजदूर",
+   "कितना माल बचा",
+   "आज का खर्चा",
+   "क्लाइंट बाकी"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "क्लाइंट / पार्टी",
+   "inventory": "साइट का माल",
+   "supplier": "माल सप्लायर"
+  }
+ },
+ "ml": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ },
+ "mni": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ },
+ "mr": {
+  "briefing": "आजसाठी विशेष काही नाही.",
+  "business_tab": "साइट",
+  "cards": [
+   [
+    "मजूर हजेरी",
+    "आज"
+   ],
+   [
+    "साहित्य",
+    "माल · 0 कमी"
+   ],
+   [
+    "खर्च",
+    "आज"
+   ],
+   [
+    "क्लायंट पेमेंट",
+    "बाकी"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजूर आले",
+   "सिमेंट 40 गोणी",
+   "डिझेल 1500 खर्च",
+   "आज कोथरूडला 12 मजूर आले, सिमेंट 10 गोणी लागले",
+   "या आठवड्याचे मजुरी बिल"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "या आठवड्यात मजूर",
+   "किती माल शिल्लक",
+   "आजचा खर्च",
+   "क्लायंट बाकी"
+  ],
+  "same_as_hi_or_en": [
+   "business_tab",
+   "period"
+  ],
+  "words": {
+   "customer": "क्लायंट / पार्टी",
+   "inventory": "साइटवरील माल",
+   "supplier": "माल पुरवठादार"
+  }
+ },
+ "ne": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "साइट",
+  "cards": [
+   [
+    "मजदूर हाज़िरी",
+    "आज"
+   ],
+   [
+    "माल",
+    "सामान · 0 कम"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ],
+   [
+    "क्लाइंट भुगतान",
+    "बाकी"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "इस हफ्ते मजदूर",
+   "कितना माल बचा",
+   "आज का खर्चा",
+   "क्लाइंट बाकी"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "क्लाइंट / पार्टी",
+   "inventory": "साइट का माल",
+   "supplier": "माल सप्लायर"
+  }
+ },
+ "or": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ },
+ "pa": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ },
+ "sa": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "साइट",
+  "cards": [
+   [
+    "मजदूर हाज़िरी",
+    "आज"
+   ],
+   [
+    "माल",
+    "सामान · 0 कम"
+   ],
+   [
+    "खर्चा",
+    "आज"
+   ],
+   [
+    "क्लाइंट भुगतान",
+    "बाकी"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "इस हफ्ते मजदूर",
+   "कितना माल बचा",
+   "आज का खर्चा",
+   "क्लाइंट बाकी"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "क्लाइंट / पार्टी",
+   "inventory": "साइट का माल",
+   "supplier": "माल सप्लायर"
+  }
+ },
+ "sat": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ },
+ "sd": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ },
+ "ta": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ },
+ "te": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ },
+ "ur": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Sites",
+  "cards": [
+   [
+    "Labour attendance",
+    "today"
+   ],
+   [
+    "Material",
+    "items · 0 low"
+   ],
+   [
+    "Expenses",
+    "today"
+   ],
+   [
+    "Client payments",
+    "due"
+   ]
+  ],
+  "examples": [
+   "आज 12 मजदूर आए",
+   "सीमेंट 40 बोरी",
+   "डीजल 1500 खर्चा",
+   "आज कोथरूड पे 12 मजदूर आए, सीमेंट 10 बोरी लगा",
+   "40 बोरी सीमेंट साइट पे आया",
+   "इस हफ्ते का लेबर बिल",
+   "पाटिल जी का कोटेशन बनाओ"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Labour this week",
+   "Material left",
+   "Today's expenses",
+   "Client dues"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Client",
+   "inventory": "Site material",
+   "supplier": "Material supplier"
+  }
+ }
+}

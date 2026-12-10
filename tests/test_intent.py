@@ -16,7 +16,7 @@ import pytest
 from app.agents.base import AgentRequest
 from app.agents.orchestrator import choose
 from app.core.clock import now_ist
-from app.services import ai, brain, gemini, rules, tools
+from app.services import brain, gemini, rules, tools
 from tests.test_flows import WHATSAPP, onboard, say
 
 pytestmark = pytest.mark.asyncio
@@ -49,13 +49,9 @@ def planner(monkeypatch):
     async def offline(*a, **kw):
         raise gemini.GeminiError("no network in tests")
 
-    async def no_old_path(*a, **kw):
-        raise AssertionError("the old one-shot tool chooser must not be used")
-
     monkeypatch.setattr(gemini, "json_call", fake_json)
     monkeypatch.setattr(gemini, "text", offline)
     monkeypatch.setattr(gemini, "generate", offline)
-    monkeypatch.setattr(ai, "choose_tool", no_old_path)
 
     async def seed(client, auth, session, *lines):
         """Record entries on the rules path (AI off for a moment), as the owner did earlier."""

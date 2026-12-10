@@ -1,0 +1,992 @@
+{
+ "capabilities": {
+  "business_tab": {
+   "icon": "water_drop",
+   "key": "milk",
+   "label": {
+    "en": "Milk",
+    "hi": "दूध",
+    "mr": "दूध"
+   },
+   "title": "दूध"
+  },
+  "capabilities": {
+   "appointments": false,
+   "customer_credit": true,
+   "labour_attendance": false,
+   "milk_collection": true,
+   "orders_with_measurements": false,
+   "purchase_scan": true,
+   "quotation": false,
+   "sale_deducts_stock": true,
+   "sites": false,
+   "stock": true,
+   "supplier_payable": true
+  },
+  "default_doc": "farmer_statement",
+  "doc_kinds": [
+   "farmer_statement",
+   "buyer_bill"
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "focus": true,
+  "people_roles": [
+   "farmer",
+   "customer",
+   "supplier"
+  ],
+  "persona": "dairy",
+  "rate_card": {},
+  "rate_chart": [
+   {
+    "fat": 3.0,
+    "rate": 33
+   },
+   {
+    "fat": 3.5,
+    "rate": 36
+   },
+   {
+    "fat": 4.0,
+    "rate": 40
+   },
+   {
+    "fat": 4.5,
+    "rate": 44
+   },
+   {
+    "fat": 5.0,
+    "rate": 48
+   },
+   {
+    "fat": 6.0,
+    "rate": 55
+   },
+   {
+    "fat": 7.0,
+    "rate": 62
+   }
+  ],
+  "units": [
+   "L",
+   "bag",
+   "box",
+   "brass",
+   "dozen",
+   "g",
+   "kg",
+   "m",
+   "ml",
+   "pc",
+   "pkt",
+   "roll",
+   "ton",
+   "trip"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "farmer": "किसान",
+   "inventory": "पशु आहार",
+   "people_tab": "किसान",
+   "supplier": "चारा सप्लायर"
+  }
+ },
+ "home": {
+  "briefing": {
+   "lines": [],
+   "text": "आज के लिए कुछ खास नहीं."
+  },
+  "business": {
+   "briefing_time": "08:00",
+   "city": "Pune",
+   "district": "",
+   "languages": [
+    "hi",
+    "mr"
+   ],
+   "name": "Dairy Test",
+   "owner_name": "Ramesh",
+   "persona": "dairy",
+   "phone": "",
+   "profile": {
+    "business_tab": {
+     "icon": "water_drop",
+     "key": "milk",
+     "label": {
+      "en": "Milk",
+      "hi": "दूध",
+      "mr": "दूध"
+     }
+    },
+    "capabilities": {
+     "appointments": false,
+     "customer_credit": true,
+     "labour_attendance": false,
+     "milk_collection": true,
+     "orders_with_measurements": false,
+     "purchase_scan": true,
+     "quotation": false,
+     "sale_deducts_stock": true,
+     "sites": false,
+     "stock": true,
+     "supplier_payable": true
+    },
+    "catalog": [
+     {
+      "aliases": [
+       "feed",
+       "cattle feed",
+       "पशु आहार",
+       "पशुखाद्य",
+       "dana",
+       "दाना",
+       "godrej feed"
+      ],
+      "category": "feed",
+      "name": "pashu aahar",
+      "unit": "bag"
+     },
+     {
+      "aliases": [
+       "khali",
+       "oil cake",
+       "खल",
+       "पेंड",
+       "pend"
+      ],
+      "category": "feed",
+      "name": "khal",
+      "unit": "kg"
+     },
+     {
+      "aliases": [
+       "mineral",
+       "मिनरल"
+      ],
+      "category": "supplement",
+      "name": "mineral mixture",
+      "unit": "kg"
+     },
+     {
+      "aliases": [
+       "bhoosa",
+       "straw",
+       "भूसा",
+       "कडबा"
+      ],
+      "category": "fodder",
+      "name": "bhusa",
+      "unit": "kg"
+     }
+    ],
+    "default_doc": "farmer_statement",
+    "doc_kinds": [
+     "farmer_statement",
+     "buyer_bill"
+    ],
+    "examples": {
+     "en": [
+      "Shankar morning 6 litre fat 4.2",
+      "Ganesh evening 4 litre",
+      "Paid Shankar 2000",
+      "Shankar subah 6 litre, fat 4.2",
+      "Shankar ka December ka statement",
+      "Shankar ko 2 bori pashu aahar diya"
+     ],
+     "hi": [
+      "शंकर सुबह 6 लीटर, फैट 4.2",
+      "गणेश शाम 4 लीटर",
+      "शंकर को 2000 दिए",
+      "शंकर का दिसंबर का स्टेटमेंट",
+      "शंकर को 2 बोरी पशु आहार दिया"
+     ],
+     "mr": [
+      "शंकर सकाळी 6 लिटर, फॅट 4.2",
+      "गणेश संध्याकाळी 4 लिटर",
+      "शंकरला 2000 दिले",
+      "शंकरचे डिसेंबरचे स्टेटमेंट"
+     ]
+    },
+    "icon": "water_drop",
+    "insight_rules": [
+     "milk_vs_avg",
+     "farmer_payments_due",
+     "collect",
+     "low_stock",
+     "supplier_due",
+     "scheme"
+    ],
+    "modules": [
+     "credit",
+     "milk_collection"
+    ],
+    "payment_day": "sunday",
+    "people_roles": [
+     "farmer",
+     "customer",
+     "supplier"
+    ],
+    "persona": "dairy",
+    "pinned": [
+     "farmer_statement",
+     "payment_due",
+     "rate_update",
+     "pro_reply",
+     "explain"
+    ],
+    "platform_version": 1,
+    "quick_questions": [
+     {
+      "label": {
+       "en": "Milk today",
+       "hi": "आज का दूध",
+       "mr": "आजचे दूध"
+      },
+      "query": "aaj kitna doodh aaya"
+     },
+     {
+      "label": {
+       "en": "Payments due",
+       "hi": "किसे देना है",
+       "mr": "कोणाला द्यायचे"
+      },
+      "query": "kisko dena hai"
+     },
+     {
+      "label": {
+       "en": "This month",
+       "hi": "इस महीने",
+       "mr": "या महिन्यात"
+      },
+      "query": "is mahine kitna doodh"
+     }
+    ],
+    "rate_chart": [
+     {
+      "fat": 3.0,
+      "rate": 33
+     },
+     {
+      "fat": 3.5,
+      "rate": 36
+     },
+     {
+      "fat": 4.0,
+      "rate": 40
+     },
+     {
+      "fat": 4.5,
+      "rate": 44
+     },
+     {
+      "fat": 5.0,
+      "rate": 48
+     },
+     {
+      "fat": 6.0,
+      "rate": 55
+     },
+     {
+      "fat": 7.0,
+      "rate": 62
+     }
+    ],
+    "registers": [
+     {
+      "big_figure": "today_litres",
+      "default_settings": {
+       "rate": 40
+      },
+      "evening_words": [
+       "shaam",
+       "sham",
+       "evening",
+       "sandhya",
+       "शाम",
+       "संध्याकाळ",
+       "संध्याकाळी"
+      ],
+      "fields": [
+       {
+        "key": "shift",
+        "label": {
+         "en": "Shift",
+         "hi": "पाली",
+         "mr": "वेळ"
+        },
+        "options": [
+         "morning",
+         "evening"
+        ],
+        "type": "enum"
+       },
+       {
+        "key": "litres",
+        "label": {
+         "en": "Litres",
+         "hi": "लीटर",
+         "mr": "लिटर"
+        },
+        "max": 200,
+        "min": 0.1,
+        "type": "number"
+       },
+       {
+        "key": "fat",
+        "label": {
+         "en": "Fat",
+         "hi": "फैट",
+         "mr": "फॅट"
+        },
+        "max": 12,
+        "min": 2,
+        "type": "number"
+       },
+       {
+        "key": "rate",
+        "label": {
+         "en": "Rate",
+         "hi": "रेट",
+         "mr": "दर"
+        },
+        "max": 500,
+        "min": 0,
+        "type": "money"
+       }
+      ],
+      "icon": "water_drop",
+      "key": "milk",
+      "kind": "collection",
+      "morning_words": [
+       "subah",
+       "savere",
+       "sakal",
+       "morning",
+       "सुबह",
+       "सकाळ",
+       "सकाळी"
+      ],
+      "person_noun": {
+       "en": "farmer",
+       "hi": "किसान",
+       "mr": "शेतकरी"
+      },
+      "person_required": true,
+      "title": {
+       "en": "Milk collection",
+       "hi": "दूध संकलन",
+       "mr": "दूध संकलन"
+      },
+      "words": [
+       "doodh",
+       "dudh",
+       "milk",
+       "litre",
+       "liter",
+       "fat",
+       "दूध",
+       "लीटर",
+       "लिटर",
+       "फॅट",
+       "फैट"
+      ]
+     },
+     {
+      "big_figure": "balance_total",
+      "fields": [
+       {
+        "key": "amount",
+        "label": {
+         "en": "Amount",
+         "hi": "रकम",
+         "mr": "रक्कम"
+        },
+        "max": 1000000,
+        "min": 1,
+        "type": "money"
+       }
+      ],
+      "icon": "account_balance_wallet",
+      "key": "farmer_payments",
+      "kind": "ledger",
+      "person_noun": {
+       "en": "farmer",
+       "hi": "किसान",
+       "mr": "शेतकरी"
+      },
+      "person_required": true,
+      "title": {
+       "en": "Payments to farmers",
+       "hi": "किसान भुगतान",
+       "mr": "शेतकरी पेमेंट"
+      },
+      "words": [
+       "udhaar",
+       "udhar",
+       "udhari",
+       "udhaari",
+       "credit",
+       "khata",
+       "khate",
+       "le gaya",
+       "le gayi",
+       "liya",
+       "liye",
+       "उधार",
+       "उधारी",
+       "उधारीत",
+       "खाते",
+       "ले गया",
+       "लिया",
+       "नेले",
+       "கடன்",
+       "అప్పు",
+       "ಸಾಲ",
+       "കടം",
+       "ধার",
+       "ধারে",
+       "ধাৰ",
+       "ઉધાર",
+       "ਉਧਾਰ",
+       "ଉଧାର",
+       "ادھار",
+       "baaki",
+       "baki",
+       "बाकी",
+       "बाक़ी"
+      ]
+     },
+     {
+      "big_figure": "current_rate",
+      "fields": [
+       {
+        "key": "rate",
+        "label": {
+         "en": "Rate / litre",
+         "hi": "रेट / लीटर",
+         "mr": "दर / लिटर"
+        },
+        "max": 500,
+        "min": 10,
+        "type": "money"
+       }
+      ],
+      "icon": "sell",
+      "key": "rates",
+      "kind": "rate",
+      "person_required": false,
+      "title": {
+       "en": "Rates",
+       "hi": "रेट",
+       "mr": "दर"
+      },
+      "words": [
+       "rate",
+       "bhav",
+       "dar",
+       "रेट",
+       "भाव",
+       "दर"
+      ]
+     },
+     {
+      "big_figure": "today_total",
+      "fields": [
+       {
+        "key": "amount",
+        "label": {
+         "en": "Amount",
+         "hi": "रकम",
+         "mr": "रक्कम"
+        },
+        "max": 10000000,
+        "min": 1,
+        "type": "money"
+       },
+       {
+        "key": "note",
+        "label": {
+         "en": "Note",
+         "hi": "नोट",
+         "mr": "टीप"
+        },
+        "type": "text"
+       }
+      ],
+      "icon": "local_drink",
+      "key": "milk_sales",
+      "kind": "money",
+      "person_required": false,
+      "title": {
+       "en": "Milk sales",
+       "hi": "दूध बिक्री",
+       "mr": "दूध विक्री"
+      },
+      "words": [
+       "doodh becha",
+       "dudh becha",
+       "milk sale",
+       "milk sold",
+       "दूध बेचा",
+       "दूध बिक्री",
+       "दूध विक्री",
+       "dairy ko diya",
+       "sangh"
+      ]
+     },
+     {
+      "big_figure": "stock_items",
+      "fields": [
+       {
+        "key": "item",
+        "label": {
+         "en": "Item",
+         "hi": "सामान",
+         "mr": "माल"
+        },
+        "type": "text"
+       },
+       {
+        "key": "qty",
+        "label": {
+         "en": "Quantity",
+         "hi": "मात्रा",
+         "mr": "संख्या"
+        },
+        "max": 100000,
+        "min": 0,
+        "type": "number"
+       },
+       {
+        "key": "unit",
+        "label": {
+         "en": "Unit",
+         "hi": "इकाई",
+         "mr": "एकक"
+        },
+        "type": "text"
+       },
+       {
+        "key": "rate",
+        "label": {
+         "en": "Rate",
+         "hi": "रेट",
+         "mr": "दर"
+        },
+        "max": 1000000,
+        "min": 0,
+        "type": "money"
+       }
+      ],
+      "icon": "grass",
+      "in_words": [
+       "aaya",
+       "aaye",
+       "aayi",
+       "mangaya",
+       "kharida",
+       "liya",
+       "aaya hai",
+       "received",
+       "in",
+       "आया",
+       "आए",
+       "आले",
+       "आला",
+       "मंगाया",
+       "खरीदा",
+       "घेतले"
+      ],
+      "items": [
+       "pashu aahar",
+       "feed",
+       "dana",
+       "khal",
+       "bhusa",
+       "mineral",
+       "पशु आहार",
+       "दाना",
+       "खल",
+       "भूसा"
+      ],
+      "key": "feed",
+      "kind": "quantity",
+      "low_stock": 5,
+      "out_words": [
+       "gaya",
+       "gaye",
+       "laga",
+       "lage",
+       "use",
+       "kharch",
+       "bika",
+       "biki",
+       "nikla",
+       "khatam",
+       "गया",
+       "लगा",
+       "लगे",
+       "बिका",
+       "खत्म",
+       "वापरले",
+       "संपले",
+       "गेले",
+       "becha",
+       "beche",
+       "bechi",
+       "bech diya",
+       "bech diye",
+       "sold",
+       "बेचा",
+       "बेचे",
+       "बेची",
+       "बेच दिया",
+       "विकले",
+       "विकली",
+       "विकला"
+      ],
+      "person_required": false,
+      "set_words": [
+       "bacha",
+       "bachi",
+       "bache",
+       "baki hai",
+       "remaining",
+       "left",
+       "बचा",
+       "बची",
+       "बचे",
+       "शिल्लक"
+      ],
+      "title": {
+       "en": "Cattle feed",
+       "hi": "पशु आहार",
+       "mr": "पशुखाद्य"
+      },
+      "words": [
+       "feed",
+       "pashu aahar",
+       "dana",
+       "khal",
+       "पशु आहार",
+       "दाना",
+       "खल",
+       "पशुखाद्य",
+       "पेंड"
+      ]
+     }
+    ],
+    "skills": [
+     "farmer_statement",
+     "payment_due",
+     "rate_update",
+     "pro_reply",
+     "explain",
+     "today_summary",
+     "to_english",
+     "to_mine",
+     "make_bill"
+    ],
+    "stock_out_on": "sale",
+    "stock_register": "feed",
+    "title": {
+     "en": "Dairy / milk centre",
+     "hi": "डेयरी / दूध केंद्र",
+     "mr": "डेअरी / दूध केंद्र"
+    },
+    "validation": {
+     "line_amount": [
+      0,
+      10000000
+     ],
+     "qty": [
+      0.01,
+      100000
+     ],
+     "rate": [
+      0,
+      100000
+     ]
+    },
+    "words": {
+     "customer": {
+      "en": "Buyer",
+      "hi": "ग्राहक",
+      "mr": "ग्राहक"
+     },
+     "farmer": {
+      "en": "Farmer",
+      "hi": "किसान",
+      "mr": "शेतकरी"
+     },
+     "inventory": {
+      "en": "Cattle feed",
+      "hi": "पशु आहार",
+      "mr": "पशुखाद्य"
+     },
+     "people_tab": {
+      "en": "Farmers",
+      "hi": "किसान",
+      "mr": "शेतकरी"
+     },
+     "supplier": {
+      "en": "Feed supplier",
+      "hi": "चारा सप्लायर",
+      "mr": "पशुखाद्य पुरवठादार"
+     }
+    }
+   },
+   "state": "Maharashtra",
+   "upi_id": ""
+  },
+  "cards": [
+   {
+    "big_figure": "today_litres",
+    "caption": "आज",
+    "count": 0,
+    "fields": [
+     {
+      "key": "shift",
+      "label": {
+       "en": "Shift",
+       "hi": "पाली",
+       "mr": "वेळ"
+      },
+      "options": [
+       "morning",
+       "evening"
+      ],
+      "type": "enum"
+     },
+     {
+      "key": "litres",
+      "label": {
+       "en": "Litres",
+       "hi": "लीटर",
+       "mr": "लिटर"
+      },
+      "max": 200,
+      "min": 0.1,
+      "type": "number"
+     },
+     {
+      "key": "fat",
+      "label": {
+       "en": "Fat",
+       "hi": "फैट",
+       "mr": "फॅट"
+      },
+      "max": 12,
+      "min": 2,
+      "type": "number"
+     },
+     {
+      "key": "rate",
+      "label": {
+       "en": "Rate",
+       "hi": "रेट",
+       "mr": "दर"
+      },
+      "max": 500,
+      "min": 0,
+      "type": "money"
+     }
+    ],
+    "figure": "0 L",
+    "icon": "water_drop",
+    "key": "milk",
+    "kind": "collection",
+    "settings": {
+     "rate": 40
+    },
+    "title": "दूध संकलन",
+    "tone": "neutral"
+   },
+   {
+    "big_figure": "balance_total",
+    "caption": "बाकी",
+    "count": 0,
+    "fields": [
+     {
+      "key": "amount",
+      "label": {
+       "en": "Amount",
+       "hi": "रकम",
+       "mr": "रक्कम"
+      },
+      "max": 1000000,
+      "min": 1,
+      "type": "money"
+     }
+    ],
+    "figure": "₹0",
+    "icon": "account_balance_wallet",
+    "key": "farmer_payments",
+    "kind": "ledger",
+    "settings": {},
+    "title": "किसान भुगतान",
+    "tone": "owed"
+   },
+   {
+    "big_figure": "current_rate",
+    "caption": "प्रति लीटर",
+    "count": 0,
+    "fields": [
+     {
+      "key": "rate",
+      "label": {
+       "en": "Rate / litre",
+       "hi": "रेट / लीटर",
+       "mr": "दर / लिटर"
+      },
+      "max": 500,
+      "min": 10,
+      "type": "money"
+     }
+    ],
+    "figure": "₹40",
+    "icon": "sell",
+    "key": "rates",
+    "kind": "rate",
+    "settings": {},
+    "title": "रेट",
+    "tone": "neutral"
+   },
+   {
+    "big_figure": "today_total",
+    "caption": "आज",
+    "count": 0,
+    "fields": [
+     {
+      "key": "amount",
+      "label": {
+       "en": "Amount",
+       "hi": "रकम",
+       "mr": "रक्कम"
+      },
+      "max": 10000000,
+      "min": 1,
+      "type": "money"
+     },
+     {
+      "key": "note",
+      "label": {
+       "en": "Note",
+       "hi": "नोट",
+       "mr": "टीप"
+      },
+      "type": "text"
+     }
+    ],
+    "figure": "₹0",
+    "icon": "local_drink",
+    "key": "milk_sales",
+    "kind": "money",
+    "settings": {},
+    "title": "दूध बिक्री",
+    "tone": "received"
+   },
+   {
+    "big_figure": "stock_items",
+    "caption": "सामान · 0 कम",
+    "count": 0,
+    "fields": [
+     {
+      "key": "item",
+      "label": {
+       "en": "Item",
+       "hi": "सामान",
+       "mr": "माल"
+      },
+      "type": "text"
+     },
+     {
+      "key": "qty",
+      "label": {
+       "en": "Quantity",
+       "hi": "मात्रा",
+       "mr": "संख्या"
+      },
+      "max": 100000,
+      "min": 0,
+      "type": "number"
+     },
+     {
+      "key": "unit",
+      "label": {
+       "en": "Unit",
+       "hi": "इकाई",
+       "mr": "एकक"
+      },
+      "type": "text"
+     },
+     {
+      "key": "rate",
+      "label": {
+       "en": "Rate",
+       "hi": "रेट",
+       "mr": "दर"
+      },
+      "max": 1000000,
+      "min": 0,
+      "type": "money"
+     }
+    ],
+    "figure": "0",
+    "icon": "grass",
+    "key": "feed",
+    "kind": "quantity",
+    "settings": {},
+    "title": "पशु आहार",
+    "tone": "neutral"
+   }
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "intelligence_keys": [
+   "earns",
+   "has_data",
+   "health",
+   "insights",
+   "kpis",
+   "summary",
+   "trend"
+  ],
+  "ledger": {
+   "payable": 0,
+   "payable_display": "₹0",
+   "payable_people": 0,
+   "receivable": 0,
+   "receivable_display": "₹0",
+   "receivable_people": 0
+  },
+  "quick_questions": [
+   {
+    "label": "आज का दूध",
+    "query": "aaj kitna doodh aaya"
+   },
+   {
+    "label": "किसे देना है",
+    "query": "kisko dena hai"
+   },
+   {
+    "label": "इस महीने",
+    "query": "is mahine kitna doodh"
+   }
+  ]
+ },
+ "operations_today": {
+  "items": []
+ }
+}

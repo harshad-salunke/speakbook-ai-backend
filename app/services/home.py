@@ -1,7 +1,9 @@
 """Data for the Home screen, register cards and the morning briefing."""
 
+from datetime import datetime
+
 from app.models import Business, Person
-from app.services import calc, store
+from app.services import calc, profiles, store
 from app.services.calc import IST
 from app.services.messages import period_label, say
 from app.services.numbers import fmt_money, fmt_num
@@ -95,6 +97,8 @@ async def briefing(c: C) -> dict:
     owed = [v for v in bals.values() if v > 0.5]
     payable = [-v for v in bals.values() if v < -0.5]
     collections = c.kinds("collection")
+    # Capabilities, not persona names (rule 6): material left on site and yesterday's labour.
+    sites, labour = profiles.can(c.biz, "sites"), profiles.can(c.biz, "labour_attendance")
     if owed and not collections:
         parts.append(say("receivable_brief", c.lang, count=len(owed), total=fmt_money(sum(owed))))
     for reg in c.kinds("quantity"):
@@ -104,12 +108,12 @@ async def briefing(c: C) -> dict:
         low = [k for k, v in levels.items() if v["qty"] <= float(reg.spec.get("low_stock") or 5)]
         if low:
             parts.append(say("low_stock", c.lang, items=", ".join(low[:3])))
-        if c.biz.persona == "contractor" and levels:
+        if sites and levels:
             item, lv = max(levels.items(), key=lambda kv: kv[1]["qty"])
             parts.append(say("stock_left", c.lang, item=item, qty=f"{fmt_num(lv['qty'])} {lv['unit']}".strip()))
     y_start, y_end = calc.period_range("yesterday")
     for reg in c.kinds("attendance"):
-        if c.biz.persona == "contractor":
+        if labour:
             rows = [store.as_dict(e) for e in await store.entries(c.db, c.biz.id, [reg.id], start=y_start, end=y_end)]
             if rows:
                 parts.insert(0, say("labour_brief", c.lang, count=fmt_num(calc.person_days(rows))))
@@ -132,6 +136,106 @@ async def briefing(c: C) -> dict:
     short = " · ".join(p.split(":")[0] for p in parts[:2]) if parts else text
     return {"text": text, "short": short, "lines": parts, "date": calc.now_ist().astimezone(IST).date().isoformat(),
             "period": period_label("today", c.lang)}
+
+
+def _due_date(value, today):
+    """An order's delivery day: an ISO date, or a day of this month ("11")."""
+    v = str(value or "").strip()
+    if not v:
+        return None
+    try:
+        return datetime.fromisoformat(v[:10]).date()
+    except ValueError:
+        pass
+    try:
+        return today.replace(day=int(float(v)))
+    except ValueError:
+        return None
+
+
+async def trade_widgets(c: C) -> list[dict]:
+    """Home trade widgets (PLAN U2): only for businesses that have the register, only when there is
+    something to show. Numbers from calc / the books (rule 1). [{key, title, lines: [{label, value, tone}]}]"""
+    out: list[dict] = []
+    today = calc.now_ist().date()
+    t_start, t_end = calc.period_range("today")
+    for reg in c.kinds("collection"):  # milk_shift: today's litres by shift
+        rows = [store.as_dict(e) for e in await store.entries(c.db, c.biz.id, [reg.id], start=t_start, end=t_end)]
+        if not rows:
+            continue
+        lines = []
+        for shift, label in (("morning", {"hi": "सुबह", "mr": "सकाळ", "en": "Morning"}),
+                             ("evening", {"hi": "शाम", "mr": "संध्याकाळ", "en": "Evening"})):
+            part = [r for r in rows if (r["values"].get("shift") or "morning") == shift]
+            if part:
+                litres = calc.total(part, "litres").value
+                lines.append({"label": title_in(label, c.lang), "value": f"{fmt_num(litres)} L · {len(part)}",
+                              "tone": "neutral"})
+        out.append({"key": "milk_shift", "title": title_in({"hi": "आज का दूध", "mr": "आजचे दूध", "en": "Milk today"}, c.lang),
+                    "lines": lines})
+    if profiles.can(c.biz, "sites"):  # sites_today: labour and spending per site, today (entries.site_id)
+        from app.services import ledger
+
+        names = {s.id: s.name for s in await ledger.all_sites(c, active_only=True)}
+        today_rows = await store.entries(c.db, c.biz.id, start=t_start, end=t_end)
+        per: dict[str, dict] = {}
+        for e in today_rows:
+            sid = e.site_id or (e.values_json or {}).get("site_id")
+            reg = c.reg_by_id(e.register_id)
+            if sid not in names or reg is None:
+                continue
+            row = per.setdefault(sid, {"att": [], "money": []})
+            if reg.kind == "attendance":
+                row["att"].append(store.as_dict(e))
+            elif reg.kind == "money":
+                row["money"].append(store.as_dict(e))
+        lines = []
+        for sid, row in per.items():
+            days, spent = calc.person_days(row["att"]), calc.total(row["money"], "amount").value
+            parts = []
+            if days:
+                parts.append(f"{fmt_num(days)} " + title_in({"hi": "मजदूर", "mr": "मजूर", "en": "labour"}, c.lang))
+            if spent:
+                parts.append(fmt_money(spent))
+            if parts:
+                lines.append({"label": names[sid], "value": " · ".join(parts), "tone": "neutral"})
+        if lines:
+            out.append({"key": "sites_today", "title": title_in({"hi": "आज साइट पर", "mr": "आज साइटवर",
+                                                                  "en": "Sites today"}, c.lang), "lines": lines})
+        w_start, w_end = calc.period_range("week")
+        for reg in c.kinds("attendance"):  # labour_payable: this week's wages (only once a wage is set)
+            wage = float((reg.settings or {}).get("wage") or 0)
+            rows = [store.as_dict(e) for e in await store.entries(c.db, c.biz.id, [reg.id], start=w_start, end=w_end)]
+            days = calc.person_days(rows)
+            if wage and days:
+                total = calc.total([{"amount": days * wage, "values": {}}], "amount").value
+                out.append({"key": "labour_payable",
+                            "title": title_in({"hi": "इस हफ्ते की मजदूरी", "mr": "या आठवड्याची मजुरी",
+                                               "en": "Wages this week"}, c.lang),
+                            "lines": [{"label": f"{fmt_num(days)} × {fmt_money(wage)}", "value": fmt_money(total),
+                                       "tone": "owed"}]})
+    for reg in c.kinds("order"):  # orders_due: due today and late, still pending
+        late, due_today = [], []
+        for e in await store.entries(c.db, c.biz.id, [reg.id]):
+            v = e.values_json or {}
+            if v.get("status", "pending") != "pending":
+                continue
+            d = _due_date(v.get("due"), today)
+            if d is None:
+                continue
+            name = f"{(c.person_by_id(e.person_id) or Person(name='')).name} {v.get('item', '')}".strip()
+            (late if d < today else due_today if d == today else []).append(name)
+        if late or due_today:
+            lines = []
+            if due_today:
+                lines.append({"label": title_in({"hi": "आज देने हैं", "mr": "आज द्यायचे", "en": "Due today"}, c.lang),
+                              "value": f"{len(due_today)} · {', '.join(due_today[:3])}", "tone": "neutral"})
+            if late:
+                lines.append({"label": title_in({"hi": "देर हो गई", "mr": "उशीर झाला", "en": "Late"}, c.lang),
+                              "value": f"{len(late)} · {', '.join(late[:3])}", "tone": "alert"})
+            out.append({"key": "orders_due", "title": title_in({"hi": "ऑर्डर", "mr": "ऑर्डर", "en": "Orders"}, c.lang),
+                        "lines": lines})
+    return out
 
 
 async def ledger_totals(c: C) -> dict:

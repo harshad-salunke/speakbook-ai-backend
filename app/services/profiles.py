@@ -6,9 +6,9 @@ the starter catalog with aliases (Hindi, Marathi, English and Hinglish), rate ca
 validation ranges, document kinds, insight rules and example phrases. The code stays generic:
 nothing here is `if persona == ...` in a widget.
 
-Only the four finale business types are active. Every other type is shown greyed out
-("Jald aa raha hai"); custom Gemini-built profiles stay in the code behind
-ENABLE_CUSTOM_PERSONA (off for the finale).
+Every business type can be created (DECISIONS D13). The four focus types (FOCUS) have a file here
+and come first in onboarding; the others (OTHERS, incl. the AI-built "custom" notebook) get their
+capabilities from their own registers (derived_caps).
 """
 
 import copy
@@ -22,7 +22,7 @@ PROFILE_DIR = Path(__file__).resolve().parents[2] / "profiles"
 # The focus business types: full profiles (capabilities, catalog, documents, insight rules).
 FOCUS = ("kirana", "tailor", "contractor", "dairy")
 ACTIVE = FOCUS  # kept for callers (demo data, seed script)
-OTHERS = ("salon", "medical", "tuition", "household", "custom")
+OTHERS = ("salon", "medical", "tuition", "household", "restaurant", "custom")
 
 NO_CAPS = {k: False for k in ("stock", "purchase_scan", "sale_deducts_stock", "customer_credit", "supplier_payable",
                               "orders_with_measurements", "labour_attendance", "sites", "milk_collection",
@@ -86,6 +86,9 @@ def of(biz) -> dict:
                                    "label": {"en": "Stock", "hi": "स्टॉक", "mr": "माल"}}
     caps.update(f.get("capabilities") or {})
     caps.update(stored.get("capabilities") or {})
+    from app.services import catalog  # modules the owner enabled on top of the type (PLAN U1)
+
+    caps.update(catalog.module_capabilities(biz.persona, list(stored.get("modules") or [])))
     out["capabilities"] = caps
     return out
 
@@ -100,6 +103,16 @@ def derived_caps(profile: dict) -> dict:
             "supplier_payable": ledger,
             "orders_with_measurements": any(r.get("kind") == "measure" for r in regs) and any(r.get("kind") == "order" for r in regs),
             "labour_attendance": False, "milk_collection": any(r.get("kind") == "collection" for r in regs)}
+
+
+def of_persona_speaky_mode(persona: str) -> str | None:
+    """The type's default Speaky mode (D41), if its preset names one."""
+    return _load(persona).get("speaky_mode")
+
+
+def of_persona_home(persona: str) -> list | None:
+    """The Home section order a type's preset asks for (PLAN U2), if any."""
+    return _load(persona).get("home")
 
 
 def caps(biz) -> dict:
@@ -147,13 +160,25 @@ def rate_chart(biz, override: list | None = None) -> list[dict]:
     return sorted(clean, key=lambda r: r["fat"])
 
 
+# Onboarding card colour per type (PLAN U2, K10): the app shows this; its own table is the offline fallback.
+TYPE_COLORS = {"kirana": "#E08A00", "tailor": "#C2185B", "contractor": "#6D4C41", "dairy": "#1E88E5",
+               "salon": "#8E24AA", "tuition": "#3949AB", "medical": "#00897B", "household": "#43A047",
+               "restaurant": "#D84315"}
+
+
 def business_types_json() -> list[dict]:
     """Onboarding step 2: every type is selectable; the 4 focus types come first."""
+    from app.services import catalog
     from app.services.personas import PERSONAS
 
     out = []
     for key in (*FOCUS, *OTHERS):
         p = PERSONAS.get(key)
+        bt = catalog.business_type(key)
         out.append({"key": key, "title": p["title"] if p else {"en": "Other", "hi": "दूसरा", "mr": "इतर"},
-                    "icon": p["icon"] if p else "more_horiz", "active": True, "focus": key in FOCUS})
+                    "icon": p["icon"] if p else "more_horiz", "active": True, "focus": key in FOCUS,
+                    "color": TYPE_COLORS.get(key, "#546E7A"),
+                    # U2: modules the owner may turn on at setup ("Do you also sell material?")
+                    "optional_modules": [{"key": m, "title": catalog.MODULES[m]["title"]}
+                                         for m in bt.get("optional", []) if m in catalog.MODULES]})
     return out

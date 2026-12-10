@@ -1,0 +1,1246 @@
+{
+ "as": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ },
+ "bn": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ },
+ "brx": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "दूध",
+  "cards": [
+   [
+    "दूध संकलन",
+    "आज"
+   ],
+   [
+    "किसान भुगतान",
+    "बाकी"
+   ],
+   [
+    "रेट",
+    "प्रति लीटर"
+   ],
+   [
+    "दूध बिक्री",
+    "आज"
+   ],
+   [
+    "पशु आहार",
+    "सामान · 0 कम"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का दूध",
+   "किसे देना है",
+   "इस महीने"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "farmer": "किसान",
+   "inventory": "पशु आहार",
+   "people_tab": "किसान",
+   "supplier": "चारा सप्लायर"
+  }
+ },
+ "doi": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "दूध",
+  "cards": [
+   [
+    "दूध संकलन",
+    "आज"
+   ],
+   [
+    "किसान भुगतान",
+    "बाकी"
+   ],
+   [
+    "रेट",
+    "प्रति लीटर"
+   ],
+   [
+    "दूध बिक्री",
+    "आज"
+   ],
+   [
+    "पशु आहार",
+    "सामान · 0 कम"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का दूध",
+   "किसे देना है",
+   "इस महीने"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "farmer": "किसान",
+   "inventory": "पशु आहार",
+   "people_tab": "किसान",
+   "supplier": "चारा सप्लायर"
+  }
+ },
+ "en": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "Shankar morning 6 litre fat 4.2",
+   "Ganesh evening 4 litre",
+   "Paid Shankar 2000",
+   "Shankar subah 6 litre, fat 4.2",
+   "Shankar ka December ka statement",
+   "Shankar ko 2 bori pashu aahar diya"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ },
+ "gu": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ },
+ "hi": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "दूध",
+  "cards": [
+   [
+    "दूध संकलन",
+    "आज"
+   ],
+   [
+    "किसान भुगतान",
+    "बाकी"
+   ],
+   [
+    "रेट",
+    "प्रति लीटर"
+   ],
+   [
+    "दूध बिक्री",
+    "आज"
+   ],
+   [
+    "पशु आहार",
+    "सामान · 0 कम"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का दूध",
+   "किसे देना है",
+   "इस महीने"
+  ],
+  "same_as_hi_or_en": [],
+  "words": {
+   "customer": "ग्राहक",
+   "farmer": "किसान",
+   "inventory": "पशु आहार",
+   "people_tab": "किसान",
+   "supplier": "चारा सप्लायर"
+  }
+ },
+ "kn": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ },
+ "kok": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "दूध",
+  "cards": [
+   [
+    "दूध संकलन",
+    "आज"
+   ],
+   [
+    "किसान भुगतान",
+    "बाकी"
+   ],
+   [
+    "रेट",
+    "प्रति लीटर"
+   ],
+   [
+    "दूध बिक्री",
+    "आज"
+   ],
+   [
+    "पशु आहार",
+    "सामान · 0 कम"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का दूध",
+   "किसे देना है",
+   "इस महीने"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "farmer": "किसान",
+   "inventory": "पशु आहार",
+   "people_tab": "किसान",
+   "supplier": "चारा सप्लायर"
+  }
+ },
+ "ks": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ },
+ "mai": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "दूध",
+  "cards": [
+   [
+    "दूध संकलन",
+    "आज"
+   ],
+   [
+    "किसान भुगतान",
+    "बाकी"
+   ],
+   [
+    "रेट",
+    "प्रति लीटर"
+   ],
+   [
+    "दूध बिक्री",
+    "आज"
+   ],
+   [
+    "पशु आहार",
+    "सामान · 0 कम"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का दूध",
+   "किसे देना है",
+   "इस महीने"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "farmer": "किसान",
+   "inventory": "पशु आहार",
+   "people_tab": "किसान",
+   "supplier": "चारा सप्लायर"
+  }
+ },
+ "ml": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ },
+ "mni": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ },
+ "mr": {
+  "briefing": "आजसाठी विशेष काही नाही.",
+  "business_tab": "दूध",
+  "cards": [
+   [
+    "दूध संकलन",
+    "आज"
+   ],
+   [
+    "शेतकरी पेमेंट",
+    "बाकी"
+   ],
+   [
+    "दर",
+    "प्रति लिटर"
+   ],
+   [
+    "दूध विक्री",
+    "आज"
+   ],
+   [
+    "पशुखाद्य",
+    "माल · 0 कमी"
+   ]
+  ],
+  "examples": [
+   "शंकर सकाळी 6 लिटर, फॅट 4.2",
+   "गणेश संध्याकाळी 4 लिटर",
+   "शंकरला 2000 दिले",
+   "शंकरचे डिसेंबरचे स्टेटमेंट"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आजचे दूध",
+   "कोणाला द्यायचे",
+   "या महिन्यात"
+  ],
+  "same_as_hi_or_en": [
+   "business_tab",
+   "period"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "farmer": "शेतकरी",
+   "inventory": "पशुखाद्य",
+   "people_tab": "शेतकरी",
+   "supplier": "पशुखाद्य पुरवठादार"
+  }
+ },
+ "ne": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "दूध",
+  "cards": [
+   [
+    "दूध संकलन",
+    "आज"
+   ],
+   [
+    "किसान भुगतान",
+    "बाकी"
+   ],
+   [
+    "रेट",
+    "प्रति लीटर"
+   ],
+   [
+    "दूध बिक्री",
+    "आज"
+   ],
+   [
+    "पशु आहार",
+    "सामान · 0 कम"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का दूध",
+   "किसे देना है",
+   "इस महीने"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "farmer": "किसान",
+   "inventory": "पशु आहार",
+   "people_tab": "किसान",
+   "supplier": "चारा सप्लायर"
+  }
+ },
+ "or": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ },
+ "pa": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ },
+ "sa": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "दूध",
+  "cards": [
+   [
+    "दूध संकलन",
+    "आज"
+   ],
+   [
+    "किसान भुगतान",
+    "बाकी"
+   ],
+   [
+    "रेट",
+    "प्रति लीटर"
+   ],
+   [
+    "दूध बिक्री",
+    "आज"
+   ],
+   [
+    "पशु आहार",
+    "सामान · 0 कम"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज का दूध",
+   "किसे देना है",
+   "इस महीने"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "farmer": "किसान",
+   "inventory": "पशु आहार",
+   "people_tab": "किसान",
+   "supplier": "चारा सप्लायर"
+  }
+ },
+ "sat": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ },
+ "sd": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ },
+ "ta": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ },
+ "te": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ },
+ "ur": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Milk",
+  "cards": [
+   [
+    "Milk collection",
+    "today"
+   ],
+   [
+    "Payments to farmers",
+    "due"
+   ],
+   [
+    "Rates",
+    "per litre"
+   ],
+   [
+    "Milk sales",
+    "today"
+   ],
+   [
+    "Cattle feed",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "शंकर सुबह 6 लीटर, फैट 4.2",
+   "गणेश शाम 4 लीटर",
+   "शंकर को 2000 दिए",
+   "शंकर का दिसंबर का स्टेटमेंट",
+   "शंकर को 2 बोरी पशु आहार दिया"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Milk today",
+   "Payments due",
+   "This month"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Buyer",
+   "farmer": "Farmer",
+   "inventory": "Cattle feed",
+   "people_tab": "Farmers",
+   "supplier": "Feed supplier"
+  }
+ }
+}

@@ -12,6 +12,8 @@
     "supplier": {"en": "Material supplier", "hi": "माल सप्लायर", "mr": "माल पुरवठादार"},
     "inventory": {"en": "Site material", "hi": "साइट का माल", "mr": "साइटवरील माल"}
   },
+  "home": ["shop", "trade", "books", "khata_split"],
+  "speaky_mode": "interpreter",
   "people_roles": ["client", "supplier", "worker"],
   "doc_kinds": ["quotation", "client_bill", "labour_bill"],
   "default_doc": "client_bill",

@@ -22,7 +22,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 
-from app.services import brain, calc, gemini, store, tools, turnctx
+from app.services import brain, calc, gemini, prompts, store, tools, turnctx
 from app.services.lang import all_packs
 from app.services.messages import base_lang, say
 from app.services.numbers import UNIT_WORDS, fmt_num, numbers_in, tokenize
@@ -34,31 +34,9 @@ log = logging.getLogger("speakbook")
 MAX_STEPS = 5
 ITEM_MATCH = 0.8
 
-TOOLS_DOC = """
-READ-ONLY TOOLS (one per step):
-- read_screen {source}       source: message (last message in the open chat) | selected | box
-                             (the owner's message box) | clipboard | last_answer. Returns the text.
-- check_stock {items:[{name, qty, unit}]}
-                             For each item a customer asked for: what is in stock and whether it is
-                             enough. qty/unit only if written in the text (else null).
-- stock_list {}              Every stock item with its quantity and whether it is low.
-- get_balance {person}       How much a person owes us (positive) or we owe them (negative).
-- find_person {name}         Saved people whose name matches.
-- finish {speak, reply, reply_language}
-    speak = what to SAY to the owner, in reply_language: what the text says / wants, and what you
-    found (stock, balance). Short, spoken style, no markdown.
-    reply = OPTIONAL draft message for the owner to send to the customer (in the customer's
-    language and script), or "" if the owner did not ask for a reply. It is never sent by itself.
-"""
+TOOLS_DOC = prompts.read("tools.md", "react")  # backend/prompts/react/ (PLAN U3)
 
-RULES = """
-HOW TO WORK:
-- Think step by step. Each step: {"thought": short English, "action": tool name, "args": {...}}.
-- Look before answering: read the text first, then check stock / balance for what it mentions.
-- Every number you write in speak or reply MUST appear in an observation or in the text you read.
-  Never invent prices, quantities, dates or promises. If something is unknown, say so.
-- Finish as soon as you can answer. Return ONLY the JSON object.
-"""
+RULES = prompts.read("rules.md", "react")
 
 REPLY_TEMPLATES = {
     "en": {"hello": "Hi{name}, ", "enough": "{item} {want}: available", "available": "{item}: available",
@@ -124,6 +102,20 @@ async def _stock(c: C) -> tuple[dict[str, dict], list[str], float]:
         names.extend(str(i).lower() for i in reg.spec.get("items") or [])
         low = float(reg.spec.get("low_stock") or low)
     return levels, list(dict.fromkeys([*levels, *names])), low
+
+
+async def _prices(c: C) -> list[dict]:
+    """Stock items with their selling price (F12): read-only, so quotes use the owner's own prices."""
+    from app.services import ledger
+
+    return [i for i in await ledger.levels(c) if i.get("price")] if ledger.stock_regs(c) else []
+
+
+def _price_of(priced: list[dict], name: str) -> float | None:
+    from app.services import inventory
+
+    m = inventory.match(priced, name) if priced and name else None
+    return m["price"] if m else None
 
 
 def _qty(v: float, unit: str) -> str:
@@ -292,6 +284,8 @@ async def offline_order_check(c: C, lang: str, said: str = "") -> Out:
 # ── the ReAct loop ────────────────────────────────────────────────────────────────────────
 async def _act(c: C, step: Step, said: str, seen: list[str]) -> dict | list | str:
     a = step.args if isinstance(step.args, dict) else {}
+    if step.action in prompts.REACT_NEEDS and step.action not in prompts.react_tools(c):
+        return "not available for this business"  # a tool the prompt did not offer
     if step.action == "read_screen":
         text = source_text(c, str(a.get("source") or "message"))
         seen.append(text)
@@ -306,11 +300,22 @@ async def _act(c: C, step: Step, said: str, seen: list[str]) -> dict | list | st
             q = it.get("qty")
             q = float(q) if isinstance(q, (int, float)) and not isinstance(q, bool) and float(q) in heard else None
             items.append(stock_status({"name": str(it["name"]), "qty": q, "unit": it.get("unit") or ""}, levels, names))
+        priced = await _prices(c)
+        for s in items:  # selling price per unit, when the owner has set one (F12)
+            p = _price_of(priced, s["item"])
+            if p:
+                s["price_per_unit"] = p
         return items
     if step.action == "stock_list":
         levels, _, low = await _stock(c)
-        return [{"item": k, "qty": round(v["qty"], 2), "unit": v.get("unit") or "", "low": v["qty"] <= low}
-                for k, v in sorted(levels.items())][:40]
+        priced = await _prices(c)
+        out = [{"item": k, "qty": round(v["qty"], 2), "unit": v.get("unit") or "", "low": v["qty"] <= low}
+               for k, v in sorted(levels.items())][:40]
+        for row in out:  # selling price per unit, when the owner has set one (F12)
+            p = _price_of(priced, row["item"])
+            if p:
+                row["price_per_unit"] = p
+        return out
     if step.action == "get_balance":
         found = store.match_people(str(a.get("person") or c.ctx.chat_title or ""), c.people)
         if not found:
@@ -336,9 +341,7 @@ def numbers_ok(text: str, allowed: set[float]) -> bool:
 
 async def run(c: C, goal: str, said: str, lang: str) -> Out:
     """Reason and act until the model can answer (at most MAX_STEPS tool calls)."""
-    system = ("You are the reasoning agent of SpeakBook, a voice assistant for a small Indian business. "
-              "You help the owner with messages on their phone using the business's own books. "
-              + TOOLS_DOC + RULES)
+    system = prompts.react_system(c)  # only the read-only tools this business has (U3)
     base = (f"BUSINESS: {json.dumps(brain._profile(c), ensure_ascii=False)[:2500]}\n"
             f"SCREEN: {json.dumps(brain._screen(c), ensure_ascii=False)}\n"
             f"OWNER SAID: {said}\nGOAL: {goal}\nANSWER LANGUAGE (default): {lang}\n")

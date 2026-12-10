@@ -61,8 +61,10 @@ class Settings(BaseSettings):
     conversation_retention_days: int = 30
 
     # Per user, per minute, on routes that call Gemini (voice turns, agents, extraction…).
-    # 0 turns the limit off. In-process: each worker counts on its own.
+    # 0 turns the limit off. "memory": each worker counts on its own (limit × workers); "db": one count
+    # shared by every worker and replica, in the database (PLAN F14, DECISIONS D46).
     ai_rate_limit_per_min: int = 30
+    rate_limit_store: str = "memory"
 
     # Protects POST /v1/jobs/* (daily scheme check, insight rebuild) called by a cron.
     jobs_token: str = ""

@@ -246,7 +246,7 @@ async def levels(c: C, site_id: str | None = None) -> list[dict]:
             for sid in {m["site_id"] for m in mv if m["site_id"]}:
                 site_qty[sites.get(sid, sid)] = calc.stock_level([m for m in mv if m["site_id"] == sid])
         out.append({
-            "id": it.id, "key": it.key, "name": it.name, "aliases": it.aliases or [],
+            "id": it.id, "key": it.key, "name": it.name, "aliases": it.aliases or [], "hsn": it.hsn or "",
             "register_id": it.register_id or (next(iter(regs), None)),
             "register_key": reg.key if reg else (next(iter(regs.values())).key if regs else ""),
             "qty": qty, "unit": it.unit or "", "price": price, "buy_price": cost or None,

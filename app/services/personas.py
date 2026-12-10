@@ -22,6 +22,8 @@ MONEY_OUT_WORDS = [  # money paid TO a person ("Suresh ko 500 diye")
 CREDIT_WORDS = [  # person takes goods on credit ("Ramesh 250 udhaar")
     "udhaar", "udhar", "udhari", "udhaari", "credit", "khata", "khate", "le gaya", "le gayi", "liya",
     "liye", "उधार", "उधारी", "उधारीत", "खाते", "ले गया", "लिया", "नेले",
+    # D44: the everyday credit word in other Indian languages (no-AI path; UL phase 4 starts here)
+    "கடன்", "అప్పు", "ಸಾಲ", "കടം", "ধার", "ধারে", "ধাৰ", "ઉધાર", "ਉਧਾਰ", "ଉଧାର", "ادھار",
 ]
 PERIOD_WORDS = {
     "today": ["aaj", "today", "aj", "आज", "abhi tak"],
@@ -74,7 +76,10 @@ def stock_register(key: str, title: dict, words: list[str], items: list[str], ic
         "in_words": ["aaya", "aaye", "aayi", "mangaya", "kharida", "liya", "aaya hai", "received", "in", "आया",
                      "आए", "आले", "आला", "मंगाया", "खरीदा", "घेतले"],
         "out_words": ["gaya", "gaye", "laga", "lage", "use", "kharch", "bika", "biki", "nikla", "khatam",
-                      "गया", "लगा", "लगे", "बिका", "खत्म", "वापरले", "संपले", "गेले"],
+                      "गया", "लगा", "लगे", "बिका", "खत्म", "वापरले", "संपले", "गेले",
+                      # sold (2026-12-11: "2 kilo atta becha" was +2 kg)
+                      "becha", "beche", "bechi", "bech diya", "bech diye", "sold", "बेचा", "बेचे", "बेची", "बेच दिया",
+                      "विकले", "विकली", "विकला"],
         "set_words": ["bacha", "bachi", "bache", "baki hai", "remaining", "left", "बचा", "बची", "बचे", "शिल्लक"],
         "low_stock": 5,
         "person_required": False, "big_figure": "stock_items",
@@ -90,8 +95,9 @@ def attendance_register(key: str, title: dict, noun: dict, words: list[str], wag
              "label": t("Status", "हाज़िरी", "हजेरी")},
             {"key": "count", "type": "number", "label": t("Count", "गिनती", "संख्या"), "min": 0, "max": 500},
         ],
-        "present_words": ["aaye", "aaya", "aayi", "aaya tha", "present", "hazir", "kaam pe", "आए", "आया",
-                          "आई", "आले", "आला", "आली", "हाजिर", "हजर"],
+        "present_words": ["aaye", "aaya", "aayi", "aaya tha", "present", "hazir", "kaam pe", "kaam par",
+                          "kaam kiya", "kaam kiye", "came", "worked", "आए", "आया", "आई", "आले", "आला", "आली", "हाजिर",
+                          "हजर", "काम किया", "काम केले"],
         "absent_words": ["nahi aaye", "nahi aaya", "nahi aayi", "absent", "chutti", "nahin aayi", "nahin aaya",
                          "नहीं आए", "नहीं आया", "नहीं आई", "आली नाही", "आला नाही", "आले नाहीत", "सुट्टी", "छुट्टी",
                          "gairhazir", "गैरहाजिर"],
@@ -330,8 +336,9 @@ PERSONAS: dict[str, dict] = {
         "registers": [
             attendance_register("labour", t("Labour attendance", "मजदूर हाज़िरी", "मजूर हजेरी"),
                                 t("worker", "मजदूर", "मजूर"),
-                                ["mazdoor", "majdoor", "labour", "labor", "worker", "karigar", "mistri", "मजदूर",
-                                 "मज़दूर", "मजूर", "कारीगर", "हाज़िरी", "हजेरी", "attendance"], wage=0,
+                                ["mazdoor", "majdoor", "labour", "labor", "worker", "workers", "labours", "karigar", "mistri",
+                                 "kamgar", "kaamgar", "मजदूर", "मज़दूर", "मजूर", "कारीगर", "कामगार", "हाज़िरी", "हजेरी",
+                                 "attendance"], wage=0,
                                 icon="engineering"),
             stock_register("material", t("Material", "माल", "साहित्य"),
                            ["material", "maal", "सामान", "माल", "साहित्य"],
@@ -496,13 +503,40 @@ PERSONAS: dict[str, dict] = {
         "examples": {"hi": ["सुनील 300 उधार", "आज की बिक्री 8000"], "mr": ["सुनील 300 उधारी"],
                      "en": ["Sunil 300 udhaar"]},
     },
+    "restaurant": {
+        "title": t("Restaurant / dhaba / mess", "होटल / ढाबा / मेस", "हॉटेल / खानावळ / मेस"), "icon": "restaurant",
+        "keywords": ["restaurant", "hotel", "dhaba", "mess", "canteen", "tiffin", "bhojanalay", "khanaval",
+                     "रेस्टोरेंट", "होटल", "हॉटेल", "ढाबा", "मेस", "खानावळ", "भोजनालय", "कैंटीन", "टिफिन"],
+        "registers": [
+            money_register("sales", t("Sales", "बिक्री", "विक्री"),
+                           ["bikri", "sale", "sales", "galla", "counter", "बिक्री", "विक्री", "गल्ला", "dhanda"],
+                           "point_of_sale"),
+            stock_register("stock", t("Kitchen stock", "रसोई का सामान", "स्वयंपाकघरातील माल"),
+                           ["stock", "maal", "saman", "स्टॉक", "माल", "सामान"],
+                           ["chawal", "rice", "tel", "oil", "pyaaz", "onion", "tamatar", "tomato", "doodh", "paneer",
+                            "atta", "gas", "चावल", "तेल", "प्याज", "कांदा", "टमाटर", "दूध", "पनीर", "आटा"]),
+            udhaar_register(),
+            money_register("expenses", t("Expenses", "खर्चा", "खर्च"),
+                           ["kharcha", "kharch", "expense", "kharche", "खर्चा", "खर्च", "bijli", "rent", "kiraya",
+                            "salary", "पगार", "किराया", "भाडे"], "payments"),
+        ],
+        "skills": ["pay_reminder", "supplier_order", "pro_reply", "explain", "make_bill", "today_summary",
+                   "to_english", "to_mine", "thank_you"],
+        "pinned": ["pay_reminder", "supplier_order", "today_summary", "pro_reply", "explain"],
+        "quick_questions": [_q("Today's sales", "आज की बिक्री", "आजची विक्री", "aaj ki bikri kitni"),
+                            _q("Low stock", "कम सामान", "कमी माल", "kya khatam hone wala hai"),
+                            _q("Who owes?", "किसका बाकी?", "कोणाचे बाकी?", "kiska baaki hai")],
+        "examples": {"hi": ["आज की बिक्री 12500", "10 किलो प्याज आया"], "mr": ["आजची विक्री 12500"],
+                     "en": ["today's sales 12500"]},
+    },
 }
 
 GENERIC_SKILLS = ["pro_reply", "explain", "summary", "make_bill", "reminder", "pay_reminder", "today_summary",
                   "to_english", "to_mine"]
 GENERIC_PINNED = ["pro_reply", "explain", "summary", "make_bill", "reminder"]
 
-BUSINESS_TYPES = ["kirana", "tailor", "contractor", "dairy", "salon", "tuition", "medical", "household", "custom"]
+BUSINESS_TYPES = ["kirana", "tailor", "contractor", "dairy", "salon", "tuition", "medical", "household", "restaurant",
+                  "custom"]
 
 
 def detect_persona(text: str) -> str | None:
@@ -571,6 +605,25 @@ def build_profile(persona: str, words_answer: str = "") -> dict:
 
 
 # Devanagari languages close enough to Hindi that a Hindi label reads naturally.
+VOCAB_KEYS = ("words", "present_words", "absent_words", "half_words", "in_words", "out_words", "set_words", "items")
+
+
+def with_current_vocab(persona: str, key: str, kind: str, spec: dict) -> dict:
+    """A stored register spec plus the words its built-in template has learned since onboarding
+    (read time, no data rewrite: an older contractor notebook also understands "8 workers ne kaam kiya").
+    Union only, stored words first, so nothing a business already understands is lost."""
+    tpl = next((r for r in (PERSONAS.get(persona) or {}).get("registers", [])
+                if r.get("key") == key and r.get("kind") == kind), None)
+    if not tpl:
+        return spec
+    out = dict(spec)
+    for k in VOCAB_KEYS:
+        new = [w for w in tpl.get(k) or [] if w not in (spec.get(k) or [])]
+        if new and isinstance(spec.get(k) or [], list):
+            out[k] = [*(spec.get(k) or []), *new]
+    return out
+
+
 HINDI_LIKE = {"mai", "doi", "brx", "sa", "ne", "kok", "hi"}
 
 

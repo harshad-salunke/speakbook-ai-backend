@@ -226,7 +226,10 @@ class C:
 async def load(db: AsyncSession, biz: Business, user_id: str, ctx: dict | None, session: dict,
                source: str = "voice") -> C:
     reg_rows = await store.registers(db, biz)
-    regs = [RegSpec(id=r.id, key=r.key, kind=r.kind, spec=r.fields_json or {}, settings=r.settings_json or {})
+    from app.services.personas import with_current_vocab
+
+    regs = [RegSpec(id=r.id, key=r.key, kind=r.kind, spec=with_current_vocab(biz.persona, r.key, r.kind, r.fields_json or {}),
+                    settings=r.settings_json or {})
             for r in reg_rows]
     return C(db=db, biz=biz, user_id=user_id, regs=regs, reg_models={r.id: r for r in reg_rows},
              people=await store.people(db, biz), ctx=ScreenContext.parse(ctx), session=session, source=source)

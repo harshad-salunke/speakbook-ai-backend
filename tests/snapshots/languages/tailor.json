@@ -1,0 +1,1130 @@
+{
+ "as": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ },
+ "bn": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ },
+ "brx": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "ऑर्डर",
+  "cards": [
+   [
+    "नाप",
+    "ग्राहक"
+   ],
+   [
+    "ऑर्डर",
+    "बाकी ऑर्डर"
+   ],
+   [
+    "भुगतान",
+    "बाकी"
+   ],
+   [
+    "सामग्री",
+    "सामान · 0 कम"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज की डिलीवरी",
+   "बाकी ऑर्डर",
+   "किसका बाकी?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "सामग्री",
+   "supplier": "कपड़ा सप्लायर"
+  }
+ },
+ "doi": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "ऑर्डर",
+  "cards": [
+   [
+    "नाप",
+    "ग्राहक"
+   ],
+   [
+    "ऑर्डर",
+    "बाकी ऑर्डर"
+   ],
+   [
+    "भुगतान",
+    "बाकी"
+   ],
+   [
+    "सामग्री",
+    "सामान · 0 कम"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज की डिलीवरी",
+   "बाकी ऑर्डर",
+   "किसका बाकी?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "सामग्री",
+   "supplier": "कपड़ा सप्लायर"
+  }
+ },
+ "en": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "Meena chest 34 waist 28 sleeve 14.5",
+   "Meena 2 blouse 500",
+   "Meena paid 300",
+   "Meena ka blouse, chhati 34, kamar 28, Friday tak, advance 300",
+   "Meena ka bill banao",
+   "Meena ke blouse mein 1 meter kapda laga"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ },
+ "gu": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ },
+ "hi": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "ऑर्डर",
+  "cards": [
+   [
+    "नाप",
+    "ग्राहक"
+   ],
+   [
+    "ऑर्डर",
+    "बाकी ऑर्डर"
+   ],
+   [
+    "भुगतान",
+    "बाकी"
+   ],
+   [
+    "सामग्री",
+    "सामान · 0 कम"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज की डिलीवरी",
+   "बाकी ऑर्डर",
+   "किसका बाकी?"
+  ],
+  "same_as_hi_or_en": [],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "सामग्री",
+   "supplier": "कपड़ा सप्लायर"
+  }
+ },
+ "kn": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ },
+ "kok": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "ऑर्डर",
+  "cards": [
+   [
+    "नाप",
+    "ग्राहक"
+   ],
+   [
+    "ऑर्डर",
+    "बाकी ऑर्डर"
+   ],
+   [
+    "भुगतान",
+    "बाकी"
+   ],
+   [
+    "सामग्री",
+    "सामान · 0 कम"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज की डिलीवरी",
+   "बाकी ऑर्डर",
+   "किसका बाकी?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "सामग्री",
+   "supplier": "कपड़ा सप्लायर"
+  }
+ },
+ "ks": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ },
+ "mai": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "ऑर्डर",
+  "cards": [
+   [
+    "नाप",
+    "ग्राहक"
+   ],
+   [
+    "ऑर्डर",
+    "बाकी ऑर्डर"
+   ],
+   [
+    "भुगतान",
+    "बाकी"
+   ],
+   [
+    "सामग्री",
+    "सामान · 0 कम"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज की डिलीवरी",
+   "बाकी ऑर्डर",
+   "किसका बाकी?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "सामग्री",
+   "supplier": "कपड़ा सप्लायर"
+  }
+ },
+ "ml": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ },
+ "mni": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ },
+ "mr": {
+  "briefing": "आजसाठी विशेष काही नाही.",
+  "business_tab": "ऑर्डर",
+  "cards": [
+   [
+    "माप",
+    "ग्राहक"
+   ],
+   [
+    "ऑर्डर",
+    "बाकी ऑर्डर"
+   ],
+   [
+    "पेमेंट",
+    "बाकी"
+   ],
+   [
+    "साहित्य",
+    "माल · 0 कमी"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कंबर 28, बाही साडे 14",
+   "मीना 2 ब्लाउज 500",
+   "मीनाने 300 दिले",
+   "मीनाचा ब्लाउज, छाती 34, कंबर 28, शुक्रवारपर्यंत, ॲडव्हान्स 300",
+   "मीनाचे बिल बनवा"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आजची डिलिव्हरी",
+   "बाकी ऑर्डर",
+   "कोणाचे बाकी?"
+  ],
+  "same_as_hi_or_en": [
+   "business_tab",
+   "period"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "साहित्य",
+   "supplier": "कापड पुरवठादार"
+  }
+ },
+ "ne": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "ऑर्डर",
+  "cards": [
+   [
+    "नाप",
+    "ग्राहक"
+   ],
+   [
+    "ऑर्डर",
+    "बाकी ऑर्डर"
+   ],
+   [
+    "भुगतान",
+    "बाकी"
+   ],
+   [
+    "सामग्री",
+    "सामान · 0 कम"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज की डिलीवरी",
+   "बाकी ऑर्डर",
+   "किसका बाकी?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "सामग्री",
+   "supplier": "कपड़ा सप्लायर"
+  }
+ },
+ "or": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ },
+ "pa": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ },
+ "sa": {
+  "briefing": "आज के लिए कुछ खास नहीं.",
+  "business_tab": "ऑर्डर",
+  "cards": [
+   [
+    "नाप",
+    "ग्राहक"
+   ],
+   [
+    "ऑर्डर",
+    "बाकी ऑर्डर"
+   ],
+   [
+    "भुगतान",
+    "बाकी"
+   ],
+   [
+    "सामग्री",
+    "सामान · 0 कम"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "आज",
+  "quick_questions": [
+   "आज की डिलीवरी",
+   "बाकी ऑर्डर",
+   "किसका बाकी?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "ग्राहक",
+   "inventory": "सामग्री",
+   "supplier": "कपड़ा सप्लायर"
+  }
+ },
+ "sat": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ },
+ "sd": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ },
+ "ta": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ },
+ "te": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ },
+ "ur": {
+  "briefing": "Nothing special for today.",
+  "business_tab": "Orders",
+  "cards": [
+   [
+    "Measurements",
+    "customers"
+   ],
+   [
+    "Orders",
+    "pending"
+   ],
+   [
+    "Payments",
+    "due"
+   ],
+   [
+    "Materials",
+    "items · 0 low"
+   ]
+  ],
+  "examples": [
+   "मीना, छाती 34, कमर 28, बाँह साढ़े 14",
+   "मीना 2 ब्लाउज़ 500, 15 तारीख",
+   "मीना ने 300 दिए",
+   "मीना का ब्लाउज़, छाती 34, कमर 28, शुक्रवार तक, एडवांस 300",
+   "मीना का बिल बनाओ",
+   "मीना के ब्लाउज़ में 1 मीटर कपड़ा लगा"
+  ],
+  "period": "today",
+  "quick_questions": [
+   "Today's deliveries",
+   "Pending orders",
+   "Who owes?"
+  ],
+  "same_as_hi_or_en": [
+   "briefing",
+   "business_tab",
+   "cards",
+   "examples",
+   "period",
+   "quick_questions",
+   "words"
+  ],
+  "words": {
+   "customer": "Customer",
+   "inventory": "Materials",
+   "supplier": "Fabric supplier"
+  }
+ }
+}

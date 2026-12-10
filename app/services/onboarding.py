@@ -159,8 +159,13 @@ async def create_business(db: AsyncSession, owner_id: str, data: dict) -> Busine
     await db.commit()
     await db.refresh(biz)
     # Business-adaptive configuration: modules + sheets for this business type.
-    from app.services import sheets
-    await sheets.configure(db, biz)
+    from app.services import catalog, sheets
+
+    extra = [m for m in data.get("modules") or [] if m in catalog.MODULES]  # unknown keys are ignored
+    if extra:  # U2: "Do you also sell material?" answered at setup
+        await sheets.configure(db, biz, [*catalog.business_type(persona)["essential"], *extra])
+    else:
+        await sheets.configure(db, biz)
     await db.refresh(biz)
     return biz
 

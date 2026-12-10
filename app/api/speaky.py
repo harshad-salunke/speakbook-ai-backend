@@ -43,7 +43,9 @@ async def _c(db, biz, user):
 
 
 def _err(e: Exception):
-    raise HTTPException(422, str(e)) from e
+    from app.services.sheets import http_status
+
+    raise HTTPException(http_status(e), str(e)) from e  # 404 for NotFound (rule 2), else 422
 
 
 async def _translate(langs: list[str]) -> None:

@@ -1,0 +1,16 @@
+{"type": "kirana", "lang": "ta", "said": "இன்று எவ்வளவு விற்பனை ஆனது?", "intent": "totals", "status": "live"}
+{"type": "kirana", "lang": "bn", "said": "আজ কত বিক্রি হলো?", "intent": "totals", "status": "live"}
+{"type": "kirana", "lang": "te", "said": "రమేష్ ఎంత బాకీ ఉన్నాడు?", "intent": "balance", "status": "live", "setup": ["Ramesh 300 udhaar"]}
+{"type": "kirana", "lang": "kn", "said": "ರಮೇಶ್ ಎಷ್ಟು ಬಾಕಿ ಇದ್ದಾನೆ?", "intent": "balance", "status": "live", "setup": ["Ramesh 300 udhaar"]}
+{"type": "kirana", "lang": "ml", "said": "ഇന്ന് എത്ര വിറ്റു?", "intent": "totals", "status": "live"}
+{"type": "kirana", "lang": "gu", "said": "ખાંડ કેટલી બચી છે?", "intent": "stock", "status": "live", "setup": ["cheeni 10 kilo aayi 42 rupaye kilo"]}
+{"type": "kirana", "lang": "pa", "said": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ", "intent": "answer", "status": "live"}
+{"type": "kirana", "lang": "ur", "said": "آج کتنی بکری ہوئی؟", "intent": "totals", "status": "live"}
+{"type": "kirana", "lang": "or", "said": "ନମସ୍କାର", "intent": "answer", "status": "live"}
+{"type": "kirana", "lang": "en", "said": "Good morning! How are you?", "intent": "answer", "status": "live"}
+{"type": "dairy", "lang": "mr", "said": "आज किती दूध आलं?", "intent": "totals", "status": "live", "setup": ["Ramesh 12 litre fat 4.2"]}
+{"type": "contractor", "lang": "hi", "said": "Kothrud ka hisaab batao", "intent": "site_summary", "status": "live", "setup": ["Aaj Kothrud pe 12 mazdoor aaye"]}
+{"type": "tailor", "lang": "hi-latn", "said": "Rahul ka shirt ready hai", "intent": "order_status", "status": "live", "setup": ["Rahul ka shirt order Friday tak"]}
+{"type": "kirana", "lang": "as", "said": "আজি কিমান বিক্ৰী হ'ল?", "intent": "totals", "status": "live"}
+{"type": "kirana", "lang": "ta", "setup": ["Ramesh 300 udhaar", "రమేష్ ఎంత బాకీ ఉన్నాడు?"], "said": "ரமேஷ் எவ்வளவு பாக்கி?", "intent": "balance", "status": "live", "note": "language switch mid-conversation: answer in Tamil, find the Latin-script name"}
+{"type": "tailor", "lang": "en", "setup": ["Create an invoice for Rahul. He purchased 2 shirts for 800 rupees each and one trouser for 1200 rupees. Apply a 5 percent discount.", "shirt 3 karo", "discount hata do"], "said": "500 delivery charge add karo", "intent": "document", "status": "live", "note": "U5 acceptance: the Rahul example (2,660 → 3,420 → 3,600 → 4,100)", "speak_has": "4,100"}

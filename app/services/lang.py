@@ -175,3 +175,29 @@ def is_no(text: str) -> bool:
         return True
     words = t.split()
     return len(words) <= 4 and words[0] in NO_WORDS
+
+
+# Scripts that each mean one language (Devanagari is shared by many: never guessed from the script).
+_SCRIPT_LANG = {"TAMIL": "ta", "TELUGU": "te", "KANNADA": "kn", "MALAYALAM": "ml", "GUJARATI": "gu",
+                "GURMUKHI": "pa", "ORIYA": "or", "BENGALI": "bn", "ARABIC": "ur"}
+SCRIPT_SIBLINGS = {"bn": {"bn", "as", "mni"}, "ur": {"ur", "ks", "sd"}}
+
+
+def script_language(text: str) -> str | None:
+    """The language a text's script clearly means (≥ 60 % of its letters), else None (D44)."""
+    import unicodedata
+
+    letters = [ch for ch in text or "" if ch.isalpha()]
+    if not letters:
+        return None
+    counts: dict[str, int] = {}
+    for ch in letters:
+        name = unicodedata.name(ch, "")
+        for script, code in _SCRIPT_LANG.items():
+            if name.startswith(script):
+                counts[code] = counts.get(code, 0) + 1
+                break
+    if not counts:
+        return None
+    code, n = max(counts.items(), key=lambda kv: kv[1])
+    return code if n / len(letters) >= 0.6 else None

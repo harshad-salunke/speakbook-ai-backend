@@ -1,0 +1,404 @@
+{
+ "capabilities": {
+  "business_tab": null,
+  "capabilities": {
+   "appointments": false,
+   "customer_credit": true,
+   "labour_attendance": false,
+   "milk_collection": false,
+   "orders_with_measurements": false,
+   "purchase_scan": false,
+   "quotation": false,
+   "sale_deducts_stock": false,
+   "sites": false,
+   "stock": false,
+   "supplier_payable": true
+  },
+  "default_doc": null,
+  "doc_kinds": [],
+  "examples": [
+   "उधार 5000"
+  ],
+  "focus": false,
+  "people_roles": [
+   "customer"
+  ],
+  "persona": "custom",
+  "rate_card": {},
+  "rate_chart": [],
+  "units": [
+   "L",
+   "bag",
+   "box",
+   "brass",
+   "dozen",
+   "g",
+   "kg",
+   "m",
+   "ml",
+   "pc",
+   "pkt",
+   "roll",
+   "ton",
+   "trip"
+  ],
+  "words": {}
+ },
+ "home": {
+  "briefing": {
+   "lines": [],
+   "text": "आज के लिए कुछ खास नहीं."
+  },
+  "business": {
+   "briefing_time": "08:00",
+   "city": "Pune",
+   "district": "",
+   "languages": [
+    "hi",
+    "mr"
+   ],
+   "name": "Custom Test",
+   "owner_name": "Ramesh",
+   "persona": "custom",
+   "phone": "",
+   "profile": {
+    "examples": {
+     "en": [
+      "Udhaar 5000"
+     ],
+     "hi": [
+      "उधार 5000"
+     ]
+    },
+    "icon": "work",
+    "modules": [
+     "customers",
+     "sales",
+     "expenses",
+     "credit"
+    ],
+    "persona": "custom",
+    "pinned": [
+     "pro_reply",
+     "explain",
+     "summary",
+     "make_bill",
+     "reminder"
+    ],
+    "platform_version": 1,
+    "quick_questions": [
+     {
+      "label": {
+       "en": "Today's account",
+       "hi": "आज का हिसाब",
+       "mr": "आजचा हिशोब"
+      },
+      "query": "aaj ka hisaab"
+     },
+     {
+      "label": {
+       "en": "Who owes?",
+       "hi": "किसका बाकी?",
+       "mr": "कोणाचे बाकी?"
+      },
+      "query": "kiska baaki hai"
+     }
+    ],
+    "registers": [
+     {
+      "big_figure": "balance_total",
+      "fields": [
+       {
+        "key": "amount",
+        "label": {
+         "en": "Amount",
+         "hi": "रकम",
+         "mr": "रक्कम"
+        },
+        "max": 1000000,
+        "min": 1,
+        "type": "money"
+       }
+      ],
+      "icon": "account_balance_wallet",
+      "key": "udhaar",
+      "kind": "ledger",
+      "person_noun": {
+       "en": "customer",
+       "hi": "ग्राहक",
+       "mr": "ग्राहक"
+      },
+      "person_required": true,
+      "title": {
+       "en": "Udhaar",
+       "hi": "उधार",
+       "mr": "उधारी"
+      },
+      "words": [
+       "udhaar",
+       "udhar",
+       "udhari",
+       "udhaari",
+       "credit",
+       "khata",
+       "khate",
+       "le gaya",
+       "le gayi",
+       "liya",
+       "liye",
+       "उधार",
+       "उधारी",
+       "उधारीत",
+       "खाते",
+       "ले गया",
+       "लिया",
+       "नेले",
+       "கடன்",
+       "అప్పు",
+       "ಸಾಲ",
+       "കടം",
+       "ধার",
+       "ধারে",
+       "ধাৰ",
+       "ઉધાર",
+       "ਉਧਾਰ",
+       "ଉଧାର",
+       "ادھار",
+       "baaki",
+       "baki",
+       "बाकी",
+       "बाक़ी"
+      ]
+     },
+     {
+      "big_figure": "today_total",
+      "fields": [
+       {
+        "key": "amount",
+        "label": {
+         "en": "Amount",
+         "hi": "रकम",
+         "mr": "रक्कम"
+        },
+        "max": 10000000,
+        "min": 1,
+        "type": "money"
+       },
+       {
+        "key": "note",
+        "label": {
+         "en": "Note",
+         "hi": "नोट",
+         "mr": "टीप"
+        },
+        "type": "text"
+       }
+      ],
+      "icon": "point_of_sale",
+      "key": "income",
+      "kind": "money",
+      "person_required": false,
+      "title": {
+       "en": "Income",
+       "hi": "आमदनी",
+       "mr": "उत्पन्न"
+      },
+      "words": [
+       "income",
+       "kamai",
+       "aamdani",
+       "कमाई",
+       "आमदनी"
+      ]
+     },
+     {
+      "big_figure": "today_total",
+      "fields": [
+       {
+        "key": "amount",
+        "label": {
+         "en": "Amount",
+         "hi": "रकम",
+         "mr": "रक्कम"
+        },
+        "max": 10000000,
+        "min": 1,
+        "type": "money"
+       },
+       {
+        "key": "note",
+        "label": {
+         "en": "Note",
+         "hi": "नोट",
+         "mr": "टीप"
+        },
+        "type": "text"
+       }
+      ],
+      "icon": "payments",
+      "key": "expenses",
+      "kind": "money",
+      "person_required": false,
+      "title": {
+       "en": "Expenses",
+       "hi": "खर्चा",
+       "mr": "खर्च"
+      },
+      "words": [
+       "kharcha",
+       "expense",
+       "खर्चा",
+       "खर्च"
+      ]
+     }
+    ],
+    "skills": [
+     "pro_reply",
+     "explain",
+     "summary",
+     "make_bill",
+     "reminder",
+     "pay_reminder",
+     "today_summary",
+     "to_english",
+     "to_mine"
+    ],
+    "title": {
+     "en": "My business",
+     "hi": "मेरा काम",
+     "mr": "माझा व्यवसाय"
+    }
+   },
+   "state": "Maharashtra",
+   "upi_id": ""
+  },
+  "cards": [
+   {
+    "big_figure": "balance_total",
+    "caption": "बाकी",
+    "count": 0,
+    "fields": [
+     {
+      "key": "amount",
+      "label": {
+       "en": "Amount",
+       "hi": "रकम",
+       "mr": "रक्कम"
+      },
+      "max": 1000000,
+      "min": 1,
+      "type": "money"
+     }
+    ],
+    "figure": "₹0",
+    "icon": "account_balance_wallet",
+    "key": "udhaar",
+    "kind": "ledger",
+    "settings": {},
+    "title": "उधार",
+    "tone": "owed"
+   },
+   {
+    "big_figure": "today_total",
+    "caption": "आज",
+    "count": 0,
+    "fields": [
+     {
+      "key": "amount",
+      "label": {
+       "en": "Amount",
+       "hi": "रकम",
+       "mr": "रक्कम"
+      },
+      "max": 10000000,
+      "min": 1,
+      "type": "money"
+     },
+     {
+      "key": "note",
+      "label": {
+       "en": "Note",
+       "hi": "नोट",
+       "mr": "टीप"
+      },
+      "type": "text"
+     }
+    ],
+    "figure": "₹0",
+    "icon": "point_of_sale",
+    "key": "income",
+    "kind": "money",
+    "settings": {},
+    "title": "आमदनी",
+    "tone": "received"
+   },
+   {
+    "big_figure": "today_total",
+    "caption": "आज",
+    "count": 0,
+    "fields": [
+     {
+      "key": "amount",
+      "label": {
+       "en": "Amount",
+       "hi": "रकम",
+       "mr": "रक्कम"
+      },
+      "max": 10000000,
+      "min": 1,
+      "type": "money"
+     },
+     {
+      "key": "note",
+      "label": {
+       "en": "Note",
+       "hi": "नोट",
+       "mr": "टीप"
+      },
+      "type": "text"
+     }
+    ],
+    "figure": "₹0",
+    "icon": "payments",
+    "key": "expenses",
+    "kind": "money",
+    "settings": {},
+    "title": "खर्चा",
+    "tone": "owed"
+   }
+  ],
+  "examples": [
+   "उधार 5000"
+  ],
+  "intelligence_keys": [
+   "earns",
+   "has_data",
+   "health",
+   "insights",
+   "kpis",
+   "summary",
+   "trend"
+  ],
+  "ledger": {
+   "payable": 0,
+   "payable_display": "₹0",
+   "payable_people": 0,
+   "receivable": 0,
+   "receivable_display": "₹0",
+   "receivable_people": 0
+  },
+  "quick_questions": [
+   {
+    "label": "आज का हिसाब",
+    "query": "aaj ka hisaab"
+   },
+   {
+    "label": "किसका बाकी?",
+    "query": "kiska baaki hai"
+   }
+  ]
+ },
+ "operations_today": {
+  "items": []
+ }
+}

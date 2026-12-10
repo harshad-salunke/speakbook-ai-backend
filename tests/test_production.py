@@ -111,3 +111,28 @@ def test_ai_route_patterns_cover_path_parameters():
     assert ratelimit.ai_route("/v1/sheets/abc-123/extract") == "/v1/sheets/{sheet_id}/extract"
     assert ratelimit.ai_route("/v1/language-packs/ta") == "/v1/language-packs/{code}"
     assert ratelimit.ai_route("/v1/sheets/abc-123") is None and ratelimit.ai_route("/v1/turnx") is None
+
+
+@pytest.mark.asyncio
+async def test_shared_rate_limit_counts_across_workers(client, auth, monkeypatch):
+    """F14: with RATE_LIMIT_STORE=db the count lives in the database, so every worker sees the same
+    number; over the limit → 429 with Retry-After. Default stays per worker (memory)."""
+    from app.core import ratelimit
+    from app.core.config import get_settings
+    from tests.test_flows import onboard
+
+    await onboard(client, auth, business_type="kirana")
+    s = get_settings()
+    monkeypatch.setattr(s, "rate_limit_store", "db")
+    monkeypatch.setattr(s, "ai_rate_limit_per_min", 3)
+    ratelimit._HITS.clear()  # the memory store must play no part
+    codes = []
+    for _ in range(4):
+        r = await client.post("/v1/turn", json={"transcript": "namaste", "session_id": "", "context": {}}, headers=auth)
+        codes.append(r.status_code)
+        ratelimit._HITS.clear()  # as if each request hit a different worker
+    assert codes[:3] == [200, 200, 200] and codes[3] == 429
+    other = {"Authorization": "Bearer dev:00000000-0000-0000-0000-00000000f14f"}
+    await onboard(client, other, business_type="kirana")
+    r = await client.post("/v1/turn", json={"transcript": "namaste", "session_id": "", "context": {}}, headers=other)
+    assert r.status_code == 200  # one user's limit never blocks another

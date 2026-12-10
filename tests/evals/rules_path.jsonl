@@ -1,0 +1,55 @@
+{"type": "kirana", "lang": "hi-latn", "said": "Aaj 10 kilo sugar ka stock add karo", "intent": "entries_saved", "line": "स्टॉक +10 kg", "status": "pass"}
+{"type": "kirana", "lang": "hi-latn", "said": "Aaj kitni sale hui?", "intent": "totals", "status": "pass"}
+{"type": "kirana", "lang": "hi-latn", "said": "aaj ki bikri kitni", "intent": "totals", "status": "pass"}
+{"type": "kirana", "lang": "hi-latn", "said": "Ramesh 250 udhaar", "intent": "entries_saved", "line": "उधार +₹250", "status": "pass"}
+{"type": "kirana", "lang": "hi", "said": "रमेश 250 उधार", "intent": "entries_saved", "line": "उधार +₹250", "status": "pass"}
+{"type": "kirana", "lang": "mr", "said": "रमेश 250 उधारी", "intent": "entries_saved", "line": "उधार +₹250", "status": "pass"}
+{"type": "kirana", "lang": "en", "said": "Ramesh 250 on credit", "intent": "entries_saved", "line": "उधार +₹250", "status": "pass"}
+{"type": "kirana", "lang": "hi", "said": "10 बोरी आटा आया", "intent": "entries_saved", "line": "स्टॉक +10 bag", "status": "pass"}
+{"type": "kirana", "lang": "hi-latn", "said": "Ramesh ne 500 rupaye udhaar diye", "intent": "ask_register", "status": "pass", "note": "lent us or took credit: asks (money-direction rule, U4)"}
+{"type": "contractor", "lang": "hi-latn", "said": "Aaj project par 8 workers ne kaam kiya", "intent": "entries_saved", "line": "हाज़िरी 8", "status": "pass"}
+{"type": "contractor", "lang": "hi-latn", "said": "Cement ke 20 bags purchase kiye", "intent": "entries_saved", "line": "+20 bag", "status": "pass"}
+{"type": "contractor", "lang": "hi-latn", "said": "Ramesh ko 2000 rupaye payment kiya", "intent": "ask_register", "status": "pass", "note": "asks which register before saving money", "ai_intents": ["entries_saved"], "ai_line": "₹2,000"}
+{"type": "contractor", "lang": "hi", "said": "आज 12 मजदूर आए", "intent": "entries_saved", "line": "हाज़िरी 12", "status": "pass"}
+{"type": "contractor", "lang": "hi", "said": "सीमेंट 40 बोरी", "intent": "entries_saved", "line": "+40 bag", "status": "pass"}
+{"type": "tailor", "lang": "hi-latn", "said": "Rahul ka shirt order Friday tak", "intent": "entries_saved", "line": "shirt", "status": "pass"}
+{"type": "tailor", "lang": "hi-latn", "said": "Rahul chest 38 length 28", "intent": "entries_saved", "line": "38", "status": "pass"}
+{"type": "tailor", "lang": "hi-latn", "said": "Priya ne 500 advance diye", "intent": "entries_saved", "line": "−₹500", "status": "pass"}
+{"type": "tailor", "lang": "hi-latn", "said": "Customer ki measurement save karo", "intent": "ask_person", "status": "pass", "note": "asks whose measurements and which sizes", "ai_intents": ["ask_followup", "ask_person", "answer"]}
+{"type": "dairy", "lang": "hi-latn", "said": "Ramesh 12 litre fat 4.2", "intent": "entries_saved", "line": "12 L", "status": "pass"}
+{"type": "dairy", "lang": "hi-latn", "said": "Aaj ka total milk collection batao", "intent": "totals", "status": "pass"}
+{"type": "dairy", "lang": "hi-latn", "said": "Aaj 50 litre milk collect hua", "intent": "ask_person", "status": "pass", "note": "decision 2026-12-10: asks whose milk; a farmer-less total would double-count litres once per-farmer entries follow"}
+{"type": "dairy", "lang": "hi-latn", "said": "Ramesh ko 2 litre milk deliver kiya", "intent": "ask_rate", "status": "pass", "note": "a delivery to a buyer: asks the rate the first time (never a collection)"}
+{"type": "kirana", "lang": "hi-latn", "said": "Ramesh ne 500 udhaar chukaya", "intent": "entries_saved", "line": "−₹500", "status": "pass", "note": "credit paid back = money in"}
+{"type": "kirana", "lang": "hi", "said": "रमेश ने 300 उधार लौटाया", "intent": "entries_saved", "line": "−₹300", "status": "pass"}
+{"type": "kirana", "lang": "ta", "said": "ரமேஷ் 250 கடன்", "intent": "entries_saved", "line": "+₹250", "status": "pass", "note": "D44: credit word on the no-AI path"}
+{"type": "kirana", "lang": "te", "said": "రమేష్ 250 అప్పు", "intent": "entries_saved", "line": "+₹250", "status": "pass", "note": "D44: credit word on the no-AI path"}
+{"type": "kirana", "lang": "kn", "said": "ರಮೇಶ್ 250 ಸಾಲ", "intent": "entries_saved", "line": "+₹250", "status": "pass", "note": "D44: credit word on the no-AI path"}
+{"type": "kirana", "lang": "ml", "said": "രമേശ് 250 കടം", "intent": "entries_saved", "line": "+₹250", "status": "pass", "note": "D44: credit word on the no-AI path"}
+{"type": "kirana", "lang": "bn", "said": "রমেশ 250 ধার", "intent": "entries_saved", "line": "+₹250", "status": "pass", "note": "D44: credit word on the no-AI path"}
+{"type": "kirana", "lang": "gu", "said": "રમેશ 250 ઉધાર", "intent": "entries_saved", "line": "+₹250", "status": "pass", "note": "D44: credit word on the no-AI path"}
+{"type": "kirana", "lang": "pa", "said": "ਰਮੇਸ਼ 250 ਉਧਾਰ", "intent": "entries_saved", "line": "+₹250", "status": "pass", "note": "D44: credit word on the no-AI path"}
+{"type": "kirana", "lang": "or", "said": "ରମେଶ 250 ଉଧାର", "intent": "entries_saved", "line": "+₹250", "status": "pass", "note": "D44: credit word on the no-AI path"}
+{"type": "kirana", "lang": "ur", "said": "رمیش 250 ادھار", "intent": "entries_saved", "line": "+₹250", "status": "pass", "note": "D44: credit word on the no-AI path"}
+{"type": "dairy", "lang": "hi-latn", "said": "Ramesh ne 12 litre doodh diya", "intent": "entries_saved", "line": "12 L", "status": "pass"}
+{"type": "tailor", "lang": "hi", "said": "नाप लिख लो", "intent": "ask_person", "status": "pass", "ai_intents": ["ask_followup", "ask_person", "answer"]}
+{"type": "kirana", "lang": "bn", "said": "রমেশ ২৫০ ধার", "intent": "entries_saved", "line": "+₹250", "status": "pass", "note": "D44: native digits from speech-to-text"}
+{"type": "kirana", "lang": "gu", "said": "રમેશ ૨૫૦ ઉધાર", "intent": "entries_saved", "line": "+₹250", "status": "pass", "note": "D44: native digits from speech-to-text"}
+{"type": "kirana", "lang": "ta", "said": "ரமேஷ் ௨௫௦ கடன்", "intent": "entries_saved", "line": "+₹250", "status": "pass", "note": "D44: native digits from speech-to-text"}
+{"type": "kirana", "lang": "ur", "said": "رمیش ۲۵۰ ادھار", "intent": "entries_saved", "line": "+₹250", "status": "pass", "note": "D44: native digits from speech-to-text"}
+{"type": "kirana", "lang": "hi", "said": "रमेश २५० उधार", "intent": "entries_saved", "line": "+₹250", "status": "pass", "note": "D44: native digits from speech-to-text"}
+{"type": "kirana", "lang": "hi-latn", "setup": ["Ramesh 300 udhaar"], "said": "galat, 300 nahi 350", "intent": "correct", "line": "+₹350", "status": "pass", "note": "voice correction of the last entry"}
+{"type": "contractor", "lang": "hi-latn", "setup": ["आज 12 मजदूर आए"], "said": "12 nahi 14", "intent": "correct", "line": "14", "status": "pass", "note": "voice correction of the last entry"}
+{"type": "dairy", "lang": "hi-latn", "setup": ["Ramesh 12 litre fat 4.2"], "said": "12 nahi 10", "intent": "correct", "line": "10 L", "status": "pass", "note": "voice correction of the last entry"}
+{"type": "dairy", "lang": "hi-latn", "said": "Suresh ko 2 litre doodh diya, 60 rupaye litre", "intent": "milk_delivery", "status": "pass"}
+{"type": "kirana", "lang": "hi-latn", "said": "10 kilo cheeni 400 mein kharidi", "intent": "entries_saved", "line": "+10 kg · ₹400", "line_not": "₹4,000", "status": "pass", "note": "a price + 'mein' is the total paid (was 10 × 400 = ₹4,000), 2026-12-11"}
+{"type": "kirana", "lang": "hi-latn", "said": "20 kilo atta 30 rupaye kilo kharida", "intent": "entries_saved", "line": "+20 kg · ₹600", "status": "pass", "note": "per-kilo rate unchanged"}
+{"type": "kirana", "lang": "hi-latn", "said": "10 kilo cheeni aa gaya", "intent": "entries_saved", "line": "+10 kg", "status": "pass", "note": "'aa gaya' = arrived, stock in (was −10), 2026-12-11"}
+{"type": "kirana", "lang": "hi-latn", "said": "10 kilo cheeni bik gaya", "intent": "entries_saved", "line": "−10 kg", "status": "pass", "note": "sold = out, unchanged"}
+{"type": "contractor", "lang": "hi-latn", "said": "Cement ke 20 bag 8000 mein kharide", "intent": "entries_saved", "line": "+20 bag · ₹8,000", "status": "pass", "note": "total, not 20 × 8000"}
+{"type": "contractor", "lang": "hi-latn", "said": "Kothrud pe 10 bag cement lagaya", "intent": "entries_saved", "line": "−10 bag", "status": "pass", "note": "U4 material issued to a site"}
+{"type": "contractor", "lang": "hi-latn", "said": "Kothrud pe 20 bag cement aa gaya", "intent": "entries_saved", "line": "+20 bag", "status": "pass", "note": "arrived at site = stock in"}
+{"type": "contractor", "lang": "hi-latn", "setup": ["Ramesh mazdoor hai"], "said": "Ramesh ko 2000 advance diya", "intent": "entries_saved", "line": "Ramesh · एडवांस (मजदूरी से कटेगा) +₹2,000", "status": "pass", "note": "U4 worker advance"}
+{"type": "contractor", "lang": "hi-latn", "setup": ["Ramesh mazdoor hai"], "said": "Ramesh ko 1500 rupaye payment kiya", "intent": "entries_saved", "line": "एडवांस (मजदूरी से कटेगा) +₹1,500", "status": "pass", "note": "U4 payment to a known worker = advance (asked a register before)"}
+{"type": "kirana", "lang": "hi-latn", "said": "2 kilo atta becha", "intent": "entries_saved", "line": "−2 kg", "status": "pass", "note": "sold = stock out (was +2), 2026-12-11"}
+{"type": "kirana", "lang": "hi", "said": "2 किलो आटा बेचा", "intent": "entries_saved", "line": "−2 kg", "status": "pass", "note": "sold = stock out, Devanagari"}

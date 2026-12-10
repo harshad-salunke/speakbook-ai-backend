@@ -1,0 +1,46 @@
+{
+  "persona": "restaurant",
+  "active": true,
+  "capabilities": {
+    "stock": true,
+    "purchase_scan": true,
+    "sale_deducts_stock": false,
+    "customer_credit": true,
+    "supplier_payable": true,
+    "orders_with_measurements": false,
+    "labour_attendance": false,
+    "sites": false,
+    "milk_collection": false,
+    "quotation": false,
+    "appointments": false
+  },
+  "business_tab": {"key": "stock", "icon": "kitchen", "label": {"en": "Kitchen stock", "hi": "रसोई का सामान", "mr": "स्वयंपाकघरातील माल"}},
+  "words": {
+    "customer": {"en": "Customer", "hi": "ग्राहक", "mr": "ग्राहक"},
+    "supplier": {"en": "Supplier", "hi": "सप्लायर", "mr": "पुरवठादार"},
+    "inventory": {"en": "Raw material", "hi": "कच्चा माल", "mr": "कच्चा माल"},
+    "sale": {"en": "Sales", "hi": "बिक्री", "mr": "विक्री"}
+  },
+  "people_roles": ["supplier", "customer"],
+  "doc_kinds": ["sale_bill"],
+  "default_doc": "sale_bill",
+  "stock_register": "stock",
+  "stock_out_on": "usage",
+  "catalog": [
+    {"name": "chawal", "aliases": ["rice", "चावल", "तांदूळ", "basmati", "arisi", "அரிசி", "akki", "ಅಕ್ಕಿ", "biyyam", "బియ్యం", "chal", "চাল"], "unit": "kg", "category": "grain"},
+    {"name": "tel", "aliases": ["oil", "तेल", "refined", "ennai", "எண்ணெய்", "nune", "నూనె", "tel", "তেল"], "unit": "L", "category": "oil"},
+    {"name": "pyaaz", "aliases": ["onion", "प्याज", "कांदा", "kanda", "vengayam", "வெங்காயம்", "ullipaya", "ఉల్లిపాయ", "peyaj", "পেঁয়াজ"], "unit": "kg", "category": "vegetable"},
+    {"name": "tamatar", "aliases": ["tomato", "टमाटर", "टोमॅटो", "thakkali", "தக்காளி", "tamata", "టమాట", "টমেটো"], "unit": "kg", "category": "vegetable"},
+    {"name": "doodh", "aliases": ["milk", "दूध", "paal", "பால்", "palu", "పాలు", "dudh", "দুধ"], "unit": "L", "category": "dairy"},
+    {"name": "paneer", "aliases": ["पनीर", "cottage cheese"], "unit": "kg", "category": "dairy"},
+    {"name": "atta", "aliases": ["aata", "flour", "आटा", "पीठ", "gehun ka aata"], "unit": "kg", "category": "grain"},
+    {"name": "gas", "aliases": ["cylinder", "गैस", "सिलेंडर", "LPG"], "unit": "pc", "category": "fuel"}
+  ],
+  "validation": {"qty": [0.001, 100000], "rate": [0, 1000000], "line_amount": [0, 10000000]},
+  "insight_rules": ["collect", "low_stock", "supplier_due", "scheme"],
+  "examples": {
+    "hi": ["आज की बिक्री 12500", "10 किलो प्याज आया 300 का", "5 किलो पनीर लगा", "रमेश सप्लायर को 2000 दिए", "आज कितनी बिक्री हुई"],
+    "mr": ["आजची विक्री 12500", "10 किलो कांदा आला 300 चा", "5 किलो पनीर वापरले", "रमेश पुरवठादाराला 2000 दिले"],
+    "en": ["today's sales 12500", "10 kg onion came for 300", "5 kg paneer used", "paid supplier Ramesh 2000", "how much did we sell today"]
+  }
+}

@@ -32,7 +32,9 @@ async def _c(db, biz, user, source: str = "app"):
 
 
 def _err(e: Exception):
-    raise HTTPException(422, str(e)) from e
+    from app.services.sheets import http_status
+
+    raise HTTPException(http_status(e), str(e)) from e  # 404 for NotFound (rule 2), else 422
 
 
 # ── capabilities (drives tabs, tiles, bubble actions) ─────────────────────────────────────
@@ -48,6 +50,69 @@ async def capabilities(biz: Business = Depends(get_business)):
             "default_doc": p.get("default_doc"), "units": sorted(profiles.units()),
             "examples": (p.get("examples") or {}).get(lang) or (p.get("examples") or {}).get("hi") or [],
             "rate_card": p.get("rate_card") or {}, "rate_chart": p.get("rate_chart") or []}
+
+
+# ── bill design (U5, D43) ─────────────────────────────────────────────────────────────────
+class BrandingIn(BaseModel):
+    show_speakbook_footer: bool | None = None
+    footer_note: str | None = Field(None, max_length=120)
+    color: str | None = Field(None, max_length=10)  # a palette name or #RRGGBB, readable (contrast ≥ 4.5)
+    gstin: str | None = Field(None, max_length=15)  # opt-in GST bills; "" removes it
+    layout: str | None = None  # classic (default, today's look) | compact | thermal
+
+
+@router.get("/branding")
+async def get_branding(biz: Business = Depends(get_business)):
+    return {"branding": docflow.branding(biz)}
+
+
+@router.put("/branding")
+async def put_branding(body: BrandingIn, biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
+    """Settings › Bill design. Applies to new and draft bills; final bills keep their snapshot."""
+    from app.services import documents
+
+    if body.layout is not None and body.layout not in documents.LAYOUTS:
+        raise HTTPException(422, "Unknown layout")
+    if body.gstin is not None:
+        body.gstin = body.gstin.strip().upper()
+    if body.gstin and not docflow.valid_gstin(body.gstin):
+        raise HTTPException(422, "This GSTIN does not look right: 15 characters, starting with your state code")
+    if body.color is not None and not documents.valid_color(body.color):
+        raise HTTPException(422, "Pick a colour from the list, or a darker / lighter one that text can be read on")
+    cur = docflow.branding(biz)
+    cur.update({k: v for k, v in body.model_dump(exclude_none=True).items()})
+    biz.profile_json = {**(biz.profile_json or {}), "branding": cur}
+    await db.commit()
+    return {"branding": cur}
+
+
+@router.post("/branding/logo")
+async def put_logo(file: UploadFile = File(...), biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
+    """Bill design logo: PNG or JPEG up to 200 KB. A new file each time, so bills already final keep
+    the logo of their branding snapshot."""
+    import uuid as _uuid
+
+    from app.services import documents
+
+    data = await file.read(documents.LOGO_MAX + 1)
+    if len(data) > documents.LOGO_MAX:
+        raise HTTPException(413, "The logo is too big (200 KB at most)")
+    kind = documents.logo_kind(data)
+    if kind is None:
+        raise HTTPException(422, "Use a PNG or JPEG picture")
+    path = await documents.store_bytes(f"logo-{biz.id}-{_uuid.uuid4().hex[:8]}.{kind[0]}", data, kind[1])
+    cur = {**docflow.branding(biz), "logo_path": path}
+    biz.profile_json = {**(biz.profile_json or {}), "branding": cur}
+    await db.commit()
+    return {"branding": cur}
+
+
+@router.delete("/branding/logo")
+async def delete_logo(biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
+    cur = {k: v for k, v in docflow.branding(biz).items() if k != "logo_path"}
+    biz.profile_json = {**(biz.profile_json or {}), "branding": cur}
+    await db.commit()
+    return {"branding": cur}
 
 
 # ── scan / upload / screen read ───────────────────────────────────────────────────────────
@@ -202,6 +267,23 @@ class SiteIn(BaseModel):
     client: str = Field("", max_length=120)
 
 
+class SitePatch(BaseModel):
+    budget: float | None = Field(None, ge=0, le=1_000_000_000)
+
+
+@router.put("/sites/{site_id}")
+async def site_update(site_id: str, body: SitePatch, biz: Business = Depends(get_business),
+                      db: AsyncSession = Depends(get_db)):
+    from app.models import Site
+
+    s = await db.get(Site, site_id)
+    if s is None or s.business_id != biz.id:
+        raise HTTPException(404, "Site not found")
+    s.budget = body.budget
+    await db.commit()
+    return {"id": s.id, "name": s.name, "budget": s.budget}
+
+
 @router.get("/sites")
 async def sites(user: CurrentUser = Depends(get_current_user), biz: Business = Depends(get_business),
                 db: AsyncSession = Depends(get_db)):
@@ -209,6 +291,7 @@ async def sites(user: CurrentUser = Depends(get_current_user), biz: Business = D
     out = []
     for s in await ledger.all_sites(c):
         out.append({"id": s.id, "name": s.name, "status": s.status, "client_person_id": s.client_person_id,
+                    "budget": s.budget,
                     "client": (c.person_by_id(s.client_person_id).name if c.person_by_id(s.client_person_id) else "")})
     return {"sites": out}
 

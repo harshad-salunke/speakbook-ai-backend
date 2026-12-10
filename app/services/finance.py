@@ -23,7 +23,7 @@ from app.services import calc, documents, ledger, store
 from app.services.calc import IST
 from app.services.messages import base_lang, word
 from app.services.numbers import fmt_money, fmt_num
-from app.services.sheets import SheetError
+from app.services.sheets import NotFound, SheetError
 from app.services.turnctx import C
 
 T = {
@@ -412,7 +412,7 @@ async def inbox_apply(c: C, inbox_id: str, person_id: str | None = None) -> dict
 
     r = await c.db.get(PaymentInbox, inbox_id)
     if r is None or r.business_id != c.biz.id:
-        raise SheetError("Payment not found")
+        raise NotFound("Payment not found")
     if r.status == "applied":
         return {"applied": False, "already": True}
     pid = person_id or r.matched_person_id
@@ -437,7 +437,7 @@ async def inbox_apply(c: C, inbox_id: str, person_id: str | None = None) -> dict
 async def inbox_ignore(c: C, inbox_id: str) -> None:
     r = await c.db.get(PaymentInbox, inbox_id)
     if r is None or r.business_id != c.biz.id:
-        raise SheetError("Payment not found")
+        raise NotFound("Payment not found")
     r.status = "ignored"
     await c.db.commit()
 
@@ -457,7 +457,17 @@ async def payment_came(c: C, name: str, days: int = 7) -> dict:
 WEEKDAYS = {"monday": 0, "somvar": 0, "सोमवार": 0, "tuesday": 1, "mangalvar": 1, "मंगलवार": 1, "मंगळवार": 1,
             "wednesday": 2, "budhvar": 2, "बुधवार": 2, "thursday": 3, "guruvar": 3, "गुरुवार": 3,
             "friday": 4, "shukravar": 4, "शुक्रवार": 4, "saturday": 5, "shanivar": 5, "शनिवार": 5,
-            "sunday": 6, "ravivar": 6, "itvar": 6, "रविवार": 6}
+            "sunday": 6, "ravivar": 6, "itvar": 6, "रविवार": 6,
+            # D44: the same days in other Indian languages (stems: "শুক্রবারের" matches "শুক্রবার")
+            "সোমবার": 0, "মঙ্গলবার": 1, "বুধবার": 2, "বৃহস্পতিবার": 3, "শুক্রবার": 4, "শনিবার": 5, "রবিবার": 6,  # bn
+            "સોમવાર": 0, "મંગળવાર": 1, "બુધવાર": 2, "ગુરુવાર": 3, "શુક્રવાર": 4, "શનિવાર": 5, "રવિવાર": 6,  # gu
+            "ਸੋਮਵਾਰ": 0, "ਮੰਗਲਵਾਰ": 1, "ਬੁੱਧਵਾਰ": 2, "ਵੀਰਵਾਰ": 3, "ਸ਼ੁੱਕਰਵਾਰ": 4, "ਸ਼ਨੀਵਾਰ": 5, "ਐਤਵਾਰ": 6,  # pa
+            "திங்கட்கிழமை": 0, "செவ்வாய்க்கிழமை": 1, "புதன்கிழமை": 2, "வியாழக்கிழமை": 3, "வெள்ளிக்கிழமை": 4, "சனிக்கிழமை": 5, "ஞாயிற்றுக்கிழமை": 6,  # ta
+            "సోమవార": 0, "మంగళవార": 1, "బుధవార": 2, "గురువార": 3, "శుక్రవార": 4, "శనివార": 5, "ఆదివార": 6,  # te
+            "ಸೋಮವಾರ": 0, "ಮಂಗಳವಾರ": 1, "ಬುಧವಾರ": 2, "ಗುರುವಾರ": 3, "ಶುಕ್ರವಾರ": 4, "ಶನಿವಾರ": 5, "ಭಾನುವಾರ": 6,  # kn
+            "തിങ്കളാഴ്ച": 0, "ചൊവ്വാഴ്ച": 1, "ബുധനാഴ്ച": 2, "വ്യാഴാഴ്ച": 3, "വെള്ളിയാഴ്ച": 4, "ശനിയാഴ്ച": 5, "ഞായറാഴ്ച": 6,  # ml
+            "ସୋମବାର": 0, "ମଙ୍ଗଳବାର": 1, "ବୁଧବାର": 2, "ଗୁରୁବାର": 3, "ଶୁକ୍ରବାର": 4, "ଶନିବାର": 5, "ରବିବାର": 6,  # or
+            "منگل": 1, "بدھ": 2, "جمعرات": 3, "جمعہ": 4, "اتوار": 6}  # ur (not ہفتہ / پیر: also "week" / "foot")
 
 
 def parse_schedule(text: str) -> str | None:

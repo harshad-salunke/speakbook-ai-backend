@@ -253,6 +253,16 @@ class ConfigurationAgent(Agent):
             sheet_svc.validate_column(p.get("column") or {}, {x.key for x in existing})
             payload = {"sheet": sheet_key, "column": p.get("column")}
             reason = str(p.get("reason") or "Add a column")
+        elif kind == "enable_module":
+            # Any catalog module, also from another business category ("darzi who also sells cloth").
+            m = str(p.get("module") or "")
+            if m not in catalog.MODULES:
+                raise sheet_svc.SheetError(f"Unknown module '{m}'")
+            if m in set(ctx.modules):
+                raise sheet_svc.SheetError("This module is already on")
+            payload = {"module": m}
+            reason = str(p.get("reason") or "") or title_in(t("Turn on {m}", "{m} चालू करें", "{m} सुरू करा"),
+                                                            ctx.lang).format(m=title_in(catalog.MODULES[m]["title"], ctx.lang))
         elif kind == "add_sheet":
             existing = await ctx.sheets()
             spec = p.get("spec") or {}

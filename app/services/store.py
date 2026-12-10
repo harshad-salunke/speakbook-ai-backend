@@ -32,9 +32,35 @@ _DEV_VOW = {
 }
 
 
+# D44: the other Brahmic scripts share Devanagari's layout, one Unicode block (0x80) apart: Bengali,
+# Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam → Devanagari letter by letter.
+_DEV_CONS.update({"ऱ": "r", "ऩ": "n", "ऴ": "l"})  # Tamil / Malayalam letters Devanagari rarely uses
+_DEV_VOW.update({"ऎ": "e", "ऒ": "o", "ॆ": "e", "ॊ": "o", "ॏ": "au"})
+# Perso-Arabic (Urdu, Kashmiri, Sindhi): consonants and long vowels, enough to match a name.
+_ARABIC = {"ا": "a", "آ": "aa", "ب": "b", "پ": "p", "ت": "t", "ٹ": "t", "ث": "s", "ج": "j", "چ": "ch", "ح": "h",
+           "خ": "kh", "د": "d", "ڈ": "d", "ذ": "z", "ر": "r", "ڑ": "r", "ز": "z", "ژ": "zh", "س": "s", "ش": "sh",
+           "ص": "s", "ض": "z", "ط": "t", "ظ": "z", "ع": "a", "غ": "gh", "ف": "f", "ق": "q", "ک": "k", "ك": "k",
+           "گ": "g", "ل": "l", "م": "m", "ن": "n", "ں": "n", "و": "o", "ہ": "h", "ھ": "h", "ه": "h", "ی": "e",
+           "ي": "i", "ے": "e", "ئ": "y", "ء": ""}
+
+
+def _to_devanagari(ch: str) -> str:
+    cp = ord(ch)
+    if 0x0980 <= cp <= 0x0DFF:
+        return chr(cp - (cp - 0x0900) // 0x80 * 0x80)
+    return ch
+
+
 def romanize(text: str) -> str:
     out = []
     for ch in text:
+        if ch in _ARABIC:
+            out.append(_ARABIC[ch])
+            continue
+        if ch == "ச":  # Tamil writes s and ch with one letter; in names it is mostly s (Suresh, Selvi)
+            out.append("s")
+            continue
+        ch = _to_devanagari(ch)
         if ch in _DEV_CONS:
             out.append(_DEV_CONS[ch])
         elif ch in _DEV_VOW:
@@ -211,3 +237,53 @@ async def undo_last_batch(db: AsyncSession, biz: Business) -> list[Entry]:
         e.deleted_at = now
     await db.commit()
     return victims
+
+
+async def own_site_id(db, business_id: str, site_id) -> str | None:
+    """The entry's site (PLAN U1/U4 `entries.site_id`), only if that site belongs to this business
+    (rule 2: values can come from the planner or an offline client)."""
+    from app.models import Site
+
+    if not site_id or not isinstance(site_id, str):
+        return None
+    site = await db.get(Site, site_id)
+    return site.id if site is not None and site.business_id == business_id else None
+
+
+async def correct_last(db: AsyncSession, biz: Business, old: float, new: float) -> Entry | None:
+    """'300 nahi 350': change one number of the latest entry batch (PLAN U4 edit_entry). Only when
+    exactly one entry of that batch has the old number as its amount, quantity, count or litres;
+    signs are kept and a milk amount is recomputed from its rate (rule 1). None = nothing changed."""
+    latest = await entries(db, biz.id, limit=1)
+    if not latest or new < 0:
+        return None
+    batch = (latest[0].values_json or {}).get("batch")
+    rows = [e for e in await entries(db, biz.id, limit=20) if batch and (e.values_json or {}).get("batch") == batch]         or latest
+    hits = []
+    for e in rows:
+        v = e.values_json or {}
+        if abs((e.amount or 0) - old) < 0.005 and not v.get("litres"):
+            hits.append((e, "amount"))
+        for key in ("qty", "count", "litres"):
+            if v.get(key) not in (None, "") and abs(abs(float(v[key])) - old) < 0.005:
+                hits.append((e, key))
+    if len(hits) != 1:
+        return None
+    e, key = hits[0]
+    v = dict(e.values_json or {})
+    if key == "amount":
+        sign = -1 if (e.delta or 0) < 0 else 1
+        e.amount = new
+        e.delta = sign * new if e.delta else 0.0
+    elif key == "qty":
+        v["qty"] = -new if float(v["qty"]) < 0 else new
+    elif key == "count":
+        v["count"] = new
+    else:  # litres: amount = litres × rate, owed to the farmer
+        v["litres"] = new
+        rate = float(v.get("rate") or 0)
+        e.amount = round(new * rate, 2)
+        e.delta = -e.amount if e.delta else 0.0
+    e.values_json = v
+    await db.commit()
+    return e

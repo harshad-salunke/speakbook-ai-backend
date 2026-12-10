@@ -15,15 +15,17 @@ import logging
 import re
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 
 from app.core.clock import now_ist
-from app.models import Document, Entry, Person
-from app.services import calc, documents, gemini, inventory, ledger, profiles, store
+from app.models import Document, Entry, NumberSeries, Person
+from app.services import calc, documents, gemini, inventory, ledger, pdf_words, profiles, store
 from app.services.calc import IST, MONTHS
-from app.services.messages import base_lang, word
+from app.services.messages import word
+from app.services.pdf_words import pdf_lang
 from app.services.numbers import fmt_money, fmt_num, numbers_in
-from app.services.sheets import SheetError
+from app.services.sheets import NotFound, SheetError
 from app.services.turnctx import C, Out
 
 log = logging.getLogger("speakbook")
@@ -33,6 +35,9 @@ KIND_OF_LEGACY = {"bill": "sale_bill", "slip": "order_slip", "statement": "state
 
 W = {
     "discount": {"hi": "छूट", "mr": "सूट", "en": "Discount"},
+    "charge": {"hi": "चार्ज", "mr": "शुल्क", "en": "Charge"},
+    "previous_billed": {"hi": "पहले के बिल", "mr": "आधीची बिले", "en": "Previously billed"},
+    "retention": {"hi": "रिटेंशन (रोकी रकम)", "mr": "रिटेन्शन (राखीव रक्कम)", "en": "Retention"},
     "advance": {"hi": "एडवांस", "mr": "ॲडव्हान्स", "en": "Advance"},
     "net": {"hi": "छूट के बाद", "mr": "सूटीनंतर", "en": "After discount"},
     "delivery": {"hi": "डिलीवरी", "mr": "डिलिव्हरी", "en": "Delivery"},
@@ -46,6 +51,7 @@ W = {
     "half": {"hi": "आधे दिन", "mr": "अर्धे दिवस", "en": "Half days"},
     "wage": {"hi": "मजदूरी", "mr": "मजुरी", "en": "Wage"},
     "pay": {"hi": "देना", "mr": "देणे", "en": "Pay"},
+    "carry": {"hi": "बाकी एडवांस (अगले बिल में)", "mr": "शिल्लक उचल (पुढच्या बिलात)", "en": "Advance still due (next bill)"},
 }
 
 SAY = {
@@ -57,6 +63,8 @@ SAY = {
     "ready": {"hi": "{name} का {title} तैयार: कुल {amount}{due}", "mr": "{name} चे {title} तयार: एकूण {amount}{due}",
               "en": "{title} for {name} ready: total {amount}{due}"},
     "due_part": {"hi": ", बाकी {due}", "mr": ", बाकी {due}", "en": ", due {due}"},
+    "ready_noname": {"hi": "{title} तैयार: कुल {amount}{due}", "mr": "{title} तयार: एकूण {amount}{due}",
+                     "en": "{title} ready: total {amount}{due}"},
     "edited": {"hi": "बदल दिया। नया कुल {amount}{due}", "mr": "बदलले. नवीन एकूण {amount}{due}",
                "en": "Changed. New total {amount}{due}"},
     "no_edit": {"hi": "क्या बदलूँ? जैसे: 'तेल 2 लीटर करो' या '20 रुपये छूट'",
@@ -77,6 +85,10 @@ PERIOD_WORDS = {"today": {"hi": "आज", "mr": "आज", "en": "today"},
                 "week": {"hi": "इस हफ्ते", "mr": "या आठवड्यात", "en": "this week"},
                 "month": {"hi": "इस महीने", "mr": "या महिन्यात", "en": "this month"},
                 "all": {"hi": "अब तक", "mr": "आत्तापर्यंत", "en": "so far"}}
+
+
+pdf_words.merge(W, "w")
+pdf_words.merge(PERIOD_WORDS, "p")
 
 
 def _w(key: str, lang: str) -> str:
@@ -181,15 +193,38 @@ def default_kind(c: C) -> str:
     return profiles.of(c.biz).get("default_doc") or "sale_bill"
 
 
+def financial_year(day=None) -> str:
+    """Indian financial year of an IST day: 1 April 2026 – 31 March 2027 → "26-27"."""
+    d = day or calc.now_ist().date()
+    start = d.year if d.month >= 4 else d.year - 1
+    return f"{start % 100:02d}-{(start + 1) % 100:02d}"
+
+
 async def _number(c: C, kind: str) -> str:
+    """The next number of the document's series (PLAN U5). Atomic and never reused: a NumberSeries
+    row per (business, series, FY), seeded from the documents that already exist (old numbers are
+    never rewritten). Format as before ("INV-0042"); with `billing.fy_numbering` on, the number
+    resets every 1 April and carries the year ("INV/26-27/0042", ≤ 16 characters)."""
     prefix = {"quotation": "QT", "labour_bill": "LB", "farmer_statement": "ST", "monthly_report": "RP"}.get(kind, "INV")
-    if prefix == "INV":
-        count = (await c.db.execute(select(func.count(Document.id)).where(
-            Document.business_id == c.biz.id, Document.type.in_(("bill", "slip"))))).scalar() or 0
-        return f"INV-{count + 1:04d}"
-    count = (await c.db.execute(select(func.count(Document.id)).where(
-        Document.business_id == c.biz.id, Document.kind == kind))).scalar() or 0
-    return f"{prefix}-{count + 1:04d}"
+    fy = financial_year() if ((c.biz.profile_json or {}).get("billing") or {}).get("fy_numbering") else ""
+    where = (NumberSeries.business_id == c.biz.id, NumberSeries.series == prefix, NumberSeries.fy == fy)
+    if (await c.db.execute(select(NumberSeries.id).where(*where))).scalar() is None:
+        if fy:
+            seed = 1
+        elif prefix == "INV":
+            seed = 1 + ((await c.db.execute(select(func.count(Document.id)).where(
+                Document.business_id == c.biz.id, Document.type.in_(("bill", "slip"))))).scalar() or 0)
+        else:
+            seed = 1 + ((await c.db.execute(select(func.count(Document.id)).where(
+                Document.business_id == c.biz.id, Document.kind == kind))).scalar() or 0)
+        try:
+            async with c.db.begin_nested():
+                c.db.add(NumberSeries(business_id=c.biz.id, series=prefix, fy=fy, next_no=seed))
+        except IntegrityError:
+            pass  # another request made the row first: use it
+    n = (await c.db.execute(update(NumberSeries).where(*where).values(next_no=NumberSeries.next_no + 1)
+                            .returning(NumberSeries.next_no))).scalar_one() - 1
+    return f"{prefix}/{fy}/{n:04d}" if fy else f"{prefix}-{n:04d}"
 
 
 def legacy_type(kind: str) -> str:
@@ -199,12 +234,33 @@ def legacy_type(kind: str) -> str:
 
 
 def totals(doc: Document) -> calc.Result:
-    return calc.doc_totals(doc.lines_json or [], doc.discount or 0, doc.advance or 0, doc.paid or 0)
+    """Every figure of a bill, from calc (rule 1). A bill with a % discount or charges (PLAN U5) uses
+    calc.invoice_totals; every other bill keeps calc.doc_totals exactly, so existing bills (Kirana's
+    cart bills included) total as before. Same summary keys either way."""
+    data = doc.data_json or {}
+    pct, charges = float(data.get("discount_pct") or 0), list(data.get("charges") or [])
+    tax_mode = data.get("tax_mode") if data.get("tax_mode") in ("intra", "inter") else "none"
+    retention = float(data.get("retention_pct") or 0)
+    if not pct and not charges and tax_mode == "none" and not retention:
+        return calc.doc_totals(doc.lines_json or [], doc.discount or 0, doc.advance or 0, doc.paid or 0)
+    lines = doc.lines_json or []
+    if tax_mode != "none":  # opt-in GST (U5): the rate the owner said, on every line without its own
+        lines = [{**l, "tax_rate": l.get("tax_rate") if l.get("tax_rate") is not None else data.get("gst_rate", 0)}
+                 for l in lines]
+    r = calc.invoice_totals(lines, bill_discount_pct=pct, bill_discount_amt=0 if pct else doc.discount or 0,
+                            charges=charges, tax_mode=tax_mode, advance=doc.advance or 0, paid=doc.paid or 0,
+                            round_off=False, retention_pct=retention)
+    s = r.lines[-1]
+    summary = {"gross": s["subtotal"], "discount": s["discount"], "discount_pct": s["discount_pct"],
+               "charges": s["charges"], "net": s["total"], "advance": s["advance"], "paid": s["paid"], "due": s["due"],
+               "tax": s["tax"], "cgst": s["cgst"], "sgst": s["sgst"], "igst": s["igst"], "tax_mode": s["tax_mode"],
+               "retention": s["retention"], "retention_pct": s["retention_pct"]}
+    return calc.Result(r.value, r.working, r.lines[:-1] + [summary])
 
 
 async def render(c: C, doc: Document) -> None:
     """(Re)build the PDF for the current version. Headers, rows and every figure from calc."""
-    lang = base_lang(c.lang)
+    lang = pdf_lang(c.lang)
     data = dict(doc.data_json or {})
     person = c.person_by_id(doc.person_id)
     pname = data.get("customer_name") or (person.name if person else "")
@@ -227,9 +283,37 @@ async def render(c: C, doc: Document) -> None:
         res = totals(doc)
         s = res.lines[-1]
         lines = [l for l in res.lines if "name" in l]
+        if s.get("tax"):  # GST bill: each line carries its item's HSN code when the owner set one
+            stock = await inventory.items(c)
+            for l in lines:
+                m = inventory.match(stock, l["name"])
+                if m and m.get("hsn"):
+                    l["name"] = f"{l['name']} · HSN {m['hsn']}"
         headers, rows = documents.bill_table([{**l, "price": l["rate"]} for l in lines], lang)
         if s["discount"]:
-            extras.append((_w("discount", lang), "− " + fmt_money(s["discount"])))
+            pct = f" ({fmt_num(s['discount_pct'])}%)" if s.get("discount_pct") else ""
+            extras.append((_w("discount", lang) + pct, "− " + fmt_money(s["discount"])))
+        for ch in s.get("charges") or []:
+            extras.append((ch["label"] or _w("charge", lang), "+ " + fmt_money(ch["amount"])))
+        rate = fmt_num(float(data.get("gst_rate") or 0))
+        for key, part in (("cgst", 2), ("sgst", 2), ("igst", 1)):
+            if s.get(key):
+                extras.append((f"{key.upper()} ({fmt_num(float(data.get('gst_rate') or 0) / part)}%)",
+                               "+ " + fmt_money(s[key])))
+        if s.get("tax") and (data.get("branding_snapshot") or branding(c.biz)).get("gstin"):
+            notes.insert(0, f"GSTIN: {(data.get('branding_snapshot') or branding(c.biz))['gstin']} · GST {rate}%")
+        if doc.kind == "client_bill" and doc.person_id:  # running bill: what this client was billed before
+            q = select(Document).where(Document.business_id == c.biz.id, Document.kind == "client_bill",
+                                       Document.person_id == doc.person_id, Document.status == "final",
+                                       Document.id != doc.id, Document.created_at < doc.created_at)
+            if doc.site_id:
+                q = q.where(Document.site_id == doc.site_id)
+            earlier = (await c.db.execute(q)).scalars().all()
+            if earlier:
+                before = calc.total([{"amount": float(e.total or 0), "values": {}} for e in earlier], "amount")
+                notes.insert(0, f"{_w('previous_billed', lang)}: {fmt_money(before.value)} ({len(earlier)})")
+        if s.get("retention"):
+            extras.append((f"{_w('retention', lang)} ({fmt_num(s['retention_pct'])}%)", "− " + fmt_money(s["retention"])))
         if s["advance"]:
             extras.append((_w("advance", lang), "− " + fmt_money(s["advance"])))
         number = data.get("number", "")
@@ -237,7 +321,7 @@ async def render(c: C, doc: Document) -> None:
             number = f"{number} v{doc.version}".strip()
         html = documents.render_html(doc.kind or "sale_bill", lang, c.rtl, biz, pname, data.get("period_label", ""),
                                      headers, rows, s["gross"], s["paid"], s["due"], res.working, number=number,
-                                     extras=extras, notes=notes)
+                                     extras=extras, notes=notes, **_branding_args(c, doc), logo=await _logo(c, doc))
     old = doc.storage_path
     doc.storage_path = await documents.store(f"{doc.id}-v{doc.version or 1}", html)
     if old and old != doc.storage_path:
@@ -264,6 +348,9 @@ def doc_json(c: C, doc: Document) -> dict:
             "phone": phone, "customer_language": (person.preferred_language if person else "") or "",
             "lines": lines, "workers": data.get("workers") or [], "gross": s["gross"], "discount": s["discount"],
             "advance": s["advance"], "paid": s["paid"], "due": s["due"], "total": s["due"],
+            "discount_pct": s.get("discount_pct", 0), "charges": s.get("charges") or [],
+            "retention": s.get("retention", 0), "retention_pct": s.get("retention_pct", 0),
+            "net": s.get("net", round(s["gross"] - (s.get("discount") or 0), 2)),
             "gross_display": fmt_money(s["gross"]), "due_display": fmt_money(s["due"]),
             "payment": data.get("payment", ""), "period": data.get("period_label", ""), "notes": data.get("notes") or [],
             "url": url, "pdf_path": f"/v1/documents/{doc.id}.pdf",
@@ -297,7 +384,7 @@ async def create(c: C, kind: str, person: Person | None, lines: list[dict], stat
 async def get(c: C, doc_id: str) -> Document:
     doc = await c.db.get(Document, doc_id)
     if doc is None or doc.business_id != c.biz.id:
-        raise SheetError("Document not found")
+        raise NotFound("Document not found")
     adopt(doc)
     return doc
 
@@ -388,6 +475,37 @@ async def unbook(c: C, doc: Document) -> int:
     return n
 
 
+BRANDING_DEFAULTS = {"show_speakbook_footer": True, "footer_note": "", "color": "turmeric"}  # D43: footer on unless the owner turns it off
+
+
+_GSTIN = re.compile(r"^(0[1-9]|[1-3][0-9])[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
+
+
+def valid_gstin(g: str) -> bool:
+    """Format and state code (01–39) of a GSTIN; GST stays off until the owner adds one (U5, opt-in)."""
+    return bool(_GSTIN.match(str(g or "").strip().upper()))
+
+
+def branding(biz) -> dict:
+    return {**BRANDING_DEFAULTS, **((biz.profile_json or {}).get("branding") or {})}
+
+
+async def _logo(c: C, doc: Document) -> str:
+    b = (doc.data_json or {}).get("branding_snapshot") or branding(c.biz)
+    return await documents.logo_data_uri(b["logo_path"]) if b.get("logo_path") else ""
+
+
+def _branding_args(c: C, doc: Document) -> dict:
+    """Footer for a bill: a final bill keeps the branding it was finalized with (a later change in
+    Settings never alters bills already sent); drafts follow the current settings."""
+    b = (doc.data_json or {}).get("branding_snapshot") or branding(c.biz)
+    return {"footer": "SpeakBook AI" if b.get("show_speakbook_footer", True) else "",
+            "footer_note": str(b.get("footer_note") or "")[:120],
+            # a colour said for this one bill ("bill neela karo") wins over the business colour
+            "color": str((doc.data_json or {}).get("color") or b.get("color") or ""),
+            "layout": b.get("layout") if b.get("layout") in documents.LAYOUTS else "classic"}
+
+
 async def finalize(c: C, doc: Document, how: str = "share", payment: str | None = None) -> Document:
     """Print / Share / 'haan' makes the document final and books it — once (idempotent)."""
     if doc.status == "cancelled":
@@ -397,6 +515,7 @@ async def finalize(c: C, doc: Document, how: str = "share", payment: str | None 
         doc.status = "final"
     data = dict(doc.data_json or {})
     data.setdefault("finalized_by", how)
+    data.setdefault("branding_snapshot", branding(c.biz))  # U5: this bill keeps today's branding
     doc.data_json = data
     doc.updated_at = now_ist()
     await c.db.commit()
@@ -415,6 +534,22 @@ EDIT_SET = r"(?:karo|kar do|kardo|karna|kar|करो|कर दो|करा|�
 REMOVE = ("hata do", "hatao", "hata", "nikalo", "nikal do", "remove", "delete", "हटा दो", "हटाओ", "हटा", "काढा",
           "काढून टाका", "mat likho")
 DISCOUNT = ("discount", "chhoot", "chhut", "छूट", "सूट", "kam karo", "less")
+# Bill colour by voice (U5): spoken colour → palette name (documents.PALETTE)
+COLOR_W = {"blue": "sky", "neela": "sky", "nila": "sky", "नीला": "sky", "निळा": "sky", "green": "leaf", "hara": "leaf",
+           "हरा": "leaf", "हिरवा": "leaf", "red": "sindoor", "laal": "sindoor", "lal": "sindoor", "लाल": "sindoor",
+           "purple": "plum", "jamuni": "plum", "जामुनी": "plum", "जांभळा": "plum", "orange": "turmeric",
+           "yellow": "turmeric", "peela": "turmeric", "पीला": "turmeric", "पिवळा": "turmeric", "black": "ink",
+           "kala": "ink", "kaala": "ink", "काला": "ink", "काळा": "ink", "teal": "teal", "indigo": "indigo"}
+RETENTION_W = ("retention", "retension", "रिटेंशन", "रिटेन्शन", "rok ke", "रोक के", "rakhi rakam")
+GST_W = ("gst", "igst", "जीएसटी", "जी एस टी", "g s t")
+GST_RATES = (0.25, 3, 5, 12, 18, 28, 40)  # the GST rate slabs; anything else is refused
+COLOR_CONTEXT = ("color", "colour", "rang", "रंग", "make it")  # colour words are also names ("Ramesh Lal")
+PERCENT = ("%", "percent", "pratishat", "pratisat", "प्रतिशत", "टक्के", "टक्का", "takke", "parsent")
+# Extra charges on a bill (PLAN U5): spoken word → printed label
+CHARGE_W = {"delivery": "Delivery", "deliveri": "Delivery", "डिलीवरी": "डिलीवरी", "डिलिव्हरी": "डिलिव्हरी",
+            "packing": "Packing", "पैकिंग": "पैकिंग", "पॅकिंग": "पॅकिंग", "transport": "Transport",
+            "bhada": "Bhada", "bhaada": "Bhada", "भाड़ा": "भाड़ा", "भाडा": "भाडा", "भाडे": "भाडे",
+            "service charge": "Service charge", "labour charge": "Labour charge"}
 ADVANCE = ("advance", "एडवांस", "ॲडव्हान्स", "पेशगी", "agrim")
 PAID_W = ("mil gaye", "mile", "mila", "jama", "paid", "de diye", "diye", "मिले", "जमा", "मिळाले", "दिले")
 NAME_W = re.compile(r"(?:naam|name|नाम|नाव)\s+(.+?)\s*(?:likho|karo|kar do|लिखो|करो|लिहा|hai|है)?$", re.IGNORECASE)
@@ -453,8 +588,31 @@ def parse_edit(text: str, lines: list[dict]) -> list[dict]:
     m = NAME_W.search(text.strip())
     if m and not nums:
         return [{"op": "name", "value": m.group(1).strip(" .")}]
+    color = next((v for w, v in COLOR_W.items() if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", low)), None)
+    said_colour = color and (any(w in low for w in COLOR_CONTEXT) or re.search(
+        r"(?:" + "|".join(re.escape(w) for w in COLOR_W) + r")\s+(?:karo|kar do|kardo|करो|कर दो|करा)", low))
+    if said_colour and not nums:
+        return [{"op": "color", "value": color}]  # "bill neela karo", "make it blue"
+    if any(w in low for w in RETENTION_W):  # construction running bill: part held back until handover
+        if not nums and any(w in low for w in REMOVE):
+            return [{"op": "retention", "value": 0}]
+        if nums:
+            return [{"op": "retention", "value": nums[0]}]
+    if any(w in low for w in GST_W):  # opt-in GST: only a rate the owner said (rule 1)
+        if not nums and any(w in low for w in REMOVE):
+            return [{"op": "remove_gst"}]
+        if nums:
+            return [{"op": "set_gst", "value": nums[0], "mode": "inter" if "igst" in low else "intra"}]
+    if any(w in low for w in DISCOUNT) and not nums and any(w in low for w in REMOVE):
+        return [{"op": "remove_discount"}]  # "discount hata do"
     if any(w in low for w in DISCOUNT) and nums:
+        if any(w in low for w in PERCENT):
+            return [{"op": "discount_pct", "value": nums[0]}]  # "5% discount": stays 5 % after edits
         return [{"op": "discount", "value": nums[0]}]
+    charge = next((label for w, label in CHARGE_W.items() if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", low)), None)
+    if charge and nums and any(w in low for w in ("charge", "charges", "चार्ज", "add", "जोड़", "jod", "lagao", "laga",
+                                                    "लगाओ", "joda", "जोडा", "+")) | (len(low.split()) <= 3):
+        return [{"op": "add_charge", "label": charge, "value": nums[0]}]  # "500 delivery charge add karo"
     short = len(low.split()) <= 5  # "advance 300 tha", "300 mil gaye" — not "Suresh ne 300 diye"
     if any(w in low for w in ADVANCE) and nums and short:
         return [{"op": "advance", "value": nums[0]}]
@@ -489,7 +647,10 @@ async def parse_edit_ai(text: str, lines: list[dict]) -> list[dict]:
     try:
         data = await gemini.json_call(
             "You turn an Indian shop owner's spoken change to a bill into JSON ops. Ops: set_qty{index,value,unit}, "
-            "set_rate{index,value}, remove{index}, add{name,qty,unit}, discount{value}, advance{value}, paid{value}, "
+            "set_rate{index,value}, remove{index}, add{name,qty,unit}, discount{value} (rupees), discount_pct{value} "
+            "(percent), remove_discount{}, add_charge{label,value} (delivery, packing...), color{value: sky|leaf|sindoor|plum|"
+            "turmeric|ink|teal|indigo}, set_gst{value: rate %, mode: intra|inter}, remove_gst{}, retention{value: % held back, 0 removes}, "
+            "advance{value}, paid{value}, "
             "name{value}, payment{value: credit|cash|upi}. index = position in LINES. Never invent numbers. "
             "Return {\"ops\": [...]}",
             f"LINES: {[l['name'] for l in lines]}\nOWNER SAID: {text}", max_tokens=400)
@@ -507,6 +668,7 @@ async def parse_edit_ai(text: str, lines: list[dict]) -> list[dict]:
 
 
 def apply_ops(doc: Document, ops: list[dict]) -> bool:
+    orig = (doc.lines_json, doc.data_json, doc.discount, doc.advance, doc.paid)
     lines = [dict(l) for l in doc.lines_json or []]
     data = dict(doc.data_json or {})
     changed = False
@@ -532,6 +694,36 @@ def apply_ops(doc: Document, ops: list[dict]) -> bool:
             changed = True
         elif kind == "discount":
             doc.discount = float(op["value"])
+            data.pop("discount_pct", None)
+            changed = True
+        elif kind == "discount_pct" and 0 < float(op["value"]) <= 100:
+            data["discount_pct"] = float(op["value"])
+            doc.discount = 0
+            changed = True
+        elif kind == "color" and op.get("value") in documents.PALETTE:
+            data["color"] = op["value"]
+            changed = True
+        elif kind == "set_gst" and float(op.get("value") or 0) in GST_RATES:
+            data["gst_rate"] = float(op["value"])
+            data["tax_mode"] = "inter" if op.get("mode") == "inter" else "intra"
+            changed = True
+        elif kind == "retention" and 0 <= float(op.get("value") or 0) <= 20:
+            if float(op.get("value") or 0):
+                data["retention_pct"] = float(op["value"])
+            else:
+                data.pop("retention_pct", None)
+            changed = True
+        elif kind == "remove_gst":
+            data.pop("gst_rate", None)
+            data.pop("tax_mode", None)
+            changed = True
+        elif kind == "remove_discount":
+            doc.discount = 0
+            data.pop("discount_pct", None)
+            changed = True
+        elif kind == "add_charge" and float(op.get("value") or 0) > 0:
+            data["charges"] = [*(data.get("charges") or []), {"label": str(op.get("label") or "")[:30],
+                                                            "amount": float(op["value"])}]
             changed = True
         elif kind == "advance":
             doc.advance = float(op["value"])
@@ -547,6 +739,11 @@ def apply_ops(doc: Document, ops: list[dict]) -> bool:
             changed = True
     doc.lines_json = lines
     doc.data_json = data
+    try:
+        totals(doc)  # an edit that makes an impossible bill (discount above the bill...) is refused
+    except ValueError:
+        doc.lines_json, doc.data_json, doc.discount, doc.advance, doc.paid = orig
+        return False
     return changed
 
 
@@ -561,6 +758,8 @@ async def edit(c: C, doc: Document, text: str = "", ops: list[dict] | None = Non
             ops = await parse_edit_ai(text, doc.lines_json or [])
     if not ops:
         return doc, []
+    if any(op.get("op") == "set_gst" for op in ops) and not branding(c.biz).get("gstin"):
+        raise SheetError("Add your GSTIN in Settings › Bill design to make GST bills")
     was_booked = bool(doc.booked_batch and doc.booked_batch != "none")
     payment = (doc.data_json or {}).get("payment")
     if not apply_ops(doc, ops):
@@ -616,14 +815,14 @@ async def find_activity(c: C, person: Person, period: dict, kind: str) -> dict:
                 lines.append({"name": v.get("item", ""), "qty": float(v.get("qty") or 1), "unit": "",
                               "rate": float(rate) if rate is not None else None, "source_entry_id": e.id})
                 if v.get("due"):
-                    notes.append(f"{_w('delivery', base_lang(c.lang))}: {v['due']}")
+                    notes.append(f"{_w('delivery', pdf_lang(c.lang))}: {v['due']}")
         paid_in = sum(-float(e.delta or 0) for e in rows if float(e.delta or 0) < 0)
         advance = round(paid_in, 2)
         m = next((e for e in rows if e.register_id in meas), None)
         if m:
             parts = [f"{k} {fmt_num(v)}" for k, v in (m.values_json or {}).items() if isinstance(v, (int, float))]
             if parts:
-                notes.append(f"{_w('measure', base_lang(c.lang))}: " + ", ".join(parts[:6]))
+                notes.append(f"{_w('measure', pdf_lang(c.lang))}: " + ", ".join(parts[:6]))
         return {"lines": lines, "advance": advance, "notes": list(dict.fromkeys(notes))}
     start, end = period["start"], period["end"]
     in_period = [e for e in rows if start <= _aware(e.occurred_at).astimezone(IST) < end]
@@ -669,14 +868,12 @@ async def labour_week(c: C, period: dict, site_name: str | None = None) -> Docum
             r["half"] += 1
     if not per:
         return None
-    advances: dict[str, float] = {}
-    for name, r in per.items():
-        if r["person_id"]:
-            paid = await store.entries(c.db, c.biz.id, person_id=r["person_id"], start=period["start"], end=period["end"])
-            advances[name] = round(sum(float(e.delta) for e in paid if float(e.delta or 0) > 0), 2)
+    # What each worker still owes (advances not yet taken off a bill), whenever it was given.
+    advances = {name: await outstanding(c, r["person_id"]) for name, r in per.items() if r["person_id"]}
     res = calc.weekly_labour(list(per.values()), wage, advances)
-    lang = base_lang(c.lang)
+    lang = pdf_lang(c.lang)
     notes = [f"{_w('site', lang)}: {site.name}"] if site else []
+    notes += [f"{r['worker']}: {_w('carry', lang)} {fmt_money(r['carry'])}" for r in res.lines if r.get("carry")]
     data = {"workers": res.lines, "formula": res.working, "period_label": period_label(period, lang), "notes": notes,
             "wage": wage}
     doc = Document(business_id=c.biz.id, type="labour_bill", kind="labour_bill", status="final", version=1,
@@ -684,9 +881,34 @@ async def labour_week(c: C, period: dict, site_name: str | None = None) -> Docum
                    due=res.value, site_id=site.id if site else None, updated_at=now_ist())
     c.db.add(doc)
     await c.db.flush()
+    settle_advances(c, [(per[r["worker"]]["person_id"], r["advance"]) for r in res.lines if r.get("advance")],
+                    doc.data_json.get("number", ""))
     await render(c, doc)
     await c.db.commit()
     return doc
+
+
+async def outstanding(c: C, person_id: str | None) -> float:
+    """What a person owes on the ledger registers now (advances, credit), never below 0."""
+    regs = [r.id for r in c.kinds("ledger")]
+    if not person_id or not regs:
+        return 0.0
+    rows = [store.as_dict(e) for e in await store.entries(c.db, c.biz.id, regs, person_id=person_id)]
+    return max(calc.balance(rows).value, 0.0)
+
+
+def settle_advances(c: C, used: list[tuple[str | None, float]], number: str) -> None:
+    """A labour bill took these advances off the wages: book them as recovered on each worker's account
+    (delta −amount, one batch, so the account no longer shows them and one Undo reverses it). The owner asked
+    for the bill; nothing is paid or sent here (rule 3)."""
+    reg = c.reg("client_payments") or next(iter(c.kinds("ledger")), None)
+    used = [(pid, round(float(a), 2)) for pid, a in used if pid and a and a > 0]
+    if reg is None or not used:
+        return
+    batch = store.new_batch()
+    for pid, amount in used:
+        c.db.add(Entry(business_id=c.biz.id, register_id=reg.id, person_id=pid, amount=amount, delta=-amount,
+                       values_json={"flow": "in", "note": "labour_bill", "doc": number, "batch": batch}, source="skill"))
 
 
 # ── quotation -> bill ─────────────────────────────────────────────────────────────────────
@@ -720,6 +942,41 @@ async def list_docs(c: C, limit: int = 100, kind: str = "") -> list[dict]:
             out.append(doc_json(c, d))
         except Exception:  # an odd legacy row never breaks the list
             log.warning("document %s could not be listed", d.id)
+    status = await payment_statuses(c, rows)
+    for j in out:
+        if j["id"] in status:
+            j["payment_status"], j["balance"] = status[j["id"]]
+    return out
+
+
+async def payment_statuses(c: C, docs: list[Document]) -> dict[str, tuple[str, float]]:
+    """Derived payment status of booked bills (PLAN U5, never typed): cash / UPI bills are paid;
+    a credit bill is paid, partial or unpaid by what is left of its ledger credit after the person's
+    payments (calc.credit_left). {doc id: (status, balance)}."""
+    out: dict[str, tuple[str, float]] = {}
+    credit_docs = {}
+    for d in docs:
+        if d.kind not in BOOKABLE or not d.booked_batch or d.status == "cancelled":
+            continue
+        if (d.data_json or {}).get("payment", "credit") != "credit" or not d.person_id:
+            out[d.id] = ("paid", 0.0)
+        else:
+            credit_docs.setdefault(d.person_id, []).append(d)
+    if not credit_docs:
+        return out
+    ledger_ids = [r.id for r in c.kinds("ledger")]
+    for pid, ds in credit_docs.items():
+        rows = [e for e in await store.entries(c.db, c.biz.id, ledger_ids) if e.person_id == pid]
+        dicts = [{"id": e.id, "delta": e.delta or 0, "occurred_at": e.occurred_at,
+                  "doc_id": (e.values_json or {}).get("doc_id")} for e in rows]
+        left = calc.credit_left(dicts)
+        for d in ds:
+            credit = next((r for r in dicts if r["doc_id"] == d.id and r["delta"] > 0), None)
+            if credit is None:
+                out[d.id] = ("paid", 0.0)  # nothing was left on credit (paid in full at the counter)
+            else:
+                rest = left.get(credit["id"], 0.0)
+                out[d.id] = (calc.payment_status(credit["delta"], rest), rest)
     return out
 
 
@@ -752,12 +1009,31 @@ def doc_card(c: C, doc: Document, speak: str) -> Out:
 
 def ready_text(c: C, doc: Document) -> str:
     j = doc_json(c, doc)
-    title = documents._l(documents.TITLES.get(doc.kind or "bill", documents.TITLES["bill"]), base_lang(c.lang))
-    due = _s("due_part", c.lang, due=fmt_money(j["due"])) if 0 < j["due"] != j["gross"] else ""
-    return _s("ready", c.lang, name=j["customer"] or "", title=title, amount=fmt_money(j["gross"]), due=due).strip()
+    title = documents._l(documents.TITLES.get(doc.kind or "bill", documents.TITLES["bill"]), pdf_lang(c.lang))
+    due = _s("due_part", c.lang, due=fmt_money(j["due"])) if 0 < j["due"] != j["net"] else ""
+    if not j["customer"]:  # a labour bill covers every worker: no single name ("Labour bill for ready")
+        return _s("ready_noname", c.lang, title=title, amount=fmt_money(j["net"]), due=due).strip()
+    return _s("ready", c.lang, name=j["customer"], title=title, amount=fmt_money(j["net"]), due=due).strip()
 
 
 def edited_text(c: C, doc: Document) -> str:
+    """'Changed. New total ₹4,100': the bill's total after discount, charges and tax (was the pre-discount
+    sum, so a delivery charge read as 'total 3,600, due 4,100')."""
     j = doc_json(c, doc)
-    due = _s("due_part", c.lang, due=fmt_money(j["due"])) if 0 < j["due"] != j["gross"] else ""
-    return _s("edited", c.lang, amount=fmt_money(j["gross"]), due=due)
+    due = _s("due_part", c.lang, due=fmt_money(j["due"])) if 0 < j["due"] != j["net"] else ""
+    return _s("edited", c.lang, amount=fmt_money(j["net"]), due=due)
+
+
+def discount_in(text: str) -> dict | None:
+    """A discount said with a bill ("…, apply a 5 percent discount", "200 rupaye discount"): the number
+    must sit next to the % word or the discount word, so "2 shirts" is never read as 2 %."""
+    low = " ".join((text or "").lower().split())
+    if not any(w in low for w in DISCOUNT):
+        return None
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:%|percent|per cent|pratishat|प्रतिशत|टक्के|टक्का|takke)", low)
+    if m and 0 < float(m.group(1)) <= 100:
+        return {"op": "discount_pct", "value": float(m.group(1))}
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:rs|rupees|rupaye|rupay|रुपये|रुपए|₹)?\s*(?:ka |की |चा )?(?:discount|chhoot|छूट|सूट)", low)
+    if m:
+        return {"op": "discount", "value": float(m.group(1))}
+    return None
