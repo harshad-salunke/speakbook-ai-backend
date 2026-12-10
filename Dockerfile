@@ -17,6 +17,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 COPY profiles ./profiles
+# Read at runtime: planner prompts (services/prompts.py), language + Speaky packs (services/config.py, speaky_lang.py).
+COPY prompts ./prompts
+COPY config ./config
 
 # Never run as root.
 RUN useradd --create-home --uid 10001 speakbook && mkdir -p /srv/storage && chown -R speakbook /srv/storage
