@@ -28,6 +28,9 @@ TYPES = ("kirana", "tailor", "contractor", "dairy", "salon", "custom")
 PLANNER_MARK = "You are the brain of SpeakBook"
 APP_GOLDEN_TYPES = ("kirana", "tailor", "contractor", "dairy")
 APP_FIXTURES = Path(__file__).resolve().parents[2] / "app" / "test" / "fixtures" / "home"
+# The app's Home-golden fixtures are written / compared only where the app sits next to the backend (the
+# monorepo). The backend's own CI checks out the backend alone: there the backend snapshots still run.
+APP_PRESENT = (Path(__file__).resolve().parents[2] / "app" / "pubspec.yaml").is_file()
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}(T[0-9:.+]+)?")
 
@@ -81,7 +84,7 @@ async def test_type_snapshot(client, auth, persona):
     today = (await client.get("/v1/operations/today", headers=auth)).json()
     cfg = (await client.get("/v1/config", headers=auth)).json()
     check(f"{persona}.json", {"capabilities": cap, "home": home_shape(home), "operations_today": today})
-    if persona in APP_GOLDEN_TYPES:
+    if persona in APP_GOLDEN_TYPES and APP_PRESENT:
         # The same API answers feed the app's Home goldens (app/test/home_golden_test.dart).
         check(f"{persona}.json", sanitize({"capabilities": cap, "home": home, "config": cfg}), base=APP_FIXTURES)
 

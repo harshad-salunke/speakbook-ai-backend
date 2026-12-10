@@ -453,7 +453,10 @@ async def test_type_colours_come_from_the_server_and_match_the_app(client):
     from pathlib import Path
 
     types = {t["key"]: t for t in (await client.get("/v1/business-types")).json()["types"]}
-    dart = (Path(__file__).resolve().parents[2] / "app" / "lib" / "theme" / "app_theme.dart").read_text(encoding="utf-8")
+    # The app's table is only checked where the app sits next to the backend (the monorepo); the backend's
+    # own CI checks out the backend alone, so there the server side is checked and the comparison skipped.
+    theme = Path(__file__).resolve().parents[2] / "app" / "lib" / "theme" / "app_theme.dart"
+    dart = theme.read_text(encoding="utf-8") if theme.is_file() else ""
     app_colors = {k: "#" + v[2:].upper() for k, v in re.findall(r"'(\w+)' => const Color\(0x([0-9A-Fa-f]{8})\)", dart)}
     for key, t in types.items():
         assert re.match(r"^#[0-9A-F]{6}$", t["color"]), key
