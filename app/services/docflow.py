@@ -490,6 +490,103 @@ def branding(biz) -> dict:
     return {**BRANDING_DEFAULTS, **((biz.profile_json or {}).get("branding") or {})}
 
 
+def branding_snapshot(biz) -> dict:
+    """What a final bill keeps of the business's bill design (the saved designs list is not part of a bill)."""
+    return {k: v for k, v in branding(biz).items() if k not in ("designs", "design_id")}
+
+
+# ── saved bill designs (app: Bills › Bill designs) ───────────────────────────────────────
+# A design = the whole look of a bill: layout, colour, font, footer note, the SpeakBook footer switch and
+# the logo, named by the owner, kept in profile_json.branding.designs (one business = one owner, D42).
+# The default design is what branding holds: choosing a saved design copies its values there, so
+# deleting it later never changes any bill. GSTIN is the business's tax identity, not a design.
+DESIGNS_MAX = 12
+STYLE_KEYS = ("layout", "color", "font")
+DESIGN_DEFAULTS = {"layout": "classic", "color": "turmeric", "font": "sans", "footer_note": "",
+                   "show_speakbook_footer": True, "logo_path": ""}
+
+
+def design_look(x: dict) -> dict:
+    """Every design value of a design or of the business branding, with the defaults filled in."""
+    return {k: (x.get(k) if x.get(k) not in (None, "") else v) if k != "show_speakbook_footer"
+            else x.get(k) is not False for k, v in DESIGN_DEFAULTS.items()}
+
+
+def check_style(style: dict) -> None:
+    if style.get("layout") is not None and style["layout"] not in documents.LAYOUTS:
+        raise SheetError("Unknown layout")
+    if style.get("color") is not None and not documents.valid_color(style["color"]):
+        raise SheetError("Pick a colour from the list, or a darker / lighter one that text can be read on")
+    if style.get("font") is not None and style["font"] not in documents.FONTS:
+        raise SheetError("Unknown font")
+
+
+def same_style(design: dict, b: dict) -> bool:
+    return design_look(design) == design_look(b)
+
+
+def tidy_default(b: dict) -> dict:
+    """design_id names the default only while the bill design still matches that saved design
+    (a colour changed in Profile, or the design deleted, clears it). Returns b."""
+    did = b.get("design_id")
+    d = next((x for x in b.get("designs") or [] if x.get("id") == did), None) if did else None
+    if did and (d is None or not same_style(d, b)):
+        b.pop("design_id", None)
+    return b
+
+
+def save_design(b: dict, name: str, style: dict, design_id: str | None = None) -> dict:
+    import uuid as _uuid
+
+    style_in = style
+    cur = design_look(b)
+    style = {**{k: style.get(k) or DESIGN_DEFAULTS[k] for k in STYLE_KEYS},
+             # note and footer: what the owner set in the editor, else the business's current ones
+             "footer_note": str(style["footer_note"] if style.get("footer_note") is not None else cur["footer_note"]),
+             "show_speakbook_footer": bool(style["show_speakbook_footer"] if style.get("show_speakbook_footer")
+                                           is not None else cur["show_speakbook_footer"]),
+             "logo_path": cur["logo_path"]}  # the logo on screen when the design was saved ("" = none)
+    if design_id and style_in.get("keep_logo"):  # an edit that left the logo alone
+        old = next((x for x in b.get("designs") or [] if x.get("id") == design_id), None)
+        if old is not None:
+            style["logo_path"] = old.get("logo_path") or ""
+    if len(style["footer_note"]) > 120:
+        raise SheetError("The note at the bottom can be 120 characters at most")
+    check_style(style)
+    name = " ".join(str(name or "").split())[:40]
+    if not name:
+        raise SheetError("Give the design a name")
+    designs = [dict(x) for x in b.get("designs") or []]
+    if design_id:
+        d = next((x for x in designs if x.get("id") == design_id), None)
+        if d is None:
+            raise NotFound("Design not found")
+        d.update({"name": name, **style})
+    else:
+        if len(designs) >= DESIGNS_MAX:
+            raise SheetError(f"You can keep {DESIGNS_MAX} designs. Delete one first")
+        designs.append({"id": _uuid.uuid4().hex[:10], "name": name, **style})
+    return tidy_default({**b, "designs": designs})
+
+
+def delete_design(b: dict, design_id: str) -> dict:
+    designs = [x for x in b.get("designs") or [] if x.get("id") != design_id]
+    if len(designs) == len(b.get("designs") or []):
+        raise NotFound("Design not found")
+    return tidy_default({**b, "designs": designs})
+
+
+def use_design(b: dict, design_id: str) -> dict:
+    """Make a saved design the default: its whole look (logo included) becomes the business's."""
+    d = next((x for x in b.get("designs") or [] if x.get("id") == design_id), None)
+    if d is None:
+        raise NotFound("Design not found")
+    out = {**b, **design_look(d), "design_id": design_id}
+    if not out["logo_path"]:
+        out.pop("logo_path")  # a design without a logo: bills print none
+    return out
+
+
 async def _logo(c: C, doc: Document) -> str:
     b = (doc.data_json or {}).get("branding_snapshot") or branding(c.biz)
     return await documents.logo_data_uri(b["logo_path"]) if b.get("logo_path") else ""
@@ -498,12 +595,19 @@ async def _logo(c: C, doc: Document) -> str:
 def _branding_args(c: C, doc: Document) -> dict:
     """Footer for a bill: a final bill keeps the branding it was finalized with (a later change in
     Settings never alters bills already sent); drafts follow the current settings."""
-    b = (doc.data_json or {}).get("branding_snapshot") or branding(c.biz)
+    return style_args((doc.data_json or {}).get("branding_snapshot") or branding(c.biz), doc.data_json or {})
+
+
+def style_args(b: dict, data: dict | None = None) -> dict:
+    """render_html arguments of a bill design. A colour or layout said for this one bill ("bill neela
+    karo", "modern design lagao") wins over the business's; an unknown / deleted layout is classic."""
+    data = data or {}
+    layout = data.get("layout") or b.get("layout")
     return {"footer": "SpeakBook AI" if b.get("show_speakbook_footer", True) else "",
             "footer_note": str(b.get("footer_note") or "")[:120],
-            # a colour said for this one bill ("bill neela karo") wins over the business colour
-            "color": str((doc.data_json or {}).get("color") or b.get("color") or ""),
-            "layout": b.get("layout") if b.get("layout") in documents.LAYOUTS else "classic"}
+            "color": str(data.get("color") or b.get("color") or ""),
+            "layout": layout if layout in documents.LAYOUTS else "classic",
+            "font": b.get("font") if b.get("font") in documents.FONTS else "sans"}
 
 
 async def finalize(c: C, doc: Document, how: str = "share", payment: str | None = None) -> Document:
@@ -515,7 +619,7 @@ async def finalize(c: C, doc: Document, how: str = "share", payment: str | None 
         doc.status = "final"
     data = dict(doc.data_json or {})
     data.setdefault("finalized_by", how)
-    data.setdefault("branding_snapshot", branding(c.biz))  # U5: this bill keeps today's branding
+    data.setdefault("branding_snapshot", branding_snapshot(c.biz))  # U5: this bill keeps today's branding
     doc.data_json = data
     doc.updated_at = now_ist()
     await c.db.commit()
@@ -544,6 +648,17 @@ RETENTION_W = ("retention", "retension", "रिटेंशन", "रिटे�
 GST_W = ("gst", "igst", "जीएसटी", "जी एस टी", "g s t")
 GST_RATES = (0.25, 3, 5, 12, 18, 28, 40)  # the GST rate slabs; anything else is refused
 COLOR_CONTEXT = ("color", "colour", "rang", "रंग", "make it")  # colour words are also names ("Ramesh Lal")
+# Bill design by voice ("modern design lagao", "receipt wala template", "mera default design"): only with
+# a design word, so "simple" or "chhota" in an ordinary sentence never changes a bill.
+DESIGN_CONTEXT = ("design", "template", "layout", "dizain", "dijain", "डिज़ाइन", "डिजाइन", "डिझाइन", "टेम्पलेट",
+                  "टेंपलेट", "ढाँचा", "ढांचा", "मांडणी", "namuna", "नमूना", "नमुना")
+LAYOUT_W = {"classic": "classic", "क्लासिक": "classic", "modern": "modern", "मॉडर्न": "modern", "मॉडर्न": "modern",
+            "minimal": "minimal", "मिनिमल": "minimal", "simple": "minimal", "saada": "minimal", "sada": "minimal",
+            "सादा": "minimal", "साधा": "minimal", "compact": "compact", "कॉम्पैक्ट": "compact", "chhota": "compact",
+            "छोटा": "compact", "लहान": "compact", "thermal": "thermal", "receipt": "thermal", "raseed": "thermal",
+            "rasid": "thermal", "रसीद": "thermal", "पावती": "thermal"}
+DEFAULT_DESIGN_W = ("default", "डिफ़ॉल्ट", "डिफॉल्ट", "mera", "apna", "मेरा", "अपना", "माझा", "माझे", "my usual", "my own",
+                    "my ")
 PERCENT = ("%", "percent", "pratishat", "pratisat", "प्रतिशत", "टक्के", "टक्का", "takke", "parsent")
 # Extra charges on a bill (PLAN U5): spoken word → printed label
 CHARGE_W = {"delivery": "Delivery", "deliveri": "Delivery", "डिलीवरी": "डिलीवरी", "डिलिव्हरी": "डिलिव्हरी",
@@ -588,6 +703,12 @@ def parse_edit(text: str, lines: list[dict]) -> list[dict]:
     m = NAME_W.search(text.strip())
     if m and not nums:
         return [{"op": "name", "value": m.group(1).strip(" .")}]
+    if not nums and any(w in low for w in DESIGN_CONTEXT):
+        layout = next((v for w, v in LAYOUT_W.items() if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", low)), None)
+        if layout:
+            return [{"op": "layout", "value": layout}]  # "modern design lagao": this bill only
+        if any(w in f"{low} " for w in DEFAULT_DESIGN_W):
+            return [{"op": "layout", "value": "default"}]  # "mera default design": the business's design again
     color = next((v for w, v in COLOR_W.items() if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", low)), None)
     said_colour = color and (any(w in low for w in COLOR_CONTEXT) or re.search(
         r"(?:" + "|".join(re.escape(w) for w in COLOR_W) + r")\s+(?:karo|kar do|kardo|करो|कर दो|करा)", low))
@@ -649,7 +770,9 @@ async def parse_edit_ai(text: str, lines: list[dict]) -> list[dict]:
             "You turn an Indian shop owner's spoken change to a bill into JSON ops. Ops: set_qty{index,value,unit}, "
             "set_rate{index,value}, remove{index}, add{name,qty,unit}, discount{value} (rupees), discount_pct{value} "
             "(percent), remove_discount{}, add_charge{label,value} (delivery, packing...), color{value: sky|leaf|sindoor|plum|"
-            "turmeric|ink|teal|indigo}, set_gst{value: rate %, mode: intra|inter}, remove_gst{}, retention{value: % held back, 0 removes}, "
+            "turmeric|ink|teal|indigo}, layout{value: classic|modern|minimal|compact|thermal|default} (the bill's "
+            "design / template; default = the owner's own design), "
+            "set_gst{value: rate %, mode: intra|inter}, remove_gst{}, retention{value: % held back, 0 removes}, "
             "advance{value}, paid{value}, "
             "name{value}, payment{value: credit|cash|upi}. index = position in LINES. Never invent numbers. "
             "Return {\"ops\": [...]}",
@@ -702,6 +825,11 @@ def apply_ops(doc: Document, ops: list[dict]) -> bool:
             changed = True
         elif kind == "color" and op.get("value") in documents.PALETTE:
             data["color"] = op["value"]
+            changed = True
+        elif kind == "layout" and op.get("value") == "default":
+            changed = bool(data.pop("layout", None)) | bool(data.pop("color", None)) or changed
+        elif kind == "layout" and op.get("value") in documents.LAYOUTS:
+            data["layout"] = op["value"]
             changed = True
         elif kind == "set_gst" and float(op.get("value") or 0) in GST_RATES:
             data["gst_rate"] = float(op["value"])

@@ -165,6 +165,32 @@ body, .sheet { background: #FFFFFF; background-image: none; color: #000000; }
 table { font-size: 11px; } th, td { border-bottom: none; padding: 2px 0; color: #000000; }
 .muted, .formula, .foot { color: #000000; font-size: 10px; } .grand { font-size: 14px; }
 .due, .paid { color: #000000; } .qr img { width: 30mm; height: 30mm; }""",
+    # modern: white page, a band of the bill colour across the top, logo and shop name on it
+    "modern": """
+body, .sheet { background: #FFFFFF; background-image: none; }
+.head { background: __ACCENT_BG__; color: __ACCENT_FG__; margin: -24px -24px 16px; padding: 20px 24px;
+  border-bottom: none; align-items: center; }
+.head h1 { color: __ACCENT_FG__; letter-spacing: 0.3px; } .head .muted { color: __ACCENT_FG__; opacity: 0.85; }
+.tag { background: __ACCENT_FG__; color: __ACCENT_BG__; }
+th { color: #14213D; border-bottom: 2px solid __ACCENT_BG__; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; }
+.grand { border-top: 2px solid __ACCENT_BG__; padding-top: 8px; }""",
+    # minimal: white, no ruled paper, thin rules, a colour line under the header only
+    "minimal": """
+body, .sheet { background: #FFFFFF; background-image: none; }
+.sheet { padding: 28px; } h1 { font-size: 20px; font-weight: 600; }
+.head { border-bottom: 1px solid __ACCENT_BG__; }
+.tag { background: none; color: #14213D; border: 1px solid #14213D; }
+th { font-weight: 500; font-size: 12px; } td, th { border-bottom-color: #EEEEEE; }
+.grand { font-size: 18px; font-weight: 700; }""",
+}
+LAYOUT_ORDER = ("classic", "modern", "minimal", "compact", "thermal")  # the gallery order (app: Bill designs)
+# Typography (opt-in): "sans" adds nothing (today's look); "serif" uses the Noto Serif families (fonts-noto-core)
+FONTS = {
+    "sans": "",
+    "serif": """
+body { font-family: 'Noto Serif', 'Noto Serif Devanagari', 'Noto Serif Bengali', 'Noto Serif Gujarati',
+  'Noto Serif Gurmukhi', 'Noto Serif Tamil', 'Noto Serif Telugu', 'Noto Serif Kannada', 'Noto Serif Malayalam',
+  'Noto Sans Oriya', 'Noto Nastaliq Urdu', 'Noto Sans', 'Noto Sans Devanagari', serif; }""",
 }
 
 
@@ -200,8 +226,10 @@ def render_html(doc_type: str, lang: str, rtl: bool, business: dict, person: str
                 headers: list[str], rows: list[list[str]], gross: float | None, paid: float, due: float,
                 formula: str, number: str = "", extras: list | None = None, notes: list | None = None,
                 title: str = "", footer: str = "SpeakBook AI", footer_note: str = "", color: str = "",
-                layout: str = "classic", logo: str = "") -> str:
+                layout: str = "classic", logo: str = "", font: str = "sans") -> str:
     L = {k: _l(v, lang) for k, v in LABELS.items()}
+    bg, fg = accent(color)
+    css = LAYOUTS.get(layout, "").replace("__ACCENT_BG__", bg).replace("__ACCENT_FG__", fg) + FONTS.get(font, "")
     return _tpl.render(
         lang=lang, rtl=rtl, title=title or _l(TITLES.get(doc_type, TITLES["bill"]), lang),
         extras=extras or [], notes=notes or [], shop=business.get("name") or "",
@@ -212,7 +240,7 @@ def render_html(doc_type: str, lang: str, rtl: bool, business: dict, person: str
         paid=fmt_money(paid) if paid else "", due=fmt_money(due), due_positive=due > 0, formula=formula,
         qr=upi_qr_data_uri(business.get("upi_id") or "", business.get("name") or "", due),
         upi=business.get("upi_id"), L=L, number=number, footer=footer, footer_note=footer_note,
-        accent_bg=accent(color)[0], accent_fg=accent(color)[1], layout_css=LAYOUTS.get(layout, ""), logo=logo,
+        accent_bg=bg, accent_fg=fg, layout_css=css, logo=logo,
     )
 
 
@@ -234,6 +262,17 @@ def public_url(doc_id: str) -> str:
 def verify(token: str) -> str | None:
     doc_id, _, sig = token.partition(".")
     return doc_id if doc_id and hmac.compare_digest(sign(doc_id), sig) else None
+
+
+def as_file(html: str) -> tuple[bytes, str]:
+    """The bytes a bill is stored as: a PDF when WeasyPrint is available, else the HTML page (the app
+    converts HTML to PDF itself). Used by the Bill designs preview, so it shows what a bill will be."""
+    if _WeasyHTML is not None:
+        try:
+            return _WeasyHTML(string=html).write_pdf(), "application/pdf"
+        except Exception:
+            log.warning("pdf render failed; using html", exc_info=True)
+    return html.encode("utf-8"), "text/html; charset=utf-8"
 
 
 async def store(doc_id: str, html: str) -> str:
