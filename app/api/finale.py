@@ -69,13 +69,26 @@ async def get_branding(biz: Business = Depends(get_business)):
 
 
 @router.get("/branding/templates")
-async def bill_templates(biz: Business = Depends(get_business)):
+async def bill_templates(biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
     """Bills › Bill designs: the built-in layouts (gallery order), the owner's saved designs and which
-    one new bills use now (the default)."""
+    one new bills use now (the default). `version` changes whenever a preview would look different
+    (business details, bill design, language, type, latest bill), so the app can keep previews."""
+    import hashlib
+    import json
+
+    from sqlalchemy import select
+
+    from app.models import Document
     from app.services import documents
 
     b = docflow.branding(biz)
-    return {"layouts": list(documents.LAYOUT_ORDER), "fonts": list(documents.FONTS), "colors": list(documents.PALETTE),
+    latest = (await db.execute(select(Document.id, Document.updated_at).where(Document.business_id == biz.id)
+                               .order_by(Document.created_at.desc()).limit(1))).first()
+    version = hashlib.sha1(json.dumps([
+        biz.name, biz.city, biz.state, biz.phone, biz.upi_id, biz.languages, biz.persona, b,
+        [str(x) for x in latest] if latest else None, documents._TEMPLATE, documents.LAYOUTS, documents.FONTS,
+    ], sort_keys=True, default=str).encode()).hexdigest()[:16]
+    return {"version": version, "layouts": list(documents.LAYOUT_ORDER), "fonts": list(documents.FONTS), "colors": list(documents.PALETTE),
             "designs": [{**{k: v for k, v in docflow.design_look(d).items() if k != "logo_path"}, "id": d["id"],
                          "name": d.get("name", ""), "has_logo": bool(d.get("logo_path"))} for d in b.get("designs") or []],
             "has_logo": bool(b.get("logo_path")), "default": {"layout": b.get("layout") or "classic",
