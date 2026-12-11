@@ -20,7 +20,7 @@ from app.services import (docflow, finance, insights_engine, inventory, ledger, 
                           tools, turnctx)
 from app.services.personas import title_in
 from app.services.numbers import fmt_money
-from app.services.sheets import SheetError
+from app.services.sheets import NotFound, SheetError
 
 settings = get_settings()
 router = APIRouter(prefix="/v1")
@@ -58,12 +58,144 @@ class BrandingIn(BaseModel):
     footer_note: str | None = Field(None, max_length=120)
     color: str | None = Field(None, max_length=10)  # a palette name or #RRGGBB, readable (contrast ≥ 4.5)
     gstin: str | None = Field(None, max_length=15)  # opt-in GST bills; "" removes it
-    layout: str | None = None  # classic (default, today's look) | compact | thermal
+    layout: str | None = None  # classic (default, today's look) | modern | minimal | compact | thermal
+    font: str | None = None  # sans (default, today's look) | serif
+    design_id: str | None = Field(None, max_length=20)  # make this saved design the default; "" = none
 
 
 @router.get("/branding")
 async def get_branding(biz: Business = Depends(get_business)):
     return {"branding": docflow.branding(biz)}
+
+
+@router.get("/branding/templates")
+async def bill_templates(biz: Business = Depends(get_business)):
+    """Bills › Bill designs: the built-in layouts (gallery order), the owner's saved designs and which
+    one new bills use now (the default)."""
+    from app.services import documents
+
+    b = docflow.branding(biz)
+    return {"layouts": list(documents.LAYOUT_ORDER), "fonts": list(documents.FONTS), "colors": list(documents.PALETTE),
+            "designs": [{**{k: v for k, v in docflow.design_look(d).items() if k != "logo_path"}, "id": d["id"],
+                         "name": d.get("name", ""), "has_logo": bool(d.get("logo_path"))} for d in b.get("designs") or []],
+            "has_logo": bool(b.get("logo_path")), "default": {"layout": b.get("layout") or "classic",
+                                                           "color": b.get("color") or "turmeric",
+                                                           "font": b.get("font") or "sans",
+                                                           "design_id": b.get("design_id") or ""}}
+
+
+class DesignIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=40)
+    layout: str = "classic"
+    color: str = Field("turmeric", max_length=10)
+    font: str = "sans"
+    footer_note: str | None = Field(None, max_length=120)  # None = the business's current note
+    show_speakbook_footer: bool | None = None  # None = the business's current switch
+    keep_logo: bool = False  # editing a saved design without touching the logo: it keeps its own logo
+    make_default: bool = False
+
+
+async def _save_branding(db, biz, b: dict) -> dict:
+    biz.profile_json = {**(biz.profile_json or {}), "branding": b}
+    await db.commit()
+    return {"branding": b}
+
+
+@router.post("/branding/designs")
+async def design_add(body: DesignIn, biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
+    try:
+        b = docflow.save_design(docflow.branding(biz), body.name, body.model_dump())
+        if body.make_default:
+            b = docflow.use_design(b, b["designs"][-1]["id"])
+    except SheetError as e:
+        _err(e)
+    return await _save_branding(db, biz, b)
+
+
+@router.put("/branding/designs/{design_id}")
+async def design_update(design_id: str, body: DesignIn, biz: Business = Depends(get_business),
+                        db: AsyncSession = Depends(get_db)):
+    try:
+        b = docflow.save_design(docflow.branding(biz), body.name, body.model_dump(), design_id)
+        if body.make_default or b.get("design_id") == design_id:
+            b = docflow.use_design(b, design_id)
+    except SheetError as e:
+        _err(e)
+    return await _save_branding(db, biz, b)
+
+
+@router.delete("/branding/designs/{design_id}")
+async def design_delete(design_id: str, biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
+    """Bills already made keep their look (each keeps its own snapshot); new bills keep the business's
+    current layout / colour even when the deleted design was the default."""
+    try:
+        b = docflow.delete_design(docflow.branding(biz), design_id)
+    except SheetError as e:
+        _err(e)
+    return await _save_branding(db, biz, b)
+
+
+class PreviewIn(BaseModel):
+    layout: str | None = None
+    color: str | None = Field(None, max_length=10)
+    font: str | None = None
+    footer_note: str | None = Field(None, max_length=120)
+    show_speakbook_footer: bool | None = None
+    design_id: str | None = Field(None, max_length=20)  # show this saved design's logo
+
+
+@router.post("/branding/preview")
+async def design_preview(body: PreviewIn, user: CurrentUser = Depends(get_current_user),
+                         biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
+    """A sample bill in a design that is not saved yet, made by the same renderer as every bill (so what
+    the owner sees is what the customer gets). Lines: the business's latest bill, else two sample lines.
+    Nothing is saved."""
+    from fastapi.responses import Response
+
+    from app.models import Document
+    from app.services import calc, documents
+    from app.services.pdf_words import pdf_lang
+    from sqlalchemy import select
+
+    style = body.model_dump(exclude_none=True)
+    design_id = style.pop("design_id", None)
+    b = docflow.branding(biz)
+    try:
+        docflow.check_style(style)
+        if design_id:
+            d = next((x for x in b.get("designs") or [] if x.get("id") == design_id), None)
+            if d is None:
+                raise NotFound("Design not found")
+            b = {**b, "logo_path": d.get("logo_path") or ""}
+    except SheetError as e:
+        _err(e)
+    c = await _c(db, biz, user)
+    b = {**b, **style}
+    lang = pdf_lang(c.lang)
+    last = (await db.execute(select(Document).where(Document.business_id == biz.id, Document.lines_json.is_not(None))
+                             .order_by(Document.created_at.desc()).limit(5))).scalars().all()
+    lines = next(([{"name": l.get("name", ""), "qty": float(l.get("qty") or 1), "unit": l.get("unit") or "",
+                    "rate": float(l.get("rate") or 0)} for l in d.lines_json[:6] if l.get("name")]
+                  for d in last if d.lines_json), None)
+    if not lines:
+        item = documents._l(documents.LABELS["item"], lang)
+        lines = [{"name": f"{item} 1", "qty": 2, "unit": "", "rate": 150}, {"name": f"{item} 2", "qty": 1, "unit": "", "rate": 240}]
+    res = calc.doc_totals(lines, 0, 0, 0)
+    s = res.lines[-1]
+    headers, rows = documents.bill_table([{**l, "price": l["rate"]} for l in res.lines if "name" in l], lang)
+    logo = await documents.logo_data_uri(b["logo_path"]) if b.get("logo_path") else ""
+    html = documents.render_html(docflow.default_kind(c), lang, c.rtl, {
+        "name": biz.name, "city": biz.city, "state": biz.state, "phone": biz.phone, "upi_id": biz.upi_id},
+        word_sample(lang), "", headers, rows, s["gross"], 0.0, s["due"], res.working, number="INV-0000",
+        logo=logo, **docflow.style_args(b))
+    data, mime = documents.as_file(html)
+    return Response(content=data, media_type=mime, headers={"Cache-Control": "no-store"})
+
+
+def word_sample(lang: str) -> str:
+    from app.services.messages import word
+
+    return word({"hi": "ग्राहक (नमूना)", "mr": "ग्राहक (नमुना)", "en": "Customer (sample)"}, lang)
 
 
 @router.put("/branding")
@@ -73,6 +205,8 @@ async def put_branding(body: BrandingIn, biz: Business = Depends(get_business), 
 
     if body.layout is not None and body.layout not in documents.LAYOUTS:
         raise HTTPException(422, "Unknown layout")
+    if body.font is not None and body.font not in documents.FONTS:
+        raise HTTPException(422, "Unknown font")
     if body.gstin is not None:
         body.gstin = body.gstin.strip().upper()
     if body.gstin and not docflow.valid_gstin(body.gstin):
@@ -80,8 +214,16 @@ async def put_branding(body: BrandingIn, biz: Business = Depends(get_business), 
     if body.color is not None and not documents.valid_color(body.color):
         raise HTTPException(422, "Pick a colour from the list, or a darker / lighter one that text can be read on")
     cur = docflow.branding(biz)
-    cur.update({k: v for k, v in body.model_dump(exclude_none=True).items()})
-    biz.profile_json = {**(biz.profile_json or {}), "branding": cur}
+    design_id = body.design_id
+    cur.update({k: v for k, v in body.model_dump(exclude_none=True).items() if k != "design_id"})
+    if design_id:  # a saved design becomes the default: its layout / colour / font are copied in
+        try:
+            cur = docflow.use_design(cur, design_id)
+        except SheetError as e:
+            _err(e)
+    elif design_id == "":
+        cur.pop("design_id", None)
+    biz.profile_json = {**(biz.profile_json or {}), "branding": docflow.tidy_default(cur)}
     await db.commit()
     return {"branding": cur}
 
@@ -101,7 +243,7 @@ async def put_logo(file: UploadFile = File(...), biz: Business = Depends(get_bus
     if kind is None:
         raise HTTPException(422, "Use a PNG or JPEG picture")
     path = await documents.store_bytes(f"logo-{biz.id}-{_uuid.uuid4().hex[:8]}.{kind[0]}", data, kind[1])
-    cur = {**docflow.branding(biz), "logo_path": path}
+    cur = docflow.tidy_default({**docflow.branding(biz), "logo_path": path})
     biz.profile_json = {**(biz.profile_json or {}), "branding": cur}
     await db.commit()
     return {"branding": cur}
@@ -109,7 +251,7 @@ async def put_logo(file: UploadFile = File(...), biz: Business = Depends(get_bus
 
 @router.delete("/branding/logo")
 async def delete_logo(biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
-    cur = {k: v for k, v in docflow.branding(biz).items() if k != "logo_path"}
+    cur = docflow.tidy_default({k: v for k, v in docflow.branding(biz).items() if k != "logo_path"})
     biz.profile_json = {**(biz.profile_json or {}), "branding": cur}
     await db.commit()
     return {"branding": cur}

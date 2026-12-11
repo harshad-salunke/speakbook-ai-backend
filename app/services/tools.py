@@ -571,11 +571,19 @@ async def make_document(c: C, doc_type: str, person: Person | None, period: str,
                            "rate": float(i.get("price") or 0)} for i in data["items"] if i.get("name")]
         doc.paid, doc.discount, doc.advance, doc.due = float(paid or 0), 0.0, 0.0, due
         doc.booked_batch = data.get("booked_batch")
+    # The business's bill design (Bills › Bill designs): the same look as the bill agent's bills, kept with
+    # this document so a later design change never alters it. The default design renders exactly as before.
+    from app.services import docflow
+
+    snap = docflow.branding_snapshot(c.biz)
+    doc.data_json = {**(doc.data_json or {}), "branding_snapshot": snap}
     c.db.add(doc)
     await c.db.flush()
     biz = {"name": c.biz.name, "city": c.biz.city, "state": c.biz.state, "phone": c.biz.phone, "upi_id": c.biz.upi_id}
+    logo = await documents.logo_data_uri(snap["logo_path"]) if snap.get("logo_path") else ""
     html = documents.render_html(doc_type, pdf_lang(c.lang), c.rtl, biz, person.name if person else "", period,
-                                 headers, rows, gross, paid, due, formula, number=number)
+                                 headers, rows, gross, paid, due, formula, number=number, logo=logo,
+                                 **docflow.style_args(snap))
     doc.storage_path = await documents.store(doc.id, html)
     await c.db.commit()
     url = documents.public_url(doc.id)
