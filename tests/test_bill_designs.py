@@ -228,3 +228,24 @@ async def test_cart_bill_opens_in_the_in_app_preview(client, auth):
     info = await client.get(f"/v1/documents/{inv['id']}/info", headers=auth)
     assert info.status_code == 200 and info.json()["document"]["kind"] == "sale_bill"
     assert info.json()["document"]["due"] == 50 or info.json()["document"]["gross"] == 50
+
+
+async def test_preview_version_changes_only_when_a_bill_would_look_different(client, auth):
+    """The app keeps previews on the phone under this version: same inputs → same version; a design,
+    logo, profile or new bill → a new one (an old picture is never shown)."""
+    await onboard(client, auth, business_type="kirana", languages=["en"])
+
+    async def version():
+        return (await client.get("/v1/branding/templates", headers=auth)).json()["version"]
+
+    v1 = await version()
+    assert v1 and v1 == await version()
+    await client.put("/v1/branding", json={"footer_note": "Visit again"}, headers=auth)
+    v2 = await version()
+    assert v2 != v1
+    await client.post("/v1/branding/logo", files={"file": ("logo.png", PNG, "image/png")}, headers=auth)
+    v3 = await version()
+    assert v3 != v2
+    await client.post("/v1/documents/draft", json={"person": "Ramesh", "items": [{"name": "tel", "price": 150}]},
+                      headers=auth)
+    assert await version() != v3
