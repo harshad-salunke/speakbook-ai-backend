@@ -82,7 +82,9 @@ async def language_pack(code: str, body: UiPackIn):
             for chunk_start in range(0, len(missing), 120):
                 chunk = dict(list(missing.items())[chunk_start:chunk_start + 120])
                 cached.update(await ai.translate_ui(chunk, code))
-            path.write_text(json.dumps(cached, ensure_ascii=False, indent=1), "utf-8")
+                # Saved after every chunk: the first full pack takes a while, and if the phone gives up
+                # waiting, its retry continues from here instead of starting over.
+                path.write_text(json.dumps(cached, ensure_ascii=False, indent=1), "utf-8")
         except gemini.AiKeyNotSet:
             raise HTTPException(503, "AI key not set")
         except gemini.GeminiError:

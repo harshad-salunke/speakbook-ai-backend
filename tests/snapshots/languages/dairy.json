@@ -1,7 +1,7 @@
 {
  "as": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Milk",
+  "business_tab": "গাখীৰ",
   "cards": [
    [
     "Milk collection",
@@ -39,24 +39,22 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Buyer",
-   "farmer": "Farmer",
-   "inventory": "Cattle feed",
-   "people_tab": "Farmers",
-   "supplier": "Feed supplier"
+   "customer": "ক্রেতা",
+   "farmer": "কৃষক",
+   "inventory": "গৰুৰ খাদ্য",
+   "people_tab": "কৃষকসকল",
+   "supplier": "খাদ্য যোগানকাৰী"
   }
  },
  "bn": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Milk",
+  "business_tab": "দুধ",
   "cards": [
    [
     "Milk collection",
@@ -94,24 +92,22 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Buyer",
-   "farmer": "Farmer",
-   "inventory": "Cattle feed",
-   "people_tab": "Farmers",
-   "supplier": "Feed supplier"
+   "customer": "ক্রেতা",
+   "farmer": "কৃষক",
+   "inventory": "পশুর খাদ্য",
+   "people_tab": "কৃষকরা",
+   "supplier": "খাদ্য সরবরাহকারী"
   }
  },
  "brx": {
   "briefing": "आज के लिए कुछ खास नहीं.",
-  "business_tab": "दूध",
+  "business_tab": "दुइथ",
   "cards": [
    [
     "दूध संकलन",
@@ -149,19 +145,17 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "ग्राहक",
-   "farmer": "किसान",
-   "inventory": "पशु आहार",
-   "people_tab": "किसान",
-   "supplier": "चारा सप्लायर"
+   "customer": "नखरिग्रागिरि",
+   "farmer": "थारिमाइ",
+   "inventory": "गाईनि खुंथाइ",
+   "people_tab": "थारिमाइफोर",
+   "supplier": "खुंथाइ सानख्रिग्रा"
   }
  },
  "doi": {
@@ -208,15 +202,14 @@
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "ग्राहक",
+   "customer": "खरीददार",
    "farmer": "किसान",
-   "inventory": "पशु आहार",
+   "inventory": "पशु दा दाणा",
    "people_tab": "किसान",
-   "supplier": "चारा सप्लायर"
+   "supplier": "दाणे दा सप्लायर"
   }
  },
  "en": {
@@ -269,7 +262,7 @@
  },
  "gu": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Milk",
+  "business_tab": "દૂધ",
   "cards": [
    [
     "Milk collection",
@@ -307,19 +300,17 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Buyer",
-   "farmer": "Farmer",
-   "inventory": "Cattle feed",
-   "people_tab": "Farmers",
-   "supplier": "Feed supplier"
+   "customer": "ખરીદનાર",
+   "farmer": "ખેડૂત",
+   "inventory": "પશુ આહાર",
+   "people_tab": "ખેડૂતો",
+   "supplier": "ખાણસ સપ્લાયર"
   }
  },
  "hi": {
@@ -371,7 +362,7 @@
  },
  "kn": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Milk",
+  "business_tab": "ಹಾಲು",
   "cards": [
    [
     "Milk collection",
@@ -409,19 +400,17 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Buyer",
-   "farmer": "Farmer",
-   "inventory": "Cattle feed",
-   "people_tab": "Farmers",
-   "supplier": "Feed supplier"
+   "customer": "ಖರೀದಿದಾರ",
+   "farmer": "ರೈತ",
+   "inventory": "ಜಾನುವಾರು ಮೇವು",
+   "people_tab": "ರೈತರು",
+   "supplier": "ಮೇವಿನ ಸಪ್ಲೈಯರ್"
   }
  },
  "kok": {
@@ -468,20 +457,19 @@
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "ग्राहक",
-   "farmer": "किसान",
-   "inventory": "पशु आहार",
-   "people_tab": "किसान",
-   "supplier": "चारा सप्लायर"
+   "customer": "खरेदीदार",
+   "farmer": "शेतकार",
+   "inventory": "गुरांचो आहार",
+   "people_tab": "शेतकार",
+   "supplier": "आहाराचो पुरवठादार"
   }
  },
  "ks": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Milk",
+  "business_tab": "دُدھ",
   "cards": [
    [
     "Milk collection",
@@ -519,19 +507,17 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Buyer",
-   "farmer": "Farmer",
-   "inventory": "Cattle feed",
-   "people_tab": "Farmers",
-   "supplier": "Feed supplier"
+   "customer": "خریدن وول",
+   "farmer": "کِسان",
+   "inventory": "جانورن ہُنٛد خوراک",
+   "people_tab": "کِسان",
+   "supplier": "خوراک سپلائر"
   }
  },
  "mai": {
@@ -578,20 +564,19 @@
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "ग्राहक",
+   "customer": "खरीदार",
    "farmer": "किसान",
    "inventory": "पशु आहार",
-   "people_tab": "किसान",
-   "supplier": "चारा सप्लायर"
+   "people_tab": "किसानसब",
+   "supplier": "दाना सप्लायर"
   }
  },
  "ml": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Milk",
+  "business_tab": "പാൽ",
   "cards": [
    [
     "Milk collection",
@@ -629,24 +614,22 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Buyer",
-   "farmer": "Farmer",
-   "inventory": "Cattle feed",
-   "people_tab": "Farmers",
-   "supplier": "Feed supplier"
+   "customer": "വാങ്ങുന്നയാൾ",
+   "farmer": "കർഷകൻ",
+   "inventory": "കന്നുകാലി തീറ്റ",
+   "people_tab": "കർഷകർ",
+   "supplier": "തീറ്റ നൽകുന്നയാൾ"
   }
  },
  "mni": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Milk",
+  "business_tab": "ꯅꯨꯡꯁꯤ",
   "cards": [
    [
     "Milk collection",
@@ -684,19 +667,17 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Buyer",
-   "farmer": "Farmer",
-   "inventory": "Cattle feed",
-   "people_tab": "Farmers",
-   "supplier": "Feed supplier"
+   "customer": "ꯂꯩꯕꯤꯕ",
+   "farmer": "ꯂꯧꯃꯤ",
+   "inventory": "ꯀꯥꯎꯂꯨꯝ ꯃꯆꯥꯛ",
+   "people_tab": "ꯂꯧꯃꯤꯁꯤꯡ",
+   "supplier": "ꯁꯞꯂꯥꯏꯌꯔ ꯃꯆꯥꯛ"
   }
  },
  "mr": {
@@ -792,20 +773,19 @@
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "ग्राहक",
+   "customer": "खरीददार",
    "farmer": "किसान",
-   "inventory": "पशु आहार",
-   "people_tab": "किसान",
-   "supplier": "चारा सप्लायर"
+   "inventory": "पशु दाना",
+   "people_tab": "किसानहरू",
+   "supplier": "दाना आपूर्तिकर्ता"
   }
  },
  "or": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Milk",
+  "business_tab": "କ୍ଷୀର",
   "cards": [
    [
     "Milk collection",
@@ -843,24 +823,22 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Buyer",
-   "farmer": "Farmer",
-   "inventory": "Cattle feed",
-   "people_tab": "Farmers",
-   "supplier": "Feed supplier"
+   "customer": "କ୍ରେତା",
+   "farmer": "ଚାଷୀ",
+   "inventory": "ଗାଈ ଖାଦ୍ୟ",
+   "people_tab": "ଚାଷୀମାନେ",
+   "supplier": "ପଶୁଖାଦ୍ୟ ଯୋଗାଣକାରୀ"
   }
  },
  "pa": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Milk",
+  "business_tab": "ਦੁੱਧ",
   "cards": [
    [
     "Milk collection",
@@ -898,24 +876,22 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Buyer",
-   "farmer": "Farmer",
-   "inventory": "Cattle feed",
-   "people_tab": "Farmers",
-   "supplier": "Feed supplier"
+   "customer": "ਖਰੀਦਦਾਰ",
+   "farmer": "ਕਿਸਾਨ",
+   "inventory": "ਪਸ਼ੂ ਖੁਰਾਕ",
+   "people_tab": "ਕਿਸਾਨ",
+   "supplier": "ਫੀਡ ਸਪਲਾਇਰ"
   }
  },
  "sa": {
   "briefing": "आज के लिए कुछ खास नहीं.",
-  "business_tab": "दूध",
+  "business_tab": "दुग्धम्",
   "cards": [
    [
     "दूध संकलन",
@@ -953,24 +929,22 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "ग्राहक",
-   "farmer": "किसान",
-   "inventory": "पशु आहार",
-   "people_tab": "किसान",
-   "supplier": "चारा सप्लायर"
+   "customer": "क्रेता",
+   "farmer": "कृषकः",
+   "inventory": "पशुभोजनम्",
+   "people_tab": "कृषकाः",
+   "supplier": "आहारविक्रेता"
   }
  },
  "sat": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Milk",
+  "business_tab": "ᱫᱩᱫᱷ",
   "cards": [
    [
     "Milk collection",
@@ -1008,24 +982,22 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Buyer",
-   "farmer": "Farmer",
-   "inventory": "Cattle feed",
-   "people_tab": "Farmers",
-   "supplier": "Feed supplier"
+   "customer": "ᱠᱤᱨᱤᱧᱤᱡ",
+   "farmer": "ᱵᱟᱹᱥᱟᱹᱱᱤᱡ / ᱪᱟᱹᱥᱤ",
+   "inventory": "ᱜᱟᱭ-ᱡᱤᱭᱟᱹᱞᱤ ᱡᱚᱢ",
+   "people_tab": "ᱪᱟᱹᱥᱤ ᱠᱚ",
+   "supplier": "ᱡᱚᱢ ᱮᱢᱚᱜᱤᱡ"
   }
  },
  "sd": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Milk",
+  "business_tab": "کير",
   "cards": [
    [
     "Milk collection",
@@ -1063,24 +1035,22 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Buyer",
-   "farmer": "Farmer",
-   "inventory": "Cattle feed",
-   "people_tab": "Farmers",
-   "supplier": "Feed supplier"
+   "customer": "خريدار",
+   "farmer": "هاري",
+   "inventory": "پشوئن جو چارو",
+   "people_tab": "هاري",
+   "supplier": "چاري جو سپلائر"
   }
  },
  "ta": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Milk",
+  "business_tab": "பால்",
   "cards": [
    [
     "Milk collection",
@@ -1118,24 +1088,22 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Buyer",
-   "farmer": "Farmer",
-   "inventory": "Cattle feed",
-   "people_tab": "Farmers",
-   "supplier": "Feed supplier"
+   "customer": "வாங்குபவர்",
+   "farmer": "விவசாயி",
+   "inventory": "கால்நடை தீவனம்",
+   "people_tab": "விவசாயிகள்",
+   "supplier": "தீவன சப்ளையர்"
   }
  },
  "te": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Milk",
+  "business_tab": "పాలు",
   "cards": [
    [
     "Milk collection",
@@ -1173,24 +1141,22 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Buyer",
-   "farmer": "Farmer",
-   "inventory": "Cattle feed",
-   "people_tab": "Farmers",
-   "supplier": "Feed supplier"
+   "customer": "కొనుగోలుదారు",
+   "farmer": "రైతు",
+   "inventory": "పశువుల మేత",
+   "people_tab": "రైతులు",
+   "supplier": "మేత సప్లయర్"
   }
  },
  "ur": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Milk",
+  "business_tab": "دودھ",
   "cards": [
    [
     "Milk collection",
@@ -1228,19 +1194,17 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Buyer",
-   "farmer": "Farmer",
-   "inventory": "Cattle feed",
-   "people_tab": "Farmers",
-   "supplier": "Feed supplier"
+   "customer": "خریدار",
+   "farmer": "کسان",
+   "inventory": "پشو آہار",
+   "people_tab": "کسان",
+   "supplier": "فیڈ سپلائر"
   }
  }
 }
