@@ -63,7 +63,9 @@ class Settings(BaseSettings):
     # Per user, per minute, on routes that call Gemini (voice turns, agents, extraction…).
     # 0 turns the limit off. "memory": each worker counts on its own (limit × workers); "db": one count
     # shared by every worker and replica, in the database (PLAN F14, DECISIONS D46).
-    ai_rate_limit_per_min: int = 30
+    # One spoken turn can make 2–3 counted calls (/v1/turn + /v1/tts…): 120 ≈ 40+ turns a minute,
+    # which no owner reaches, while still capping abuse (finale audit BUG-06: 30 blocked fast testers).
+    ai_rate_limit_per_min: int = 120
     rate_limit_store: str = "memory"
 
     # Protects POST /v1/jobs/* (daily scheme check, insight rebuild) called by a cron.

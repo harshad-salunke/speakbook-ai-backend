@@ -1053,9 +1053,8 @@ def _due_from(text: str) -> str:
             return d.isoformat()
         except ValueError:
             return ""
-    if any(w in low for w in ("kal tak", "कल तक", "tomorrow")):
-        return (today + timedelta(days=1)).isoformat()
-    return ""
+    from app.services.rules import future_day
+    return future_day(text)  # "kal dena hai", "parso tak", "tomorrow"
 
 
 async def tailor_order(c: C, text: str) -> Out | None:
@@ -1096,8 +1095,15 @@ async def tailor_order(c: C, text: str) -> Out | None:
     if ma:
         adv = float(ma.group(1) or ma.group(2))
     price = None
+    # The price the owner said wins over the rate card: "800 rupaye", "₹800", "rs 800" anywhere in
+    # the sentence (not the advance or a measurement), else a number right after the garment.
+    for mm in re.finditer(r"(?:₹|rs\.?|inr)\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:rupaye|rupaiye|rupay|rupees?|rs\b|₹|रुपये|रुपए|रुपया|रु)", low):
+        v = float(mm.group(1) or mm.group(2))
+        if v != adv and v not in values.values():
+            price = v
+            break
     mp = re.search(rf"{re.escape(garment)}\s+(\d+(?:\.\d+)?)(?!\s*(?:tareekh|tarikh|तारीख))", low)
-    if mp and float(mp.group(1)) not in values.values() and float(mp.group(1)) != adv:
+    if price is None and mp and float(mp.group(1)) not in values.values() and float(mp.group(1)) != adv:
         price = float(mp.group(1))
     if price is None:
         price = profiles.rate_card(c.biz, (orders.settings or {}).get("rates")).get(profiles.garment_key(c.biz, garment))
@@ -1110,7 +1116,7 @@ async def tailor_order(c: C, text: str) -> Out | None:
             bad = bad or check_range(meas, k, v)
         if bad:
             from app.services.personas import title_in
-            t = say("invalid_value", c.lang, field=title_in(bad.get("label") or bad["field"], c.lang), value=f"{bad['value']:g}")
+            t = say("invalid_value", c.lang, field=title_in(bad.get("label") or bad["field"], c.lang), value=fmt_num(bad['value']))
             return Out("invalid_value", speak_text=t, card={"title": t, "tone": "alert"}, reopen_mic=6)
         items.append({"register_id": meas.id, "person": name, "amount": 0, "delta": 0, "values": values})
     amount = round(qty * (price or 0), 2)

@@ -20,7 +20,7 @@ from app.services import (ai, assistant, brain, calc, finale_voice, gemini, inve
                           rules, skills_engine, store, tools, turnctx)
 from app.services.lang import is_no, is_yes
 from app.services.messages import ALL_WORD, NEW_WORD, base_lang, say, word
-from app.services.numbers import fmt_money, numbers_in
+from app.services.numbers import fmt_money, fmt_num, numbers_in
 from app.services.personas import title_in
 from app.services.rules import Intent, has_phrase
 from app.services.turnctx import C, Out
@@ -50,6 +50,7 @@ async def handle_turn(db: AsyncSession, biz: Business, user_id: str, req: dict) 
     c = await turnctx.load(db, biz, user_id, ctx, session,
                            source="bubble" if ctx.get("surface") == "bubble" else "voice")
     text = (req.get("transcript") or "").strip()
+    c.extra["stt_confidence"] = req.get("confidence")  # the phone's recogniser: read back when unsure
     try:
         if req.get("action"):
             out = await handle_action(c, req["action"], req.get("value") or "", text)
@@ -206,6 +207,10 @@ async def handle_text(c: C, text: str) -> Out:
     if skill:
         return await skills_engine.run_skill(c, skill, "")
 
+    if rules.negative_amount(text):  # "Ramesh -500 udhaar": never saved as +500
+        msg = say("negative_amount", c.lang)
+        return Out("invalid_value", speak_text=msg, card={"title": msg, "tone": "alert"}, reopen_mic=6, ok=False)
+
     known = [p.name for p in c.people] + [a for p in c.people for a in (p.aliases or [])]
     intents = rules.parse(text, c.regs, known, profiles.can(c.biz, "labour_attendance"))
     first = intents[0]
@@ -267,8 +272,10 @@ async def execute(c: C, intents: list[Intent]) -> Out:
         return await tools.day_summary(c, first.period or "today", first.month)
     if k == "stock" and first.register:
         return await tools.stock(c, first.register, first.person)
-    if k == "deliveries":
-        return await tools.deliveries(c, True)
+    if k == "best_sellers":
+        return await tools.best_sellers(c)
+    if k == "deliveries":  # "kal kitni delivery hai": tomorrow's list
+        return await tools.deliveries(c, True, rules.future_day(c.extra.get("said") or ""))
     if k == "pending_orders":
         return await tools.deliveries(c, False)
     if k == "salary":
@@ -290,7 +297,7 @@ async def _entries(c: C, intents: list[Intent]) -> Out:
         for d in it.drafts:
             if d.problem:
                 label = title_in(d.problem.get("label") or d.problem["field"], c.lang)
-                text = say("invalid_value", c.lang, field=label, value=f"{d.problem['value']:g}")
+                text = say("invalid_value", c.lang, field=label, value=fmt_num(d.problem['value']))
                 return Out("invalid_value", speak_text=text, card={"title": text, "tone": "alert"}, reopen_mic=6)
             person = d.person
             if it.person_is_context and not person:
@@ -483,6 +490,18 @@ async def resolve_pending(c: C, p: dict | None, text: str) -> Out | None:
             return await tools.settle_bill(c, p, on_credit=True)
         if idx == 1 or has_phrase(low, PAID_ANSWERS) or yes:
             return await tools.settle_bill(c, p, on_credit=False)
+        # "2 tel bhi jodo": more items for this bill, never a stock purchase.
+        more = rules.bill_additions(text, c.regs)
+        if more:
+            items = [{k: l.get(k) for k in ("name", "qty", "unit", "price")} for l in p.get("items") or []]
+            for it in more:
+                same = next((x for x in items if x["name"].lower() == it["name"].lower()), None)
+                if same and it.get("price") in (None, same.get("price")):
+                    same["qty"] = float(same.get("qty") or 0) + float(it["qty"])
+                else:
+                    items.append(it)
+            c.session["pending"] = None
+            return await tools.make_bill(c, p.get("person"), False, items, float(p.get("paid_now") or 0))
         return None
 
     if slot == "rate":
@@ -646,7 +665,7 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
                     prob = rules.check_range(reg, key, float(val))
                     if prob:
                         label = title_in(prob.get("label") or key, c.lang)
-                        t = say("invalid_value", c.lang, field=label, value=f"{val:g}")
+                        t = say("invalid_value", c.lang, field=label, value=fmt_num(val))
                         return Out("invalid_value", speak_text=t, card={"title": t, "tone": "alert"})
             p_name = e.get("person")
             if p_name == "@chat":

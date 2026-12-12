@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 
 from app.services import calc
 from app.services.calc import IST
-from app.services.numbers import fmt_money, fmt_num
+from app.services.numbers import fmt_money, fmt_num, singular_one
 from app.services.personas import t
 
 
@@ -141,7 +141,10 @@ def _daily(flows: list[Flow], kind: str, start: date, end: date) -> list[float]:
 
 
 def _change(cur: float, prev: float) -> float | None:
-    if prev <= 0:
+    """% change, or None when there is no fair comparison: no previous value, or one so small
+    next to the current one (under a tenth) that the % would be noise ("2916.9% up" when the
+    records simply started late in the previous period)."""
+    if prev <= 0 or prev * 10 < abs(cur):
         return None
     return round((cur - prev) / prev * 100, 1)
 
@@ -160,7 +163,7 @@ def linear_forecast(values: list[float], ahead: int) -> tuple[list[float], float
 
 
 def _tx(_text: dict, _lang: str, /, **kw) -> str:
-    return title_in(_text, _lang).format(**kw)
+    return singular_one(title_in(_text, _lang).format(**kw))
 
 
 # ── the engine ────────────────────────────────────────────────────────────────────────────

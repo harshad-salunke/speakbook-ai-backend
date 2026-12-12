@@ -69,6 +69,9 @@ M: dict[str, dict[str, str]] = {
     "bill_ready": {"hi": "बिल तैयार: {amount}", "mr": "बिल तयार: {amount}", "en": "Bill ready: {amount}"},
     "statement_ready": {"hi": "{name} का हिसाब तैयार: {amount}", "mr": "{name} चा हिशोब तयार: {amount}",
                         "en": "{name}'s statement ready: {amount}"},
+    "negative_amount": {"hi": "रकम माइनस में नहीं लिख सकते. बताइए: उधार दिया या पैसे मिले?",
+                        "mr": "रक्कम उणे लिहू शकत नाही. सांगा: उधार दिले की पैसे मिळाले?",
+                        "en": "I can't save a negative amount. Did you give credit or receive money?"},
     "invalid_value": {"hi": "{field} {value} सही नहीं लगता. फिर से बताइए?",
                       "mr": "{field} {value} बरोबर वाटत नाही. पुन्हा सांगा?",
                       "en": "{field} {value} doesn't look right. Say it again?"},
@@ -109,6 +112,14 @@ M: dict[str, dict[str, str]] = {
     "salary": {"hi": "{name}: {working} = {amount}", "mr": "{name}: {working} = {amount}", "en": "{name}: {working} = {amount}"},
     "deliveries_today": {"hi": "आज {count} डिलीवरी हैं: {list}", "mr": "आज {count} डिलिव्हरी आहेत: {list}",
                          "en": "{count} deliveries today: {list}"},
+    "best_sellers": {"hi": "पिछले 30 दिन में सबसे ज़्यादा बिका: {list}", "mr": "मागील 30 दिवसांत सर्वात जास्त विकले: {list}",
+                     "en": "Best sellers in the last 30 days: {list}"},
+    "best_sellers_none": {"hi": "पिछले 30 दिन में अभी कोई बिक्री दर्ज नहीं है", "mr": "मागील 30 दिवसांत अजून विक्री नोंदलेली नाही",
+                          "en": "No sales recorded in the last 30 days yet"},
+    "deliveries_tomorrow": {"hi": "कल {count} डिलीवरी हैं: {list}", "mr": "उद्या {count} डिलिव्हरी आहेत: {list}",
+                            "en": "{count} deliveries tomorrow: {list}"},
+    "deliveries_on": {"hi": "{day} को {count} डिलीवरी हैं: {list}", "mr": "{day} रोजी {count} डिलिव्हरी आहेत: {list}",
+                      "en": "{count} deliveries on {day}: {list}"},
     "pending_orders": {"hi": "{count} ऑर्डर बाकी: {list}", "mr": "{count} ऑर्डर बाकी: {list}",
                        "en": "{count} orders pending: {list}"},
     "receivable_brief": {"hi": "आज {count} लोगों से {total} लेना है", "mr": "आज {count} लोकांकडून {total} घ्यायचे आहेत",
@@ -171,7 +182,8 @@ def say(key: str, lang: str, **kw) -> str:
     for _, field, _, _ in Formatter().parse(text):
         if field and field not in safe:
             safe[field] = ""
-    return text.format(**safe).replace("  ", " ").strip()
+    from app.services.numbers import singular_one
+    return singular_one(text.format(**safe).replace("  ", " ").strip())
 
 
 def period_label(period: str, lang: str) -> str:
