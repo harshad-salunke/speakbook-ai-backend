@@ -1,7 +1,7 @@
 {
  "as": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Orders",
+  "business_tab": "অৰ্ডাৰ",
   "cards": [
    [
     "Measurements",
@@ -36,22 +36,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Materials",
-   "supplier": "Fabric supplier"
+   "customer": "গ্ৰাহক",
+   "inventory": "সামগ্ৰী",
+   "supplier": "কাপোৰৰ যোগানকাৰী"
   }
  },
  "bn": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Orders",
+  "business_tab": "অর্ডার",
   "cards": [
    [
     "Measurements",
@@ -86,22 +84,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Materials",
-   "supplier": "Fabric supplier"
+   "customer": "গ্রাহক",
+   "inventory": "মালামাল",
+   "supplier": "কাপড়ের সরবরাহকারী"
   }
  },
  "brx": {
   "briefing": "आज के लिए कुछ खास नहीं.",
-  "business_tab": "ऑर्डर",
+  "business_tab": "अर्डार",
   "cards": [
    [
     "नाप",
@@ -136,17 +132,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "ग्राहक",
-   "inventory": "सामग्री",
-   "supplier": "कपड़ा सप्लायर"
+   "customer": "ग्राहार",
+   "inventory": "सामानफोर",
+   "supplier": "थारि जुथुनि सानख्रिग्रा"
   }
  },
  "doi": {
@@ -190,13 +184,12 @@
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
    "customer": "ग्राहक",
-   "inventory": "सामग्री",
-   "supplier": "कपड़ा सप्लायर"
+   "inventory": "सामान",
+   "supplier": "कपड़े दा सप्लायर"
   }
  },
  "en": {
@@ -243,7 +236,7 @@
  },
  "gu": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Orders",
+  "business_tab": "ઓર્ડર",
   "cards": [
    [
     "Measurements",
@@ -278,17 +271,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Materials",
-   "supplier": "Fabric supplier"
+   "customer": "ગ્રાહક",
+   "inventory": "માલ-સામાન",
+   "supplier": "કાપડ સપ્લાયર"
   }
  },
  "hi": {
@@ -335,7 +326,7 @@
  },
  "kn": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Orders",
+  "business_tab": "ಆರ್ಡರ್‌ಗಳು",
   "cards": [
    [
     "Measurements",
@@ -370,17 +361,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Materials",
-   "supplier": "Fabric supplier"
+   "customer": "ಗಿರಾಕಿ",
+   "inventory": "ಸಾಮಾಗ್ರಿಗಳು",
+   "supplier": "ಬಟ್ಟೆ ಸಪ್ಲೈಯರ್"
   }
  },
  "kok": {
@@ -424,18 +413,17 @@
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "ग्राहक",
-   "inventory": "सामग्री",
-   "supplier": "कपड़ा सप्लायर"
+   "customer": "गिरायंक",
+   "inventory": "मालसाठा",
+   "supplier": "कपड्यांचो पुरवठादार"
   }
  },
  "ks": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Orders",
+  "business_tab": "آرڈر",
   "cards": [
    [
     "Measurements",
@@ -470,22 +458,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Materials",
-   "supplier": "Fabric supplier"
+   "customer": "گاہک",
+   "inventory": "سامان",
+   "supplier": "کپٕچ سپلائر"
   }
  },
  "mai": {
   "briefing": "आज के लिए कुछ खास नहीं.",
-  "business_tab": "ऑर्डर",
+  "business_tab": "अर्डर",
   "cards": [
    [
     "नाप",
@@ -520,22 +506,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
    "customer": "ग्राहक",
    "inventory": "सामग्री",
-   "supplier": "कपड़ा सप्लायर"
+   "supplier": "कपड़ा सप्लायर"
   }
  },
  "ml": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Orders",
+  "business_tab": "ഓർഡറുകൾ",
   "cards": [
    [
     "Measurements",
@@ -570,22 +554,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Materials",
-   "supplier": "Fabric supplier"
+   "customer": "കസ്റ്റമർ",
+   "inventory": "സാധനങ്ങൾ",
+   "supplier": "തുണി നൽകുന്നയാൾ"
   }
  },
  "mni": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Orders",
+  "business_tab": "ꯑꯣꯔꯗꯔꯁꯤꯡ",
   "cards": [
    [
     "Measurements",
@@ -620,17 +602,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Materials",
-   "supplier": "Fabric supplier"
+   "customer": "ꯀꯁ꯭ꯇꯃꯔ",
+   "inventory": "ꯃꯆꯥꯛꯁꯤꯡ",
+   "supplier": "ꯐꯦꯕ꯭ꯔꯤꯛ ꯁꯞꯂꯥꯏꯌꯔ"
   }
  },
  "mr": {
@@ -679,7 +659,7 @@
  },
  "ne": {
   "briefing": "आज के लिए कुछ खास नहीं.",
-  "business_tab": "ऑर्डर",
+  "business_tab": "अर्डरहरू",
   "cards": [
    [
     "नाप",
@@ -714,22 +694,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
    "customer": "ग्राहक",
-   "inventory": "सामग्री",
-   "supplier": "कपड़ा सप्लायर"
+   "inventory": "सामानहरू",
+   "supplier": "कपडा आपूर्तिकर्ता"
   }
  },
  "or": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Orders",
+  "business_tab": "ଅର୍ଡର୍",
   "cards": [
    [
     "Measurements",
@@ -764,22 +742,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Materials",
-   "supplier": "Fabric supplier"
+   "customer": "ଗ୍ରାହକ",
+   "inventory": "ମାଲ୍",
+   "supplier": "ଲୁଗା ଯୋଗାଣକାରୀ"
   }
  },
  "pa": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Orders",
+  "business_tab": "ਆਰਡਰ",
   "cards": [
    [
     "Measurements",
@@ -814,22 +790,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Materials",
-   "supplier": "Fabric supplier"
+   "customer": "ਗਾਹਕ",
+   "inventory": "ਸਮੱਗਰੀ",
+   "supplier": "ਕੱਪੜੇ ਵਾਲਾ ਸਪਲਾਇਰ"
   }
  },
  "sa": {
   "briefing": "आज के लिए कुछ खास नहीं.",
-  "business_tab": "ऑर्डर",
+  "business_tab": "आदेशाः",
   "cards": [
    [
     "नाप",
@@ -864,22 +838,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "ग्राहक",
+   "customer": "ग्राहकः",
    "inventory": "सामग्री",
-   "supplier": "कपड़ा सप्लायर"
+   "supplier": "वस्त्रविक्रेता"
   }
  },
  "sat": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Orders",
+  "business_tab": "ᱚᱰᱚᱨ ᱠᱚ",
   "cards": [
    [
     "Measurements",
@@ -914,22 +886,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Materials",
-   "supplier": "Fabric supplier"
+   "customer": "ᱜᱨᱟᱦᱚᱠ",
+   "inventory": "ᱢᱟᱞ ᱠᱚ",
+   "supplier": "ᱞᱩᱜᱽᱲᱤ ᱮᱢᱚᱜᱤᱡ"
   }
  },
  "sd": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Orders",
+  "business_tab": "آرڊر",
   "cards": [
    [
     "Measurements",
@@ -964,22 +934,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Materials",
-   "supplier": "Fabric supplier"
+   "customer": "گراهڪ",
+   "inventory": "سامان",
+   "supplier": "ڪپڙي جو سپلائر"
   }
  },
  "ta": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Orders",
+  "business_tab": "ஆர்டர்கள்",
   "cards": [
    [
     "Measurements",
@@ -1014,22 +982,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Materials",
-   "supplier": "Fabric supplier"
+   "customer": "வாடிக்கையாளர்",
+   "inventory": "பொருட்கள்",
+   "supplier": "துணி சப்ளையர்"
   }
  },
  "te": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Orders",
+  "business_tab": "ఆర్డర్లు",
   "cards": [
    [
     "Measurements",
@@ -1064,22 +1030,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Materials",
-   "supplier": "Fabric supplier"
+   "customer": "కస్టమర్",
+   "inventory": "మెటీరియల్స్",
+   "supplier": "బట్టల సప్లయర్"
   }
  },
  "ur": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Orders",
+  "business_tab": "آرڈرز",
   "cards": [
    [
     "Measurements",
@@ -1114,17 +1078,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Materials",
-   "supplier": "Fabric supplier"
+   "customer": "گاہک",
+   "inventory": "سامان",
+   "supplier": "کپڑے کا سپلائر"
   }
  }
 }

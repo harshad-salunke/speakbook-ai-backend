@@ -283,8 +283,12 @@ async def confirm_purchase(c: C, body: dict) -> dict:
         c.db.add(PurchaseLine(purchase_id=purchase.id, business_id=c.biz.id, item_id=it.id, raw_text=l["raw_text"][:200],
                               qty=l["qty"], unit=profiles.unit_of(l.get("unit") or "") or it.unit, rate=l["rate"],
                               amount=l["amount"], confidence=float(l.get("confidence") or 1.0)))
+        # `rate` fills the stock notebook's Rate column (ledger.sync never reads it as a selling price for
+        # a purchase); supplier and bill tie each notebook row to the bill it came from.
         v = {"item": it.name, "qty": l["qty"], "unit": profiles.unit_of(l.get("unit") or "") or it.unit,
-             "buy_rate": l["rate"], "purchase_id": purchase.id, "source": "purchase", "note": f"purchase {purchase.bill_no}".strip()}
+             "rate": l["rate"], "buy_rate": l["rate"], "purchase_id": purchase.id, "source": "purchase",
+             "note": f"purchase {purchase.bill_no}".strip(), "bill_no": purchase.bill_no,
+             "bill_date": purchase.bill_date, "supplier": supplier.name if supplier else ""}
         if site:
             v.update({"site_id": site.id, "site": site.name})
         entries.append({"register_id": reg.id, "amount": l["amount"], "delta": 0, "values": v})

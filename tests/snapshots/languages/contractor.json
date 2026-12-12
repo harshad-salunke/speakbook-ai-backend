@@ -1,7 +1,7 @@
 {
  "as": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Sites",
+  "business_tab": "চাইটসমূহ",
   "cards": [
    [
     "Labour attendance",
@@ -38,22 +38,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Client",
-   "inventory": "Site material",
-   "supplier": "Material supplier"
+   "customer": "গ্ৰাহক",
+   "inventory": "চাইটৰ সামগ্ৰী",
+   "supplier": "সামগ্ৰী যোগানকাৰী"
   }
  },
  "bn": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Sites",
+  "business_tab": "সাইট",
   "cards": [
    [
     "Labour attendance",
@@ -90,22 +88,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Client",
-   "inventory": "Site material",
-   "supplier": "Material supplier"
+   "customer": "ক্লায়েন্ট",
+   "inventory": "সাইটের মাল",
+   "supplier": "মাল সরবরাহকারী"
   }
  },
  "brx": {
   "briefing": "आज के लिए कुछ खास नहीं.",
-  "business_tab": "साइट",
+  "business_tab": "साइटफोर",
   "cards": [
    [
     "मजदूर हाज़िरी",
@@ -142,17 +138,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "क्लाइंट / पार्टी",
-   "inventory": "साइट का माल",
-   "supplier": "माल सप्लायर"
+   "customer": "ग्राहार",
+   "inventory": "साइटनि सामान",
+   "supplier": "सामान सानख्रिग्रा"
   }
  },
  "doi": {
@@ -198,13 +192,12 @@
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "क्लाइंट / पार्टी",
-   "inventory": "साइट का माल",
-   "supplier": "माल सप्लायर"
+   "customer": "ग्राहक",
+   "inventory": "साइट दा सामान",
+   "supplier": "सामान आल्हा सप्लायर"
   }
  },
  "en": {
@@ -252,7 +245,7 @@
  },
  "gu": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Sites",
+  "business_tab": "સાઇટ્સ",
   "cards": [
    [
     "Labour attendance",
@@ -289,17 +282,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Client",
-   "inventory": "Site material",
-   "supplier": "Material supplier"
+   "customer": "ગ્રાહક",
+   "inventory": "સાઇટનો માલ",
+   "supplier": "માલ સપ્લાયર"
   }
  },
  "hi": {
@@ -348,7 +339,7 @@
  },
  "kn": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Sites",
+  "business_tab": "ಸೈಟ್‌ಗಳು",
   "cards": [
    [
     "Labour attendance",
@@ -385,22 +376,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Client",
-   "inventory": "Site material",
-   "supplier": "Material supplier"
+   "customer": "ಗ್ರಾಹಕ",
+   "inventory": "ಸೈಟ್ ಸಾಮಾಗ್ರಿ",
+   "supplier": "ಸಾಮಾಗ್ರಿ ಸಪ್ಲೈಯರ್"
   }
  },
  "kok": {
   "briefing": "आज के लिए कुछ खास नहीं.",
-  "business_tab": "साइट",
+  "business_tab": "सायटी",
   "cards": [
    [
     "मजदूर हाज़िरी",
@@ -437,22 +426,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "क्लाइंट / पार्टी",
-   "inventory": "साइट का माल",
-   "supplier": "माल सप्लायर"
+   "customer": "गिरायकी",
+   "inventory": "सायटिंचो माल",
+   "supplier": "माल पुरोवपी"
   }
  },
  "ks": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Sites",
+  "business_tab": "سایِٹ",
   "cards": [
    [
     "Labour attendance",
@@ -489,22 +476,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Client",
-   "inventory": "Site material",
-   "supplier": "Material supplier"
+   "customer": "گاہک",
+   "inventory": "سایِٹُک سامان",
+   "supplier": "سامان سپلائر"
   }
  },
  "mai": {
   "briefing": "आज के लिए कुछ खास नहीं.",
-  "business_tab": "साइट",
+  "business_tab": "साइट्स",
   "cards": [
    [
     "मजदूर हाज़िरी",
@@ -541,22 +526,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "क्लाइंट / पार्टी",
-   "inventory": "साइट का माल",
-   "supplier": "माल सप्लायर"
+   "customer": "ग्राहक",
+   "inventory": "साइटक सामान",
+   "supplier": "सामान सप्लायर"
   }
  },
  "ml": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Sites",
+  "business_tab": "സൈറ്റുകൾ",
   "cards": [
    [
     "Labour attendance",
@@ -593,22 +576,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Client",
-   "inventory": "Site material",
-   "supplier": "Material supplier"
+   "customer": "കസ്റ്റമർ",
+   "inventory": "സൈറ്റിലെ സാധനങ്ങൾ",
+   "supplier": "സാധനങ്ങൾ നൽകുന്നയാൾ"
   }
  },
  "mni": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Sites",
+  "business_tab": "ꯁꯥꯏꯠꯁꯤꯡ",
   "cards": [
    [
     "Labour attendance",
@@ -645,17 +626,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Client",
-   "inventory": "Site material",
-   "supplier": "Material supplier"
+   "customer": "ꯀ꯭ꯂꯥꯏꯑꯦꯟꯠ",
+   "inventory": "ꯁꯥꯏꯠ ꯃꯆꯥꯛ",
+   "supplier": "ꯃꯆꯥꯛ ꯁꯞꯂꯥꯏꯌꯔ"
   }
  },
  "mr": {
@@ -705,7 +684,7 @@
  },
  "ne": {
   "briefing": "आज के लिए कुछ खास नहीं.",
-  "business_tab": "साइट",
+  "business_tab": "साइटहरू",
   "cards": [
    [
     "मजदूर हाज़िरी",
@@ -742,22 +721,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "क्लाइंट / पार्टी",
-   "inventory": "साइट का माल",
-   "supplier": "माल सप्लायर"
+   "customer": "ग्राहक",
+   "inventory": "साइटको सामान",
+   "supplier": "आपूर्तिकर्ता"
   }
  },
  "or": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Sites",
+  "business_tab": "ସାଇଟ୍",
   "cards": [
    [
     "Labour attendance",
@@ -794,22 +771,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Client",
-   "inventory": "Site material",
-   "supplier": "Material supplier"
+   "customer": "ଗ୍ରାହକ",
+   "inventory": "ସାଇଟ୍ ମାଲ୍",
+   "supplier": "ମାଲ୍ ଯୋଗାଣକାରୀ"
   }
  },
  "pa": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Sites",
+  "business_tab": "ਸਾਈਟਾਂ",
   "cards": [
    [
     "Labour attendance",
@@ -846,22 +821,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Client",
-   "inventory": "Site material",
-   "supplier": "Material supplier"
+   "customer": "ਗਾਹਕ",
+   "inventory": "ਸਾਈਟ ਦਾ ਸਾਮਾਨ",
+   "supplier": "ਸਮੱਗਰੀ ਸਪਲਾਇਰ"
   }
  },
  "sa": {
   "briefing": "आज के लिए कुछ खास नहीं.",
-  "business_tab": "साइट",
+  "business_tab": "क्षेत्राणि",
   "cards": [
    [
     "मजदूर हाज़िरी",
@@ -898,22 +871,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "क्लाइंट / पार्टी",
-   "inventory": "साइट का माल",
-   "supplier": "माल सप्लायर"
+   "customer": "ग्राहकः",
+   "inventory": "क्षेत्रसामग्री",
+   "supplier": "सामग्रीप्रदाता"
   }
  },
  "sat": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Sites",
+  "business_tab": "ᱴᱷᱟᱶ ᱠᱚ",
   "cards": [
    [
     "Labour attendance",
@@ -950,22 +921,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Client",
-   "inventory": "Site material",
-   "supplier": "Material supplier"
+   "customer": "ᱜᱨᱟᱦᱚᱠ",
+   "inventory": "ᱴᱷᱟᱶ ᱨᱮᱱᱟᱜ ᱢᱟᱞ",
+   "supplier": "ᱢᱟᱞ ᱮᱢᱚᱜᱤᱡ"
   }
  },
  "sd": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Sites",
+  "business_tab": "سائيٽون",
   "cards": [
    [
     "Labour attendance",
@@ -1002,22 +971,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Client",
-   "inventory": "Site material",
-   "supplier": "Material supplier"
+   "customer": "گراهڪ",
+   "inventory": "سائيٽ جو سامان",
+   "supplier": "سامان فراهم ڪندڙ"
   }
  },
  "ta": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Sites",
+  "business_tab": "வேலைத் தளங்கள்",
   "cards": [
    [
     "Labour attendance",
@@ -1054,22 +1021,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Client",
-   "inventory": "Site material",
-   "supplier": "Material supplier"
+   "customer": "வாடிக்கையாளர்",
+   "inventory": "தளப் பொருட்கள்",
+   "supplier": "பொருள் சப்ளையர்"
   }
  },
  "te": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Sites",
+  "business_tab": "సైట్లు",
   "cards": [
    [
     "Labour attendance",
@@ -1106,22 +1071,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Client",
-   "inventory": "Site material",
-   "supplier": "Material supplier"
+   "customer": "క్లయింట్",
+   "inventory": "సైట్ మెటీరియల్",
+   "supplier": "మెటీరియల్ సప్లయర్"
   }
  },
  "ur": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Sites",
+  "business_tab": "سائٹس",
   "cards": [
    [
     "Labour attendance",
@@ -1158,17 +1121,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Client",
-   "inventory": "Site material",
-   "supplier": "Material supplier"
+   "customer": "گاہک",
+   "inventory": "سائٹ کا سامان",
+   "supplier": "مٹیریل سپلائر"
   }
  }
 }

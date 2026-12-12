@@ -18,7 +18,9 @@ from app.db import get_db
 from app.models import Business, Reminder
 from app.services import (docflow, finance, insights_engine, inventory, ledger, profiles, scan, schemes, store,
                           tools, turnctx)
-from app.services.personas import title_in
+# Language-pack aware (config.text_in, D44): hi / mr / en as written, the other 20 languages from the
+# reviewed business-term packs, so a Tamil owner's business tab reads Tamil, not English.
+from app.services.analytics import title_in
 from app.services.numbers import fmt_money
 from app.services.sheets import NotFound, SheetError
 

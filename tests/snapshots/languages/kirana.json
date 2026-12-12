@@ -1,7 +1,7 @@
 {
  "as": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Stock",
+  "business_tab": "ষ্টক",
   "cards": [
    [
     "Udhaar",
@@ -38,22 +38,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Shop items",
-   "supplier": "Supplier"
+   "customer": "গ্ৰাহক",
+   "inventory": "দোকানৰ সামগ্ৰী",
+   "supplier": "যোগানকাৰী"
   }
  },
  "bn": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Stock",
+  "business_tab": "স্টক",
   "cards": [
    [
     "Udhaar",
@@ -90,22 +88,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Shop items",
-   "supplier": "Supplier"
+   "customer": "গ্রাহক",
+   "inventory": "দোকানের জিনিস",
+   "supplier": "সরবরাহকারী"
   }
  },
  "brx": {
   "briefing": "आज के लिए कुछ खास नहीं.",
-  "business_tab": "स्टॉक",
+  "business_tab": "सामान",
   "cards": [
    [
     "उधार",
@@ -142,17 +138,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "ग्राहक",
-   "inventory": "दुकान का सामान",
-   "supplier": "सप्लायर"
+   "customer": "ग्राहार",
+   "inventory": "दोकाननि सामान",
+   "supplier": "सानख्रिग्रा"
   }
  },
  "doi": {
@@ -198,12 +192,11 @@
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
    "customer": "ग्राहक",
-   "inventory": "दुकान का सामान",
+   "inventory": "दुकान दा सामान",
    "supplier": "सप्लायर"
   }
  },
@@ -253,7 +246,7 @@
  },
  "gu": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Stock",
+  "business_tab": "સ્ટોક",
   "cards": [
    [
     "Udhaar",
@@ -290,17 +283,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Shop items",
-   "supplier": "Supplier"
+   "customer": "ગ્રાહક",
+   "inventory": "દુકાનની ચીજવસ્તુઓ",
+   "supplier": "સપ્લાયર"
   }
  },
  "hi": {
@@ -349,7 +340,7 @@
  },
  "kn": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Stock",
+  "business_tab": "ಸ್ಟಾಕ್",
   "cards": [
    [
     "Udhaar",
@@ -386,17 +377,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Shop items",
-   "supplier": "Supplier"
+   "customer": "ಗಿರಾಕಿ",
+   "inventory": "ಅಂಗಡಿ ಸಾಮಾನು",
+   "supplier": "ಸಪ್ಲೈಯರ್"
   }
  },
  "kok": {
@@ -442,18 +431,17 @@
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "ग्राहक",
-   "inventory": "दुकान का सामान",
-   "supplier": "सप्लायर"
+   "customer": "गिरायंक",
+   "inventory": "दुकानाचे जिनस",
+   "supplier": "माल पुरोवपी"
   }
  },
  "ks": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Stock",
+  "business_tab": "اسٹاک",
   "cards": [
    [
     "Udhaar",
@@ -490,17 +478,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Shop items",
-   "supplier": "Supplier"
+   "customer": "گاہک",
+   "inventory": "دُکانُک سامان",
+   "supplier": "سپلائر"
   }
  },
  "mai": {
@@ -546,18 +532,17 @@
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
    "customer": "ग्राहक",
-   "inventory": "दुकान का सामान",
+   "inventory": "दुकानक सामान",
    "supplier": "सप्लायर"
   }
  },
  "ml": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Stock",
+  "business_tab": "സ്റ്റോക്ക്",
   "cards": [
    [
     "Udhaar",
@@ -594,22 +579,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Shop items",
-   "supplier": "Supplier"
+   "customer": "കസ്റ്റമർ",
+   "inventory": "കടയിലെ സാധനങ്ങൾ",
+   "supplier": "വിതരണക്കാരൻ"
   }
  },
  "mni": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Stock",
+  "business_tab": "ꯁ꯭ꯇꯣꯛ",
   "cards": [
    [
     "Udhaar",
@@ -646,17 +629,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Shop items",
-   "supplier": "Supplier"
+   "customer": "ꯀꯁ꯭ꯇꯃꯔ",
+   "inventory": "ꯗꯨꯀꯥꯟ ꯃꯆꯥꯛ",
+   "supplier": "ꯁꯞꯂꯥꯏꯌꯔ"
   }
  },
  "mr": {
@@ -706,7 +687,7 @@
  },
  "ne": {
   "briefing": "आज के लिए कुछ खास नहीं.",
-  "business_tab": "स्टॉक",
+  "business_tab": "स्टक",
   "cards": [
    [
     "उधार",
@@ -743,22 +724,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
    "customer": "ग्राहक",
-   "inventory": "दुकान का सामान",
-   "supplier": "सप्लायर"
+   "inventory": "पसलका सामान",
+   "supplier": "आपूर्तिकर्ता"
   }
  },
  "or": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Stock",
+  "business_tab": "ଷ୍ଟକ୍",
   "cards": [
    [
     "Udhaar",
@@ -795,22 +774,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Shop items",
-   "supplier": "Supplier"
+   "customer": "ଗ୍ରାହକ",
+   "inventory": "ଦୋକାନ ଜିନିଷ",
+   "supplier": "ଯୋଗାଣକାରୀ"
   }
  },
  "pa": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Stock",
+  "business_tab": "ਸਟਾਕ",
   "cards": [
    [
     "Udhaar",
@@ -847,22 +824,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Shop items",
-   "supplier": "Supplier"
+   "customer": "ਗਾਹਕ",
+   "inventory": "ਦੁਕਾਨ ਦਾ ਸਾਮਾਨ",
+   "supplier": "ਸਪਲਾਇਰ"
   }
  },
  "sa": {
   "briefing": "आज के लिए कुछ खास नहीं.",
-  "business_tab": "स्टॉक",
+  "business_tab": "सङ्ग्रहः",
   "cards": [
    [
     "उधार",
@@ -899,22 +874,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "ग्राहक",
-   "inventory": "दुकान का सामान",
-   "supplier": "सप्लायर"
+   "customer": "ग्राहकः",
+   "inventory": "आपणवस्तूनि",
+   "supplier": "प्रदाता"
   }
  },
  "sat": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Stock",
+  "business_tab": "ᱢᱟᱞ",
   "cards": [
    [
     "Udhaar",
@@ -951,22 +924,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Shop items",
-   "supplier": "Supplier"
+   "customer": "ᱜᱨᱟᱦᱚᱠ",
+   "inventory": "ᱫᱚᱠᱟᱱ ᱡᱤᱱᱤᱥ",
+   "supplier": "ᱢᱟᱞ ᱮᱢᱚᱜᱤᱡ"
   }
  },
  "sd": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Stock",
+  "business_tab": "اسٽاڪ",
   "cards": [
    [
     "Udhaar",
@@ -1003,22 +974,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Shop items",
-   "supplier": "Supplier"
+   "customer": "گراهڪ",
+   "inventory": "دڪان جو سامان",
+   "supplier": "سپلائر"
   }
  },
  "ta": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Stock",
+  "business_tab": "இருப்பு",
   "cards": [
    [
     "Udhaar",
@@ -1055,22 +1024,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Shop items",
-   "supplier": "Supplier"
+   "customer": "வாடிக்கையாளர்",
+   "inventory": "கடை பொருட்கள்",
+   "supplier": "சப்ளையர்"
   }
  },
  "te": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Stock",
+  "business_tab": "స్టాక్",
   "cards": [
    [
     "Udhaar",
@@ -1107,22 +1074,20 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Shop items",
-   "supplier": "Supplier"
+   "customer": "కస్టమర్",
+   "inventory": "షాప్ ఐటెమ్స్",
+   "supplier": "సప్లయర్"
   }
  },
  "ur": {
   "briefing": "Nothing special for today.",
-  "business_tab": "Stock",
+  "business_tab": "اسٹاک",
   "cards": [
    [
     "Udhaar",
@@ -1159,17 +1124,15 @@
   ],
   "same_as_hi_or_en": [
    "briefing",
-   "business_tab",
    "cards",
    "examples",
    "period",
-   "quick_questions",
-   "words"
+   "quick_questions"
   ],
   "words": {
-   "customer": "Customer",
-   "inventory": "Shop items",
-   "supplier": "Supplier"
+   "customer": "گاہک",
+   "inventory": "دکان کا سامان",
+   "supplier": "سپلائر"
   }
  }
 }

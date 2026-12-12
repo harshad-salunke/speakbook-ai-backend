@@ -117,7 +117,7 @@ async def invoice_create(body: InvoiceIn, user: CurrentUser = Depends(get_curren
     c = await _c(db, biz, user)
     try:
         out = await tools.create_invoice(c, body.customer, [i.model_dump() for i in body.items],
-                                         on_credit=body.payment == "credit", paid=body.paid)
+                                         on_credit=body.payment == "credit", paid=body.paid, payment=body.payment)
     except SheetError as e:
         raise HTTPException(sheet_status(e), str(e)) from e
     if out.intent != "bill" or not out.document:
