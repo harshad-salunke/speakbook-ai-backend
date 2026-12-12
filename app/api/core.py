@@ -241,8 +241,7 @@ async def home_data(user: CurrentUser = Depends(get_current_user), biz: Business
         "briefing": await home.briefing(c),
         "trade": await home.trade_widgets(c),
         "recent": [store.entry_json(e, c.reg_models.get(e.register_id), c.person_by_id(e.person_id)) for e in recent],
-        "quick_questions": [{"label": title_in(q["label"], c.lang), "query": q["query"]}
-                            for q in (biz.profile_json or {}).get("quick_questions", [])],
+        "quick_questions": home.quick_questions(c),
         "examples": ((biz.profile_json or {}).get("examples") or {}).get(c.lang)
         or ((biz.profile_json or {}).get("examples") or {}).get("hi") or [],
         "ai": settings.ai_enabled,

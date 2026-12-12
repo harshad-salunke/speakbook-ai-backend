@@ -728,6 +728,8 @@ async def settle_bill(c: C, pending: dict, on_credit: bool) -> Out:
     goods out of stock, all in one batch so Undo removes the whole bill."""
     lines, total = pending["items"], float(pending["total"])
     paid_now = float(pending.get("paid_now") or 0)
+    # How a paid bill was paid (the New bill screen's Cash / UPI): Accounts splits money in by it.
+    method = "upi" if pending.get("payment") == "upi" else "cash"
     pname = pending.get("person")
     if not pname and not pending.get("walk_in"):
         found = store.match_people(c.ctx.chat_title or "", c.people)
@@ -746,7 +748,7 @@ async def settle_bill(c: C, pending: dict, on_credit: bool) -> Out:
                           "values": {"flow": "in", "note": "bill"}})
     elif sales:
         batch.append({"register_id": sales.id, "person": None, "amount": total, "delta": 0,
-                      "values": {"note": f"bill {pname or ''}".strip()}})
+                      "values": {"note": f"bill {pname or ''}".strip(), "payment": method}})
     stock = await inventory.items(c)
     for line in lines:  # sold goods leave the stock register they are kept in
         m = inventory.match(stock, line["name"])
@@ -755,13 +757,27 @@ async def settle_bill(c: C, pending: dict, on_credit: bool) -> Out:
                           "values": {"item": m["name"], "qty": -float(line["qty"]), "unit": m["unit"] or line.get("unit", ""),
                                      "sale": True}})
     booked = None
+    saved_ids: list[str] = []
     if batch:
         saved = await save_entries(c, batch)
+        saved_ids = [e["id"] for e in saved.entries]
         if saved.entries:
             first = await c.db.get(Entry, saved.entries[0]["id"])
             booked = (first.values_json or {}).get("batch") if first else None
     out = await make_bill(c, pname, False, lines, paid_now if on_credit else total,
-                          {"settled": True, "booked_batch": booked, "payment": "credit" if on_credit else "cash"})
+                          {"settled": True, "booked_batch": booked, "payment": "credit" if on_credit else method})
+    number = str((out.document or {}).get("number") or "")
+    if number and saved_ids:
+        # The notebook rows this bill wrote (sale / udhaar / stock out) carry its number, so each row
+        # in Sales, the khata and Stock can be traced back to the bill.
+        for e in (await c.db.execute(select(Entry).where(Entry.business_id == c.biz.id,
+                                                          Entry.id.in_(saved_ids)))).scalars():
+            v = dict(e.values_json or {})
+            v["bill_no"] = number
+            if str(v.get("note") or "").startswith("bill"):
+                v["note"] = f"bill {number} {pname or ''}".strip()
+            e.values_json = v
+        await c.db.flush()
     from app.services import finale_voice
     note = await finale_voice.negative_stock_note(c, [b for b in batch if (b.get("values") or {}).get("sale")])
     if note and out.card is not None:
@@ -772,7 +788,7 @@ async def settle_bill(c: C, pending: dict, on_credit: bool) -> Out:
 
 
 async def create_invoice(c: C, person_name: str | None, items: list[dict], on_credit: bool,
-                         paid: float = 0.0) -> Out:
+                         paid: float = 0.0, payment: str = "cash") -> Out:
     """The app's invoice screen (spoken or typed cart): price, book and print in one step."""
     clean = []
     for it in items:
@@ -797,7 +813,8 @@ async def create_invoice(c: C, person_name: str | None, items: list[dict], on_cr
     if person:
         person = (await store.get_or_create_person(c.db, c.biz, person, c.people)).name  # adds to c.people
     return await settle_bill(c, {"items": lines, "total": res.lines[-1]["gross"], "person": person,
-                                 "walk_in": not person, "paid_now": min(paid, res.lines[-1]["gross"])}, on_credit)
+                                 "walk_in": not person, "paid_now": min(paid, res.lines[-1]["gross"]),
+                                 "payment": payment}, on_credit)
 
 
 async def statement(c: C, person_name: str | None, is_context: bool, period: str, month: int | None) -> Out:

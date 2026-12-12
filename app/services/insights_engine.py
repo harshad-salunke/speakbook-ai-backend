@@ -389,9 +389,15 @@ async def rephrase(text: str, lang: str) -> str:
     return out
 
 
+HOME_EXCLUDED = {"scheme"}
+
+
 async def build(c: C, rephrase_ai: bool = True) -> list[Insight]:
     langs = list(dict.fromkeys([*c.langs[:3], "hi", "mr", "en"]))
-    rule_keys = profiles.of(c.biz).get("insight_rules") or ["collect", "low_stock", "supplier_due", "scheme"]
+    # Home's business insights are about how the business is doing; government schemes have their own
+    # screen (☰ › Sarkari Yojana) and notifications, so the "scheme" rule is not used here.
+    rule_keys = [k for k in profiles.of(c.biz).get("insight_rules") or ["collect", "low_stock", "supplier_due"]
+                 if k not in HOME_EXCLUDED]
     cards: list[dict] = []
     done = set()
     for key in rule_keys:
@@ -455,7 +461,8 @@ async def current(c: C, force: bool = False) -> list[dict]:
         any(r.valid_until and _aware(r.valid_until) < now_ist() for r in rows)
     if stale and (newest_entry or force or not rows):
         rows = await build(c)
-    out = [insight_json(c, r) for r in sorted(rows, key=lambda r: -r.priority)]
+    # Cards stored before schemes left Home are skipped too.
+    out = [insight_json(c, r) for r in sorted(rows, key=lambda r: -r.priority) if r.type not in HOME_EXCLUDED]
     return out or getting_started(c)
 
 

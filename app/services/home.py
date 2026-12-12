@@ -18,6 +18,51 @@ def business_json(biz: Business) -> dict:
             "profile": biz.profile_json}
 
 
+# What a quick question needs the business to keep before it can be answered ("Who owes?" needs a
+# khata, "Low stock" a stock register). A question not listed here needs nothing (e.g. today's account).
+def _has_stock(c: C) -> bool:
+    return any(r.kind == "quantity" and not r.spec.get("daily") for r in c.regs)
+
+
+def _has_income(c: C) -> bool:
+    return any(r.kind == "money" and r.key != "expenses" for r in c.regs)
+
+
+QUESTION_NEEDS = {
+    "kiska baaki hai": lambda c: bool(c.kinds("ledger")),
+    "kisko dena hai": lambda c: bool(c.kinds("ledger")),
+    "kya khatam hone wala hai": _has_stock,
+    "kitna maal bacha hai": _has_stock,
+    "aaj ki bikri kitni": _has_income,
+    "aaj ki kamai kitni": _has_income,
+    "aaj ka kharcha kitna": lambda c: c.reg("expenses") is not None,
+    "is mahine kharcha kitna": lambda c: c.reg("expenses") is not None,
+    "aaj kitna doodh aaya": lambda c: bool(c.kinds("collection")),
+    "is mahine kitna doodh": lambda c: bool(c.kinds("collection")) or c.reg("milk") is not None,
+    "is hafte kitne mazdoor aaye": lambda c: bool(c.kinds("attendance")),
+    "bai kitne din nahi aayi": lambda c: bool(c.kinds("attendance")),
+    "aaj ki delivery kaun si hai": lambda c: bool(c.kinds("order")),
+    "kitne order baaki hai": lambda c: bool(c.kinds("order")),
+}
+
+
+def quick_questions(c: C) -> list[dict]:
+    """Home's "Ask quickly" chips for this business: the questions of its business category as the
+    catalog has them today (a business keeps up with its type, like with_current_vocab), else the ones
+    stored at onboarding (custom / AI-built types), and only those its notebooks can answer."""
+    from app.services.personas import PERSONAS
+
+    stored = (c.biz.profile_json or {}).get("quick_questions") or []
+    template = (PERSONAS.get(c.biz.persona or "") or {}).get("quick_questions")
+    out = []
+    for q in template or stored:
+        need = QUESTION_NEEDS.get(str(q.get("query") or "").strip().lower())
+        if need is not None and not need(c):
+            continue
+        out.append({"label": title_in(q["label"], c.lang), "query": q["query"]})
+    return out
+
+
 async def register_cards(c: C) -> list[dict]:
     all_rows = await store.entries(c.db, c.biz.id)
     month_start, _ = calc.period_range("month")
