@@ -171,6 +171,8 @@ def config_json(cfg: BusinessConfig, lang: str | None = None) -> dict:
         "home": home_order(profiles.of_persona_home(cfg.persona)),
         # Speaky (D41): retail_counter (today's counter) or interpreter (relay both ways)
         "speaky": {"mode": cfg.speaky_mode},
+        # What the owner could say in the "New notebook" box: this trade's examples, in their language.
+        "notebook_examples": [text_in(e, lang)[0] for e in catalog.notebook_examples(cfg.persona)],
     }
 
 
@@ -196,6 +198,8 @@ def source_strings() -> list[str]:
         found.extend((f.get("words") or {}).values())
     found.extend(PERSON_ROLES.values())
     found.extend(m["title"] for m in catalog.MODULES.values())
+    for examples in catalog.NOTEBOOK_EXAMPLES.values():
+        found.extend(examples)
     for lens in catalog.INSIGHT_LENSES.values():
         found.extend((lens.get("labels") or {}).values())
     from app.services.personas import MEASURE_FIELDS

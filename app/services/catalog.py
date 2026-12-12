@@ -199,6 +199,96 @@ BUSINESS_TYPES: dict[str, dict] = {
     "custom": {"essential": ["customers", "credit", "sales", "expenses"], "optional": ["inventory", "staff", "appointments"]},
 }
 
+# ── New-notebook examples: what the owner could say, in the trade's own words ─────────────
+# Shown in the "New notebook" box (GET /v1/config `notebook_examples`, in the owner's language). Phrased
+# so the no-AI rule understands them too ("new notebook X with columns a, b"). Notebooks the type
+# already gets from its modules are not repeated here. A type with no entry uses "custom".
+def _nb(en: str, hi: str, mr: str) -> dict:
+    return t(en, hi, mr)
+
+
+NOTEBOOK_EXAMPLES: dict[str, list[dict]] = {
+    "kirana": [
+        _nb("New notebook Home delivery with columns customer, address, items, amount",
+            "नई नोटबुक होम डिलीवरी जिसमें ग्राहक, पता, सामान, रकम",
+            "नवीन वही होम डिलिव्हरी ज्यात ग्राहक, पत्ता, सामान, रक्कम"),
+        _nb("New notebook Empty bottles with columns customer, bottles given, bottles returned",
+            "नई नोटबुक खाली बोतल जिसमें ग्राहक, दी गई बोतल, वापस आई बोतल",
+            "नवीन वही रिकाम्या बाटल्या ज्यात ग्राहक, दिलेल्या बाटल्या, परत आलेल्या बाटल्या"),
+    ],
+    "medical": [
+        _nb("New notebook Prescriptions with columns patient, doctor, medicine, date",
+            "नई नोटबुक पर्ची जिसमें मरीज़, डॉक्टर, दवा, तारीख",
+            "नवीन वही प्रिस्क्रिप्शन ज्यात रुग्ण, डॉक्टर, औषध, तारीख"),
+        _nb("New notebook Medicine returns with columns medicine, batch, quantity, supplier",
+            "नई नोटबुक दवा वापसी जिसमें दवा, बैच, मात्रा, सप्लायर",
+            "नवीन वही औषध परतावा ज्यात औषध, बॅच, प्रमाण, सप्लायर"),
+    ],
+    "salon": [
+        _nb("New notebook Memberships with columns customer, plan, start date, amount",
+            "नई नोटबुक मेंबरशिप जिसमें ग्राहक, प्लान, शुरू की तारीख, रकम",
+            "नवीन वही सभासदत्व ज्यात ग्राहक, प्लॅन, सुरुवात तारीख, रक्कम"),
+        _nb("New notebook Product use with columns product, quantity, date",
+            "नई नोटबुक प्रोडक्ट खपत जिसमें प्रोडक्ट, मात्रा, तारीख",
+            "नवीन वही उत्पादन वापर ज्यात उत्पादन, प्रमाण, तारीख"),
+    ],
+    "tailor": [
+        _nb("New notebook Alterations with columns customer, item, change, due date, charge",
+            "नई नोटबुक अल्टरेशन जिसमें ग्राहक, कपड़ा, बदलाव, देने की तारीख, चार्ज",
+            "नवीन वही अल्टरेशन ज्यात ग्राहक, कपडा, बदल, देण्याची तारीख, शुल्क"),
+        _nb("New notebook Cloth stock with columns cloth, colour, metres, rate",
+            "नई नोटबुक कपड़ा स्टॉक जिसमें कपड़ा, रंग, मीटर, रेट",
+            "नवीन वही कापड साठा ज्यात कापड, रंग, मीटर, दर"),
+    ],
+    "contractor": [
+        _nb("New notebook Machinery rent with columns machine, site, days, rent",
+            "नई नोटबुक मशीन किराया जिसमें मशीन, साइट, दिन, किराया",
+            "नवीन वही यंत्र भाडे ज्यात यंत्र, साइट, दिवस, भाडे"),
+        _nb("New notebook Site visits with columns site, date, work done, notes",
+            "नई नोटबुक साइट विज़िट जिसमें साइट, तारीख, हुआ काम, नोट",
+            "नवीन वही साइट भेट ज्यात साइट, तारीख, झालेले काम, टीप"),
+    ],
+    "dairy": [
+        _nb("New notebook Cattle feed with columns farmer, bags, rate, date",
+            "नई नोटबुक पशु आहार जिसमें किसान, बोरी, रेट, तारीख",
+            "नवीन वही पशुखाद्य ज्यात शेतकरी, पोती, दर, तारीख"),
+        _nb("New notebook Milk sold with columns date, litres, fat, amount",
+            "नई नोटबुक दूध बिक्री जिसमें तारीख, लीटर, फैट, रकम",
+            "नवीन वही दूध विक्री ज्यात तारीख, लिटर, फॅट, रक्कम"),
+    ],
+    "tuition": [
+        _nb("New notebook Test marks with columns student, subject, marks, date",
+            "नई नोटबुक टेस्ट नंबर जिसमें छात्र, विषय, नंबर, तारीख",
+            "नवीन वही चाचणी गुण ज्यात विद्यार्थी, विषय, गुण, तारीख"),
+    ],
+    "household": [
+        _nb("New notebook Bills to pay with columns bill, due date, amount",
+            "नई नोटबुक भरने के बिल जिसमें बिल, आखिरी तारीख, रकम",
+            "नवीन वही भरायची बिले ज्यात बिल, शेवटची तारीख, रक्कम"),
+    ],
+    "restaurant": [
+        _nb("New notebook Table bookings with columns customer, phone, date, people",
+            "नई नोटबुक टेबल बुकिंग जिसमें ग्राहक, फ़ोन, तारीख, लोग",
+            "नवीन वही टेबल बुकिंग ज्यात ग्राहक, फोन, तारीख, लोक"),
+        _nb("New notebook Wastage with columns item, quantity, reason",
+            "नई नोटबुक बर्बादी जिसमें सामान, मात्रा, कारण",
+            "नवीन वही वाया गेलेले ज्यात सामान, प्रमाण, कारण"),
+    ],
+    "custom": [
+        _nb("New notebook Repairs with columns customer, item, date, charge",
+            "नई नोटबुक रिपेयर जिसमें ग्राहक, सामान, तारीख, चार्ज",
+            "नवीन वही दुरुस्ती ज्यात ग्राहक, वस्तू, तारीख, शुल्क"),
+        _nb("New notebook Deliveries with columns customer, address, date, amount",
+            "नई नोटबुक डिलीवरी जिसमें ग्राहक, पता, तारीख, रकम",
+            "नवीन वही डिलिव्हरी ज्यात ग्राहक, पत्ता, तारीख, रक्कम"),
+    ],
+}
+
+
+def notebook_examples(persona: str) -> list[dict]:
+    return NOTEBOOK_EXAMPLES.get(persona) or NOTEBOOK_EXAMPLES["custom"]
+
+
 # ── Insight lenses: what each business type should see first, in its own words ────────────
 # The analytics engine computes every KPI the data supports; a lens only picks the order
 # (`headline` first: Home shows the first four), renames KPIs into the trade's vocabulary

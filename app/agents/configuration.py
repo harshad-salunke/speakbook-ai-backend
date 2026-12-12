@@ -5,6 +5,7 @@ Nothing it suggests is applied on its own. Suggestions are saved as pending Conf
 validated when proposed (dry run) and validated again when the owner approves them.
 """
 
+import hashlib
 import json
 import logging
 import re
@@ -26,8 +27,10 @@ _ADD_COLUMN = re.compile(
     r"(?:add|jodo|jod do|daalo|जोड़ो|जोडा)\s+(?:a\s+)?(?:column|field|कॉलम)\s+['\"]?(?P<col>[\w\s]+?)['\"]?\s+"
     r"(?:to|in|mein|में|मध्ये)\s+(?:the\s+)?['\"]?(?P<sheet>[\w\s]+?)['\"]?(?:\s+sheet)?\s*$", re.IGNORECASE)
 _NEW_SHEET = re.compile(
-    r"(?:new|naya|nayi|नया|नवीन|create|make|banao)\s+(?:sheet|register|शीट)\s*(?:banao|बनाओ|for|:)?\s*['\"]?"
-    r"(?P<name>[\w\s]+?)['\"]?(?:\s+(?:with(?:\s+columns?)?|columns?|jisme|जिसमें)\s*:?\s*(?P<cols>.+))?$", re.IGNORECASE)
+    r"(?:new|naya|nayi|nai|नया|नई|नयी|नवीन|नवी|create|make|banao)\s+(?:sheet|register|notebook|शीट|रजिस्टर|नोटबुक|वही)"
+    r"\s*(?:banao|बनाओ|for|:)?\s*['\"]?"
+    r"(?P<name>[^,:'\"]+?)['\"]?(?:\s+(?:with(?:\s+columns?)?|columns?|jisme|जिसमें|जिसमे|ज्यात|ज्यामध्ये)\s*:?\s*(?P<cols>.+))?$",
+    re.IGNORECASE)
 
 
 _REMOVE_WORDS = r"(?:remove|delete|drop|hatao|hata\s+do|nikalo|हटाओ|हटा\s+दो|काढा)"
@@ -48,8 +51,15 @@ _RETYPE_COLUMN = re.compile(
 CHANGE_KINDS = ("enable_module", "add_sheet", "add_column", "remove_column", "update_column", "delete_sheet")
 
 
-def slug(s: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "_", s.strip().lower()).strip("_")[:40] or "field"
+def slug(s: str, prefix: str = "c") -> str:
+    """A key from a name. Names in Devanagari / any non-Latin script have no a-z letters: they get a stable
+    key from the name itself (so 'ग्राहक' and 'तारीख' never both become 'field')."""
+    key = re.sub(r"[^a-z0-9]+", "_", s.strip().lower()).strip("_")[:40]
+    if key and key[0].isalpha():
+        return key
+    if not s.strip():
+        return "field"
+    return f"{prefix}_{hashlib.sha1(s.strip().lower().encode()).hexdigest()[:8]}"
 
 
 def guess_type(name: str) -> str:
@@ -175,7 +185,7 @@ class ConfigurationAgent(Agent):
         if m and m.group("cols"):
             name = m.group("name").strip()
             cols = [c.strip() for c in re.split(r",|\band\b|\baur\b|और|आणि", m.group("cols")) if c.strip()]
-            spec = {"key": slug(name), "title": {ctx.lang: name, "en": name}, "module": "custom",
+            spec = {"key": slug(name, "nb"), "title": {ctx.lang: name, "en": name}, "module": "custom",
                     "columns": [{"key": slug(c), "title": {ctx.lang: c, "en": c}, "type": guess_type(c),
                                  "required": i == 0} for i, c in enumerate(cols)]}
             return [change_json(await self._propose_sheet(ctx, spec, keys, f"New sheet '{name}'"), ctx.lang)]

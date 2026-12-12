@@ -114,10 +114,12 @@ class DataManagementAgent(Agent):
 
     # ── which notebook a document belongs in ──────────────────────────────────────────────
     async def route(self, ctx: AgentContext, req: AgentRequest) -> AgentResult:
-        """A photo or PDF -> the notebook it most likely belongs in, plus every notebook that takes rows
-        (best first), so the owner confirms the pick or chooses another. Reads nothing into a sheet."""
+        """A photo or PDF -> the notebook it most likely belongs in, plus every notebook (best first), so
+        the owner confirms the pick or chooses another. Reads nothing into a sheet."""
         intent = "data.route"
-        targets = [s for s in await sheet_svc.sheets(ctx.db, ctx.biz) if s.source in ("table", "people")]
+        # Every notebook: table and people notebooks take rows; a register takes old pages as entries
+        # (the app hands those to the register-page import).
+        targets = list(await sheet_svc.sheets(ctx.db, ctx.biz))
         if not targets:
             return AgentResult(self.name, intent, ok=False, error="No notebook takes rows yet")
         image = req.payload.get("image")
