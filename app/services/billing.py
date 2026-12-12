@@ -10,6 +10,7 @@ becomes 1 and is flagged for a check, a price is looked up in the stock).
 """
 
 import logging
+import re
 
 from app.core.config import get_settings
 from app.services import calc, gemini, inventory, profiles, rules, tools
@@ -46,9 +47,15 @@ async def _ai_items(c: C, text: str, stock: list[dict]) -> tuple[str | None, lis
     return (str(customer).strip() if isinstance(customer, str) and customer.strip() else None), out
 
 
+_NOTHING_RX = re.compile(r"(?<![a-z])(?:kuch\s+(?:bhi\s+)?nahi|kuchh\s+(?:bhi\s+)?nahi|nothing|no items?|kahi\s+nahi)(?![a-z])"
+                         r"|कुछ\s+(?:भी\s+)?नहीं|काही\s+नाही|काहीच\s+नाही")
+
+
 def _rules_items(c: C, text: str) -> tuple[str | None, list[dict]]:
     """Without AI: take the customer out first ("Suresh ko …", a known name), then read the
     rest as bill items, so the name never becomes part of an item."""
+    if _NOTHING_RX.search(text.lower()):  # "kuch bhi nahi": no items, never an item called "kuch nahi"
+        return None, []
     known = [p.name for p in c.people] + [a for p in c.people for a in (p.aliases or [])]
     toks = [t for t in rules.tokenize(text) if t.text not in rules.BILL_WORDS and t.text not in rules.BILL_FILLER]
     hit = rules.find_person(toks, rules.Vocab(c.regs), known)

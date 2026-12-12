@@ -88,6 +88,17 @@ BILL_FILLER = {"banao", "bana", "banado", "bana do", "bhejo", "bhej", "bhejdo", 
                "बनाओ", "बना", "भेजो", "भेज", "बनवा", "पाठवा", "करो", "है", "का", "की", "के"}
 DAY_SUMMARY_WORDS = {"hisaab", "hisab", "हिसाब", "हिशोब", "summary", "total", "kul", "कुल", "एकूण"}
 LOW_STOCK_WORDS = {"khatam", "khtm", "kam", "low", "खत्म", "कम", "संपत"}
+# "kya khatam ho raha hai": a low-stock question even without the word stock or an item name.
+RUNNING_OUT = ["khatam ho raha", "khatam hone", "khatam ho gaya", "khatam hua", "khtm ho", "running out", "low stock",
+               "out of stock", "खत्म हो रहा", "खत्म होने", "खत्म हो गया", "संपत आले", "संपत आहे", "संपले"]
+# "sabse zyada kaun sa item bikta hai": best sellers, not low stock (finale audit BUG-11).
+BEST_SELLER = ["sabse zyada bik", "sabse jyada bik", "sabse zyada bika", "sabse jyada bika", "zyada bikta", "jyada bikta",
+               "zyada bikne", "jyada bikne", "best sell", "top sell", "most sold", "sells the most", "sell the most",
+               "fast moving", "सबसे ज़्यादा बिक", "सबसे ज्यादा बिक", "ज़्यादा बिकता", "ज्यादा बिकता", "सर्वात जास्त विक",
+               "जास्त विकल", "जास्त खपत"]
+# "sabse zyada kaun sa item bikta hai": words may sit between "most" and "sells".
+BEST_SELLER_RX = re.compile(r"(?:sabse|sab se|सबसे|सर्वात)\s+(?:zyada|jyada|jada|ज़्यादा|ज्यादा|जास्त).{0,30}?"
+                            r"(?:bik|बिक|विक|खप|sell)")
 DELIVERY_WORDS = {"delivery", "डिलीवरी", "डिलिव्हरी", "deliveries"}
 SALARY_WORDS = {"salary", "pagar", "tankhwah", "vetan", "वेतन", "पगार", "तनख्वाह", "salary"}
 
@@ -259,7 +270,24 @@ def find_person(toks: list[Tok], vocab: Vocab, known: list[str], allow_unknown: 
         if w in CONTEXT_PRONOUNS:
             nxt = words[i + 1] if i + 1 < len(words) else ""
             return PersonHit(None, True, nxt if nxt in CASE_MARKERS else "", i)
-    # Known people first (also catches multi-word names "Ramesh Patil").
+    # Known people first. A multi-word name said in full ("Ramesh Patil", "Kamla Bai") is matched
+    # as one span, before single words: otherwise "Patil ko" or "Bai ka" became a new person.
+    for n in (3, 2):
+        span_best: tuple[float, int, int] | None = None
+        for i in range(len(toks) - n + 1):
+            span = toks[i:i + n]
+            if any(t.is_num or t.text in (",", ":", "।") for t in span) or is_place(i + n - 1):
+                continue
+            said = " ".join(_strip_dev_suffix(t.text)[0] if j == n - 1 else t.text for j, t in enumerate(span))
+            for ki, k in enumerate(known):
+                if len(k.split()) != n:
+                    continue
+                s = name_score(said, k)
+                if s >= 0.9 and (span_best is None or s > span_best[0]):
+                    span_best = (s, i + n - 1, ki)
+        if span_best:
+            _, i, ki = span_best
+            return PersonHit(known[ki], False, _marker_after(toks, i), i)
     best: tuple[float, int, int] | None = None
     for i, t in enumerate(toks):
         if t.is_num or is_place(i):
@@ -578,6 +606,36 @@ def said_yesterday(text: str) -> bool:
     return bool(re.search(r"(?<!\w)(kal|कल)(?!\w)", low) and re.search(r"(?<!\w)(tha|the|thi|था|थे|थी)(?!\w)", low))
 
 
+_NEGATIVE_RX = re.compile(r"(?:^|[\s,:(])[-−–]\s*\d|(?<![a-z])minus\s+\d|माइनस\s*\d|उणे\s*\d")
+
+
+def negative_amount(text: str) -> bool:
+    """'Ramesh -500 udhaar', 'minus 200': a negative amount, which is never what a ledger
+    entry means (the direction is udhaar / mila, not the sign). Not '10-12' or a date."""
+    return bool(_NEGATIVE_RX.search((text or "").lower()))
+
+
+def future_day(text: str) -> str:
+    """ISO date for 'kal' / 'parso' / 'tomorrow' / 'उद्या' meant as the future ("kal dena hai",
+    "kal kitni delivery hai"). Hindi 'kal' with a past-tense marker is yesterday: empty then."""
+    from datetime import timedelta
+
+    from app.core.clock import now_ist
+
+    if said_yesterday(text):
+        return ""
+    low = _norm(text)
+    today = now_ist().date()
+
+    def said(words: list[str]) -> bool:  # whole words only: "कल" is not "निकला"
+        return any(re.search(rf"(?<![\wऀ-ॿ]){re.escape(w)}(?![\wऀ-ॿ])", low) for w in words)
+    if said(["day after tomorrow", "parso", "parson", "परसों", "परवा"]):
+        return (today + timedelta(days=2)).isoformat()
+    if said(["tomorrow", "kal", "कल", "udya", "udyaa", "उद्या"]):
+        return (today + timedelta(days=1)).isoformat()
+    return ""
+
+
 def ambiguous_credit(text: str) -> bool:
     """'Ramesh ne 500 rupaye udhaar diye': a giver, a credit word and a giving verb, no repay word.
     Lent to us, or took on credit? The direction cannot be told: ask (both paths use this)."""
@@ -774,6 +832,8 @@ def _question(norm, toks, regs, vocab, known, period, month) -> Intent:
         return Intent("payable_list", period=period)
     if who and (words & OWE_WORDS or "pending" in norm):
         return Intent("pending_list", period=period)
+    if has_phrase(norm, BEST_SELLER) or BEST_SELLER_RX.search(norm):
+        return Intent("best_sellers", period=period or "month")
     if words & DELIVERY_WORDS:
         return Intent("deliveries", period=period or "today")
     if reg and reg.kind == "order" and words & OWE_WORDS:
@@ -798,6 +858,11 @@ def _question(norm, toks, regs, vocab, known, period, month) -> Intent:
         if reg.spec.get("daily") and period:
             return Intent("totals", register=reg, period=period, month=month)
         return Intent("stock", register=reg, person=item, period=period)
+
+    if has_phrase(norm, RUNNING_OUT) and not reg:
+        stock_reg = next((r for r in regs if r.kind == "quantity" and not r.spec.get("daily")), None)
+        if stock_reg:
+            return Intent("stock", register=stock_reg)
 
     if reg and reg.kind == "collection" and not (hit.name or hit.is_context):
         return Intent("totals", register=reg, period=period or "today", month=month)
@@ -880,6 +945,34 @@ def _bill_item(seg: list[Tok], vocab: Vocab) -> tuple[dict | None, float]:
         elif price is None:
             price = t.num
     return {"name": name, "qty": qty, "unit": unit, "price": price}, 0.0
+
+
+# "2 tel bhi jodo" while a bill waits for "udhaar ya paise mile?": more items for that bill.
+BILL_ADD_WORDS = {"bhi", "jodo", "jod", "jodna", "jodiye", "add", "plus", "dalo", "daalo", "daal", "aur", "also",
+                  "भी", "जोड़ो", "जोडो", "जोड़", "जोड", "डालो", "और", "पण", "आणखी", "जोडा", "टाका", "taka"}
+
+
+def bill_additions(text: str, regs: list[RegSpec]) -> list[dict]:
+    """Items said as an addition to an open bill ("2 tel bhi jodo", "aur 1 kilo cheeni").
+    Empty unless the sentence has an add word and a quantity, and no money/register word."""
+    toks = tokenize(text)
+    words = {t.text for t in toks if not t.is_num}
+    if not words & BILL_ADD_WORDS or not any(t.is_num for t in toks):
+        return []
+    if words & (OWE_WORDS | PAID_WORDS | PAY_WORDS):
+        return []
+    vocab = Vocab(regs)
+    items, seg = [], []
+    for t in toks + [Tok(",")]:
+        if t.text in (",", "।") or (t.text in CONJ and seg):
+            if seg:
+                item, _ = _bill_item(seg, vocab)
+                if item:
+                    items.append(item)
+            seg = []
+        elif t.text not in BILL_ADD_WORDS:
+            seg.append(t)
+    return items
 
 
 def _profile_update(text: str, norm: str) -> Intent:

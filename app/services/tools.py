@@ -5,7 +5,7 @@ add_entries · get_balance · get_totals · make_bill · make_report_pdf · ask_
 """
 
 import re
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from urllib.parse import quote
 
 from sqlalchemy import delete, select
@@ -200,9 +200,24 @@ def readback_line(c: C, item: dict) -> dict:
     return {"label": label, "value": value, "tone": tone}
 
 
+STT_UNSURE = 0.5  # below this the phone's recogniser itself doubts what it heard
+
+
+def stt_unsure(c: C) -> bool:
+    """The speech recogniser's own confidence for this turn was low. 0 (or none) means the phone
+    did not compute one: many recognisers report 0.0 for 'unknown', so it is not 'unsure'."""
+    try:
+        v = float(c.extra.get("stt_confidence") or 0)
+    except (TypeError, ValueError):
+        return False
+    return 0 < v < STT_UNSURE
+
+
 def needs_confirm(items: list[dict], c: C) -> bool:
     """Save straight away (with Undo). Ask only when we are genuinely unsure: a number the owner
-    never said, or a low-confidence parse."""
+    never said, a low-confidence parse, or money the phone itself may have mis-heard."""
+    if stt_unsure(c) and any(float(it.get("amount") or 0) or (it.get("values") or {}).get("qty") for it in items):
+        return True
     return any(float(it.get("confidence") if it.get("confidence") is not None else 1.0) < 0.6 for it in items)
 
 
@@ -221,7 +236,10 @@ async def propose_entries(c: C, items: list[dict], spoken_check: bool = False) -
               followup={"question": q, "options": [word(ACTION_LABELS["confirm"], c.lang),
                                                    word(ACTION_LABELS["cancel"], c.lang)], "slot": "confirm"},
               actions=[action(c, "confirm"), action(c, "cancel")], reopen_mic=6)
-    if spoken_check:
+    if stt_unsure(c):  # maybe mis-heard: say what will be saved, then ask ("Ramesh · उधार +₹250. सही है?")
+        heard = "; ".join(f"{l['label']} {l['value']}".strip() for l in lines[:3])
+        out.speak_text = f"{heard}. {q}" if heard else q
+    elif spoken_check:
         out.speak_text = q
     return out
 
@@ -535,17 +553,41 @@ async def stock(c: C, reg: RegSpec, item: str | None) -> Out:
     return Out("stock", speak_text=text, card={"title": c.title(reg), "lines": lines})
 
 
-async def deliveries(c: C, today_only: bool = True) -> Out:
+async def best_sellers(c: C) -> Out:
+    """'Sabse zyada kya bikta hai': items by quantity sold in the last 30 days, from the stock ledger."""
+    from app.services import inventory
+
+    sold = sorted((i for i in await inventory.items(c) if i["sold_30d"] > 0), key=lambda i: -i["sold_30d"])[:5]
+    if not sold:
+        text = say("best_sellers_none", c.lang)
+        return Out("best_sellers", speak_text=text, card={"title": text})
+    lines = [{"label": i["name"], "value": f"{fmt_num(i['sold_30d'])} {i['unit']}".strip()} for i in sold]
+    text = say("best_sellers", c.lang, list=", ".join(f"{l['label']} ({l['value']})" for l in lines[:3]))
+    return Out("best_sellers", speak_text=text, card={"title": text, "lines": lines})
+
+
+async def deliveries(c: C, today_only: bool = True, on: str = "") -> Out:
+    """Orders due on a day (today, or `on`: an ISO date such as tomorrow), or all pending."""
     regs = c.kinds("order")
     if not regs:
         return Out("deliveries", speak_text=say("not_understood", c.lang))
     rows = await store.entries(c.db, c.biz.id, [r.id for r in regs])
-    day = str(calc.now_ist().day)
+    today = calc.now_ist().date()
+    target = date.fromisoformat(on) if on else today
+    # Due is saved as an ISO date; older entries kept only the day of the month ("18").
+    wanted = {target.isoformat(), str(target.day)}
     pending = [e for e in rows if (e.values_json or {}).get("status", "pending") == "pending"]
-    due = [e for e in pending if str((e.values_json or {}).get("due", "")) == day] if today_only else pending
+    due = [e for e in pending if str((e.values_json or {}).get("due", "")) in wanted] if today_only else pending
     names = [f"{(c.person_by_id(e.person_id) or Person(name='?')).name} {(e.values_json or {}).get('item', '')}" for e in due]
-    key = "deliveries_today" if today_only else "pending_orders"
-    text = say(key, c.lang, count=len(due), list=", ".join(names[:6]))
+    if not today_only:
+        key = "pending_orders"
+    elif target == today:
+        key = "deliveries_today"
+    elif target == today + timedelta(days=1):
+        key = "deliveries_tomorrow"
+    else:
+        key = "deliveries_on"
+    text = say(key, c.lang, count=len(due), list=", ".join(names[:6]), day=target.strftime("%d-%m"))
     return Out(key, speak_text=text, card={"title": text, "lines": [{"label": n, "value": ""} for n in names]})
 
 

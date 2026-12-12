@@ -60,6 +60,8 @@ SAY = {
               "mr": "{name} चे {period} {summary}, एकूण {amount}. याचेच बिल बनवू?",
               "en": "{name}: {summary} {period}, total {amount}. Make the bill for this?"},
     "what": {"hi": "{name} ने क्या-क्या लिया था?", "mr": "{name} ने काय काय घेतले?", "en": "What did {name} take?"},
+    "what_noname": {"hi": "बिल में क्या-क्या लिखूँ? सामान और मात्रा बताइए।", "mr": "बिलात काय काय लिहू? सामान आणि नग सांगा.",
+                    "en": "What should go on the bill? Say the items and quantities."},
     "ready": {"hi": "{name} का {title} तैयार: कुल {amount}{due}", "mr": "{name} चे {title} तयार: एकूण {amount}{due}",
               "en": "{title} for {name} ready: total {amount}{due}"},
     "due_part": {"hi": ", बाकी {due}", "mr": ", बाकी {due}", "en": ", due {due}"},

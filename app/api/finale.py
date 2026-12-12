@@ -501,6 +501,7 @@ async def site_page(site_id: str, user: CurrentUser = Depends(get_current_user),
 # ── documents (bill agent) ────────────────────────────────────────────────────────────────
 class DraftIn(BaseModel):
     kind: str = ""
+    text: str = Field("", max_length=500)  # the spoken request ("Ramesh ke liye 2 biscuit ka bill"), read without AI too
     person: str = Field("", max_length=120)
     person_id: str = ""
     period: str = Field("", max_length=60)
@@ -536,19 +537,25 @@ async def doc_draft(body: DraftIn, user: CurrentUser = Depends(get_current_user)
         await db.commit()
         return {"document": {**docflow.doc_json(c, doc), "total": out.document["total"], "due": out.document["total"]},
                 "missing_prices": []}
+    items, who = list(body.items), body.person
+    if body.text.strip() and not items:
+        from app.services import billing
+        heard = await billing.draft(c, body.text)  # same reader as /v1/invoices/draft (AI, else rules)
+        items = [{"name": l["name"], "qty": l["qty"], "unit": l["unit"], "price": l["price"]} for l in heard["items"]]
+        who = who or heard["customer"] or ""
     person = None
     if body.person_id:
         person = c.person_by_id(body.person_id)
-    elif body.person:
-        found = store.match_people(body.person, c.people)
-        person = found[0] if found else await store.get_or_create_person(db, biz, body.person, c.people)
-    lines, advance, notes = list(body.items), body.advance, []
+    elif who:
+        found = store.match_people(who, c.people)
+        person = found[0] if found else await store.get_or_create_person(db, biz, who, c.people)
+    lines, advance, notes = items, body.advance, []
     if not lines and person:
         act = await docflow.find_activity(c, person, period, kind)
         lines, notes = act["lines"], act["notes"]
         advance = advance or act["advance"]
     if not lines:
-        raise HTTPException(422, docflow._s("what", c.lang, name=person.name if person else ""))
+        raise HTTPException(422, docflow._s("what", c.lang, name=person.name) if person else docflow._s("what_noname", c.lang))
     stock = await inventory.items(c)
     missing = []
     for l in lines:
@@ -563,7 +570,7 @@ async def doc_draft(body: DraftIn, user: CurrentUser = Depends(get_current_user)
     status = "quotation" if kind == "quotation" else "draft"
     doc = await docflow.create(c, kind, person, lines, status, discount=body.discount, advance=advance, paid=body.paid,
                                data={"payment": body.payment, "notes": notes,
-                                     "period_label": docflow.period_label(period, c.lang) if not body.items else ""})
+                                     "period_label": docflow.period_label(period, c.lang) if not items else ""})
     await db.commit()
     return {"document": docflow.doc_json(c, doc), "missing_prices": []}
 

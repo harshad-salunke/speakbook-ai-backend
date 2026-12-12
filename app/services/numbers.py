@@ -279,3 +279,20 @@ def fmt_money(value: float) -> str:
 
 def fmt_qty(value: float) -> str:
     return fmt_num(value)
+
+
+# "1 लोगों से ₹150 लेना है" → "1 व्यक्ति से …": a count of one takes the singular noun.
+_SINGULAR = [(re.compile(r"(?<![\d.,])1 लोगों"), "1 व्यक्ति"), (re.compile(r"(?<![\d.,])1 लोग(?![ोा-ॿ])"), "1 व्यक्ति"),
+             (re.compile(r"(?<![\d.,])1 लोकांकडून"), "1 व्यक्तीकडून"), (re.compile(r"(?<![\d.,])1 लोकांकडे"), "1 व्यक्तीकडे"),
+             (re.compile(r"(?<![\d.,])1 लोकांना"), "1 व्यक्तीला"), (re.compile(r"(?<![\d.,])1 लोकांनी"), "1 व्यक्तीने"),
+             (re.compile(r"(?<![\d.,])1 लोक(?![ा-ॿ])"), "1 व्यक्ती"), (re.compile(r"(?<![\d.,])1 people"), "1 person"),
+             (re.compile(r"(?<![\d.,])1 person owe "), "1 person owes "), (re.compile(r"\bowe 1 people"), "owe 1 person"),
+             (re.compile(r"(?<![\d.,])1 person have "), "1 person has ")]
+
+
+def singular_one(text: str) -> str:
+    if "1" not in text:
+        return text
+    for rx, rep in _SINGULAR:
+        text = rx.sub(rep, text)
+    return text

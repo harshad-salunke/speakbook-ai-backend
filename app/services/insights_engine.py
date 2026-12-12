@@ -18,7 +18,7 @@ from app.models import BusinessSchemeStatus, Entry, Insight, Scheme, SchemeUpdat
 from app.services import calc, finance, gemini, inventory, ledger, profiles, store
 from app.services.calc import IST
 from app.services.messages import base_lang, word
-from app.services.numbers import fmt_money, fmt_num, numbers_in
+from app.services.numbers import fmt_money, fmt_num, numbers_in, singular_one
 from app.services.turnctx import C
 
 log = logging.getLogger("speakbook")
@@ -76,7 +76,7 @@ PRIORITY = {"promised": 93, "collect": 90, "low_stock": 85, "out_stock": 88, "de
 
 
 def _text(kind: str, lang: str, **kw) -> str:
-    return word(TPL[kind], lang).format(**kw)
+    return singular_one(word(TPL[kind], lang).format(**kw))
 
 
 def _texts(kind: str, langs: list[str], **kw) -> dict:

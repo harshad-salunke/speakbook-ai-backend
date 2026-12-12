@@ -17,7 +17,7 @@ import math
 from datetime import date, timedelta
 
 from app.services import analytics
-from app.services.numbers import fmt_money, fmt_num
+from app.services.numbers import fmt_money, fmt_num, singular_one
 from app.services.personas import t, title_in
 
 WEIGHTS = {"cash": 0.30, "collections": 0.25, "stock": 0.20, "growth": 0.15, "habit": 0.10}
@@ -28,7 +28,7 @@ WEEKDAYS = [t("Monday", "सोमवार", "सोमवार"), t("Tuesday"
 
 
 def _tx(text: dict, lang: str, **kw) -> str:
-    return title_in(text, lang).format(**kw)
+    return singular_one(title_in(text, lang).format(**kw))
 
 
 def _clamp(v: float) -> int:

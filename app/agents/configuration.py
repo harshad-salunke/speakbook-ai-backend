@@ -31,6 +31,23 @@ _NEW_SHEET = re.compile(
     r"\s*(?:banao|बनाओ|for|:)?\s*['\"]?"
     r"(?P<name>[^,:'\"]+?)['\"]?(?:\s+(?:with(?:\s+columns?)?|columns?|jisme|जिसमें|जिसमे|ज्यात|ज्यामध्ये)\s*:?\s*(?P<cols>.+))?$",
     re.IGNORECASE)
+# "ek naya sheet banao delivery boy ke naam aur area": the sheet is "delivery boy", the columns follow "ke".
+_NEW_SHEET_OF = re.compile(
+    r"(?:new|naya|nayi|nai|नया|नई|नयी|नवीन|नवी)\s+(?:sheet|register|notebook|शीट|रजिस्टर|नोटबुक|वही)"
+    r"\s*(?:banao|bana do|banaiye|बनाओ|बनाइए|बनवा|बनवा)?\s*[:,]?\s*"
+    r"(?P<name>.+?)\s+(?:ke|ki|ka|के|की|का|चे|ची|चा|साठी)\s+(?P<cols>.+)$",
+    re.IGNORECASE)
+# Hints said back to the owner, in their language (finale audit BUG-10: these were English only).
+_HINT = {
+    "say_like": t("Say it like: 'new sheet Repairs with columns customer, item, date, charge'",
+                  "ऐसे बोलिए: 'नया शीट रिपेयर, जिसमें ग्राहक, सामान, तारीख, चार्ज'",
+                  "असे बोला: 'नवीन शीट दुरुस्ती, ज्यात ग्राहक, वस्तू, तारीख, चार्ज'"),
+    "busy": t("AI is busy; try again or say the columns", "AI अभी व्यस्त है; फिर से बोलिए या कॉलम बताइए",
+              "AI सध्या व्यस्त आहे; पुन्हा बोला किंवा कॉलम सांगा"),
+    "nothing": t("AI returned nothing usable", "समझ नहीं आया; शीट का नाम और कॉलम बताइए",
+                 "समजले नाही; शीटचे नाव आणि कॉलम सांगा"),
+    "what": t("Say what you want to track", "बताइए क्या लिखकर रखना है", "काय नोंदवायचे ते सांगा"),
+}
 
 
 _REMOVE_WORDS = r"(?:remove|delete|drop|hatao|hata\s+do|nikalo|हटाओ|हटा\s+दो|काढा)"
@@ -166,7 +183,7 @@ class ConfigurationAgent(Agent):
         keys = {s.key for s in existing}
         text = (text or "").strip()
         if not text:
-            raise sheet_svc.SheetError("Say what you want to track")
+            raise sheet_svc.SheetError(title_in(_HINT["what"], ctx.lang))
         edit = await self._propose_edit(ctx, text, existing)
         if edit is not None:
             return edit
@@ -182,6 +199,8 @@ class ConfigurationAgent(Agent):
                                   f"Add '{m.group('col').strip()}' to {title_in(sheet.title, ctx.lang)}", force=True)
             return [change_json(ch, ctx.lang)]
         m = _NEW_SHEET.search(text)
+        if not (m and m.group("cols")):
+            m = _NEW_SHEET_OF.search(text) or m
         if m and m.group("cols"):
             name = m.group("name").strip()
             cols = [c.strip() for c in re.split(r",|\band\b|\baur\b|और|आणि", m.group("cols")) if c.strip()]
@@ -302,11 +321,11 @@ class ConfigurationAgent(Agent):
         try:
             out = await gemini.json_call(system, prompt)
         except gemini.AiKeyNotSet:
-            raise sheet_svc.SheetError("Say it like: 'new sheet Repairs with columns customer, item, date, charge'")
+            raise sheet_svc.SheetError(title_in(_HINT["say_like"], ctx.lang))
         except gemini.GeminiError:
-            raise sheet_svc.SheetError("AI is busy; try again or say the columns")
+            raise sheet_svc.SheetError(title_in(_HINT["busy"], ctx.lang))
         if not isinstance(out, dict):
-            raise sheet_svc.SheetError("AI returned nothing usable")
+            raise sheet_svc.SheetError(title_in(_HINT["nothing"], ctx.lang))
         return out
 
     async def _save(self, ctx: AgentContext, kind: str, payload: dict, reason: str, force: bool = False) -> ConfigChange | None:
