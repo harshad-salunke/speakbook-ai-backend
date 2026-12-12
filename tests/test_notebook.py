@@ -157,7 +157,7 @@ async def test_upload_suggests_a_real_notebook_and_lists_the_rest(client, auth, 
     keys = [c["key"] for c in out["candidates"]]
     assert keys[:2] == ["suppliers", "purchases"] and "made_up" not in keys
     s = await sheets_by_key(client, auth)
-    assert "udhaar" not in keys and s["udhaar"]["source"] == "register"  # registers take entries by voice
+    assert "udhaar" in keys and s["udhaar"]["source"] == "register"  # old register pages: the app imports them
     assert "customers" in keys  # people notebook takes rows too
     pdf = await _suggest(client, auth, mime="application/pdf", data=b"%PDF-1.4 test")
     assert seen["mime"] == "application/pdf" and pdf["sheet"]["key"] == "suppliers"
@@ -182,3 +182,29 @@ async def test_upload_without_ai_or_with_a_wrong_file(client, auth):
     await onboard(client, auth, business_type="kirana", business_name="Sai General Store")
     await _suggest(client, auth, status=503)
     await _suggest(client, auth, status=415, mime="text/plain", data=b"hello")
+
+
+@pytest.mark.asyncio
+async def test_new_notebook_in_hindi_without_ai_gets_distinct_columns(client, auth):
+    await onboard(client, auth, business_type="tailor", business_name="Sita Tailors", languages=["hi"])
+    r = await client.post("/v1/config/propose", json={"text": "नई नोटबुक रिपेयर जिसमें ग्राहक, सामान, तारीख, चार्ज"},
+                          headers=auth)
+    assert r.status_code == 200, r.text
+    [sug] = r.json()["suggestions"]
+    r = await client.post(f"/v1/config/changes/{sug['id']}/apply", headers=auth)
+    assert r.status_code == 200, r.text
+    s = await sheets_by_key(client, auth)
+    [new] = [x for x in s.values() if x["title"] == "रिपेयर"]
+    assert [c["title"] for c in new["columns"]] == ["ग्राहक", "सामान", "तारीख", "चार्ज"]
+    assert len({c["key"] for c in new["columns"]}) == 4  # Hindi names no longer all become 'field'
+
+
+@pytest.mark.asyncio
+async def test_config_gives_this_trades_notebook_examples_in_the_owners_language(client, auth):
+    await onboard(client, auth, business_type="tailor", business_name="Sita Tailors", languages=["mr"])
+    ex = (await client.get("/v1/config", headers=auth)).json()["notebook_examples"]
+    assert ex and all("वही" in e for e in ex) and any("अल्टरेशन" in e for e in ex)
+    other = {"Authorization": f"Bearer dev:{uuid.uuid4()}"}
+    await onboard(client, other, business_type="dairy", business_name="Gokul Dairy")
+    ex = (await client.get("/v1/config", headers=other)).json()["notebook_examples"]
+    assert any("Cattle feed" in e for e in ex)  # dairy's own examples (English business)

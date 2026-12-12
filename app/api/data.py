@@ -4,7 +4,7 @@ import io
 import logging
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -346,8 +346,11 @@ async def export_xlsx(user: CurrentUser = Depends(get_current_user), biz: Busine
 
 # ── notebook import ───────────────────────────────────────────────────────────────────────
 @router.post("/import/notebook")
-async def import_notebook(image: UploadFile = File(...), user: CurrentUser = Depends(get_current_user),
+async def import_notebook(image: UploadFile = File(...), register: str = Form(""),
+                          user: CurrentUser = Depends(get_current_user),
                           biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
+    """Old register pages (photo or PDF) -> entries to review. `register`: the register the owner chose
+    (Notebooks tab upload); every row goes there. Without it each row goes where the AI read it belongs."""
     data = await image.read(12 * 1024 * 1024 + 1)  # never buffer more than the limit
     if len(data) > 12 * 1024 * 1024:
         raise HTTPException(413, "Photo too large")
@@ -359,10 +362,11 @@ async def import_notebook(image: UploadFile = File(...), user: CurrentUser = Dep
         raise HTTPException(503, "AI key not set")
     except gemini.GeminiError:
         raise HTTPException(502, "Could not read the photo, try again")
-    default_reg = (next(iter(c.kinds("ledger")), None) or (c.regs[0] if c.regs else None))
+    chosen = c.reg(register) if register else None
+    default_reg = chosen or (next(iter(c.kinds("ledger")), None) or (c.regs[0] if c.regs else None))
     clean = []
     for i, r in enumerate(rows):
-        reg = c.reg(str(r.get("register") or "")) or default_reg
+        reg = chosen or c.reg(str(r.get("register") or "")) or default_reg
         amount = r.get("amount")
         try:
             amount = float(amount) if amount is not None else None
