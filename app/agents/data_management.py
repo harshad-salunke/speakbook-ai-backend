@@ -6,6 +6,7 @@ existing rows (possible duplicate) and, for text input, checked so that every nu
 draft actually appears in the source. Drafts are saved only after the owner confirms them.
 """
 
+import json
 import re
 
 from app.agents.base import Agent, AgentContext, AgentRequest, AgentResult
@@ -34,12 +35,14 @@ class DataManagementAgent(Agent):
     name = "data"
     title = "Data Management Agent"
     description = "Extracts rows from speech, text, documents, invoices and photos; validates, de-duplicates and saves them after confirmation."
-    intents = ("data.extract", "data.save", "data.validate")
+    intents = ("data.extract", "data.save", "data.validate", "data.route")
     keywords = ("invoice", "bill photo", "document", "scan", "import", "बिल फोटो", "इनवॉइस")
     priority = 1
 
     async def handle(self, ctx: AgentContext, req: AgentRequest) -> AgentResult:
         intent = req.intent or "data.extract"
+        if intent == "data.route":
+            return await self.route(ctx, req)
         sheet_id = str(req.payload.get("sheet_id") or "")
         try:
             sheet = await sheet_svc.get_sheet(ctx.db, ctx.biz, sheet_id)
@@ -108,6 +111,42 @@ class DataManagementAgent(Agent):
                else await gemini.json_call(system, prompt))
         rows = out.get("rows") if isinstance(out, dict) else out
         return [r for r in (rows or []) if isinstance(r, dict)]
+
+    # ── which notebook a document belongs in ──────────────────────────────────────────────
+    async def route(self, ctx: AgentContext, req: AgentRequest) -> AgentResult:
+        """A photo or PDF -> the notebook it most likely belongs in, plus every notebook that takes rows
+        (best first), so the owner confirms the pick or chooses another. Reads nothing into a sheet."""
+        intent = "data.route"
+        targets = [s for s in await sheet_svc.sheets(ctx.db, ctx.biz) if s.source in ("table", "people")]
+        if not targets:
+            return AgentResult(self.name, intent, ok=False, error="No notebook takes rows yet")
+        image = req.payload.get("image")
+        if not image:
+            return AgentResult(self.name, intent, ok=False, error="Send a photo or a PDF")
+        system = ("You file a small business's document (bill, register page, list, invoice, PDF) into one of the "
+                  "owner's notebooks. Reply JSON only: {\"sheet\":\"<notebook key or empty>\",\"reason\":\"<one short "
+                  "sentence in the owner's language>\",\"ranked\":[\"<notebook keys, best first>\"]}. Choose only from "
+                  "the keys given; pick the notebook whose columns the document's rows would fill. Empty sheet if none fits.")
+        prompt = json.dumps({"owner_language": ctx.lang, "notebooks": [
+            {"key": s.key, "title": title_in(s.title, "en"),
+             "columns": [title_in(c["title"], "en") for c in s.columns_json or [] if not c.get("readonly")]}
+            for s in targets]}, ensure_ascii=False)
+        try:
+            out = await gemini.vision_json(system, prompt, image[0], image[1])
+        except gemini.AiKeyNotSet:
+            return AgentResult(self.name, intent, ok=False, error="AI key not set")
+        except gemini.GeminiError as e:
+            return AgentResult(self.name, intent, ok=False, error=str(e))
+        out = out if isinstance(out, dict) else {}
+        by_key = {s.key: s for s in targets}
+        pick = by_key.get(str(out.get("sheet") or ""))  # only a real notebook of this business
+        ranked = [k for k in [pick.key if pick else "", *[str(k) for k in out.get("ranked") or []]] if k in by_key]
+        order = list(dict.fromkeys(ranked + [s.key for s in targets]))
+        return AgentResult(self.name, intent, data={
+            "sheet": sheet_svc.sheet_json(pick, ctx.lang) if pick else None,
+            "reason": str(out.get("reason") or "")[:200] if pick else "",
+            "candidates": [sheet_svc.sheet_json(by_key[k], ctx.lang) for k in order],
+        })
 
     # ── validation + matching ─────────────────────────────────────────────────────────────
     async def check(self, ctx: AgentContext, sheet, rows: list[dict], source_text: str) -> list[dict]:

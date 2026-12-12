@@ -14,11 +14,13 @@ from app.agents.base import AgentRequest
 from app.core.security import CurrentUser, get_business, get_current_user
 from app.db import get_db
 from app.models import Business
+from app.services import notebook
 from app.services import sheets as sheet_svc
 from app.services.sheets import http_status as sheet_status
 
 router = APIRouter(prefix="/v1")
 MAX_UPLOAD = 8 * 1024 * 1024
+UPLOAD_TYPES = ("image/jpeg", "image/png", "image/webp", "application/pdf")
 
 
 async def _run(db, biz, user, **kw) -> dict:
@@ -164,6 +166,23 @@ async def delete_row(sheet_id: str, row_id: str, biz: Business = Depends(get_bus
     return {"deleted": True}
 
 
+@router.post("/sheets/suggest")
+async def suggest_sheet(file: UploadFile = File(...), user: CurrentUser = Depends(get_current_user),
+                        biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
+    """A photo or PDF of earlier records -> which notebook it belongs in (the owner confirms or picks
+    another), then /sheets/{id}/extract reads it into drafts. Saves nothing."""
+    data = await file.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, "File too large (8 MB max)")
+    mime = (file.content_type or "").split(";")[0].strip().lower()
+    if mime not in UPLOAD_TYPES:
+        raise HTTPException(415, "Send a photo (JPG, PNG, WEBP) or a PDF")
+    out = await _run(db, biz, user, intent="data.route", payload={"image": (data, mime)}, source="document")
+    if not out["ok"]:
+        raise HTTPException(503 if out["error"] == "AI key not set" else 422, out["error"])
+    return out["data"]
+
+
 @router.post("/sheets/{sheet_id}/extract")
 async def extract(sheet_id: str, text: str = Form(""), kind: str = Form("document"),
                   file: UploadFile | None = File(None), user: CurrentUser = Depends(get_current_user),
@@ -174,7 +193,8 @@ async def extract(sheet_id: str, text: str = Form(""), kind: str = Form("documen
         data = await file.read(MAX_UPLOAD + 1)
         if len(data) > MAX_UPLOAD:
             raise HTTPException(413, "File too large (8 MB max)")
-        payload["image"] = (data, file.content_type or "image/jpeg")
+        mime = (file.content_type or "").split(";")[0].strip().lower()
+        payload["image"] = (data, mime if mime in UPLOAD_TYPES else "image/jpeg")
     elif not text.strip():
         raise HTTPException(422, "Send text or a file")
     out = await _run(db, biz, user, intent="data.extract", text=text, payload=payload,
@@ -196,6 +216,35 @@ async def save_rows(sheet_id: str, body: SaveRowsIn, user: CurrentUser = Depends
     out = await _run(db, biz, user, intent="data.save", payload={"sheet_id": sheet_id, "rows": body.rows},
                      source=body.source if body.source in ("app", "document", "invoice", "image", "voice") else "app")
     return out["data"] or {"saved": [], "errors": [{"error": out["error"]}]}
+
+
+class CommandIn(BaseModel):
+    text: str = Field(..., max_length=1000)
+
+
+@router.post("/sheets/{sheet_id}/command")
+async def notebook_command(sheet_id: str, body: CommandIn, user: CurrentUser = Depends(get_current_user),
+                           biz: Business = Depends(get_business), db: AsyncSession = Depends(get_db)):
+    """One spoken or typed sentence on a notebook page -> a plan the app confirms. Saves nothing:
+    rows change through the row routes after the owner says yes; a structure change is saved here only as
+    a pending ConfigChange (validated now and again when applied)."""
+    s = await _sheet(db, biz, sheet_id)
+    try:
+        plan = await notebook.interpret(db, biz, s, body.text, _lang(biz))
+    except sheet_svc.SheetError as e:
+        raise HTTPException(422, str(e))
+    if plan["action"] == "structure":
+        out = await _run(db, biz, user, intent="config.propose", payload=plan.pop("change"))
+        if not out["ok"]:
+            raise HTTPException(422, out["error"])
+        plan["suggestions"] = out["proposals"]
+    elif plan["action"] == "add_row":
+        # Drafts from the sentence (Data Management Agent: number guard, duplicate check). No AI and no
+        # "name: value" words -> no drafts, and the app opens an empty form instead.
+        out = await _run(db, biz, user, intent="data.extract", text=body.text, payload={"sheet_id": s.id},
+                         source="voice")
+        plan["drafts"] = [d for d in ((out.get("data") or {}).get("drafts") or []) if d.get("values")] if out["ok"] else []
+    return plan
 
 
 # ── business intelligence ─────────────────────────────────────────────────────────────────
