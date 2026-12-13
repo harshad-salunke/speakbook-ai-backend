@@ -346,7 +346,8 @@ async def _stock_rows(db: AsyncSession, biz: Business, reg: Register) -> list[di
     c = await turnctx.load(db, biz, "", None, {}, source="sheet")
     if reg.id not in {r.id for r in ledger.stock_regs(c)}:
         return None  # a daily log (milk): every entry is its own row
-    items = [i for i in await ledger.levels(c) if i["register_id"] == reg.id]
+    all_levels = await ledger.levels(c)
+    items = [i for i in all_levels if i["register_id"] == reg.id]
     await db.commit()  # movements sync() added for new entries
     # The newest movement's own details (bill no, supplier, note) stay on the item's row.
     latest: dict[str, dict] = {}
@@ -366,6 +367,28 @@ async def _stock_rows(db: AsyncSession, biz: Business, reg: Register) -> list[di
                      "rate": it["price"] or it["buy_price"] or None})
         out.append({"id": it["id"], "values": vals, "display": {}, "editable": False, "source": "stock",
                     "created_at": it["last_moved"]})
+    # An item named only by entries with no quantity and no rate (an imported list: "Badam ₹500")
+    # has no movement and no price, so ledger.levels leaves it out. It is still written in this
+    # notebook (the register card counts it), so it gets a row from its newest entry, qty 0.
+    shown = {i["id"] for i in all_levels}  # an item listed anywhere keeps that one row
+    known = await ledger.all_items(c)
+    seen: set[str] = set()
+    for e in await store.entries(db, biz.id, [reg.id]):  # newest first
+        v = e.values_json or {}
+        name = str(v.get("item") or "").strip()
+        it = ledger.match_item(known, name) if name else None
+        ident = it.id if it else ledger._key(name)
+        if not ident or ident in shown or ident in seen:
+            continue
+        seen.add(ident)
+        at = store.as_dict(e)["occurred_at"].astimezone(IST)
+        vals = {k: x for k, x in v.items()
+                if k not in ("batch", "flow", "set", "sale", "source", "purchase_id", "doc_id", "site_id")}
+        vals.update({"date": at.date().isoformat(), "item": it.name if it else name, "qty": 0.0,
+                     "unit": v.get("unit") or (it.unit if it else ""),
+                     "rate": v.get("rate") or e.amount or None, "amount": e.amount})
+        out.append({"id": it.id if it else e.id, "values": vals, "display": {}, "editable": False,
+                    "source": "stock", "created_at": at.isoformat()})
     out.sort(key=lambda r: r["created_at"], reverse=True)
     return out
 
