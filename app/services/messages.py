@@ -67,6 +67,10 @@ M: dict[str, dict[str, str]] = {
     "make_pdf_q": {"hi": "{working} = {amount}. PDF बनाऊँ?", "mr": "{working} = {amount}. PDF बनवू का?",
                    "en": "{working} = {amount}. Make the PDF?"},
     "bill_ready": {"hi": "बिल तैयार: {amount}", "mr": "बिल तयार: {amount}", "en": "Bill ready: {amount}"},
+    # A customer's bill with no payment said: booked on their account (pending), nothing asked.
+    "bill_on_credit": {"hi": "{name} का बिल तैयार: {amount}। {due} उधार में लिखा।",
+                       "mr": "{name} चे बिल तयार: {amount}. {due} उधारीत लिहिले.",
+                       "en": "{name}'s bill is ready: {amount}. {due} added to their account."},
     "statement_ready": {"hi": "{name} का हिसाब तैयार: {amount}", "mr": "{name} चा हिशोब तयार: {amount}",
                         "en": "{name}'s statement ready: {amount}"},
     "negative_amount": {"hi": "रकम माइनस में नहीं लिख सकते. बताइए: उधार दिया या पैसे मिले?",

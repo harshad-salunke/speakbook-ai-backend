@@ -12,7 +12,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import now_ist
-from app.models import Business, Person, Register, Sheet, SheetRow
+from app.models import Business, Entry, Person, Register, Sheet, SheetRow
 from app.services import catalog, store
 from app.services.calc import IST
 from app.services.personas import t, title_in
@@ -302,6 +302,9 @@ async def rows_json(db: AsyncSession, biz: Business, sheet: Sheet, limit: int = 
         reg = await db.get(Register, sheet.register_id) if sheet.register_id else None
         if reg is None or reg.business_id != biz.id:
             return []
+        stock = await _stock_rows(db, biz, reg) if reg.kind == "quantity" else None
+        if stock is not None:
+            return stock[:limit]
         people = {p.id: p.name for p in await store.people(db, biz)}
         out = []
         for e in await store.entries(db, biz.id, [reg.id], limit=limit):
@@ -329,6 +332,41 @@ async def rows_json(db: AsyncSession, biz: Business, sheet: Sheet, limit: int = 
                    if c["type"] == "link" and vals.get(c["key"])}
         out.append({"id": r.id, "values": vals, "display": display, "editable": True, "source": r.source,
                     "created_at": _iso(r.created_at)})
+    return out
+
+
+async def _stock_rows(db: AsyncSession, biz: Business, reg: Register) -> list[dict] | None:
+    """A stock notebook reads one row per item: what is in the shop now, not every movement.
+    "Parle-G 1 aaya", "Parle-G 2 becha" and a price-only "crude oil rate 100" are movements of one
+    item (ledger.levels sums them, calc rules); each movement is still in the register (Open
+    register) and in the item's history. Newest-moved first, as the entry list was. None for a
+    quantity register that is a daily log (milk), which keeps one row per entry."""
+    from app.services import ledger, turnctx
+
+    c = await turnctx.load(db, biz, "", None, {}, source="sheet")
+    if reg.id not in {r.id for r in ledger.stock_regs(c)}:
+        return None  # a daily log (milk): every entry is its own row
+    items = [i for i in await ledger.levels(c) if i["register_id"] == reg.id]
+    await db.commit()  # movements sync() added for new entries
+    # The newest movement's own details (bill no, supplier, note) stay on the item's row.
+    latest: dict[str, dict] = {}
+    for m in await ledger.live_moves(c, [i["id"] for i in items]):
+        if m["entry_id"] and (m["item_id"] not in latest or m["occurred_at"] >= latest[m["item_id"]]["occurred_at"]):
+            latest[m["item_id"]] = m
+    entries = {}
+    if latest:
+        q = select(Entry).where(Entry.business_id == biz.id, Entry.id.in_([m["entry_id"] for m in latest.values()]))
+        entries = {e.id: e for e in (await db.execute(q)).scalars()}
+    out = []
+    for it in items:
+        e = entries.get((latest.get(it["id"]) or {}).get("entry_id") or "")
+        vals = {k: v for k, v in ((e.values_json if e else None) or {}).items()
+                if k not in ("batch", "flow", "set", "sale", "source", "purchase_id", "doc_id", "site_id")}
+        vals.update({"date": it["last_moved"][:10], "item": it["name"], "qty": it["qty"], "unit": it["unit"],
+                     "rate": it["price"] or it["buy_price"] or None})
+        out.append({"id": it["id"], "values": vals, "display": {}, "editable": False, "source": "stock",
+                    "created_at": it["last_moved"]})
+    out.sort(key=lambda r: r["created_at"], reverse=True)
     return out
 
 

@@ -95,15 +95,15 @@ async def test_voice_bill_asks_prices_once(client, auth):
     out = await say(client, auth, "40", s)
     assert out["intent"] == "ask_price"
     out = await say(client, auth, "205 rupaye", s)
-    assert out["speak_text"] == "कुल ₹405. उधार या पैसे मिले?"
-    out = await say(client, auth, "udhaar", s)
+    # Booked on Ramesh's account at once: no "udhaar ya paise mile?" (2026-12-12).
+    assert out["speak_text"] == "Ramesh का बिल तैयार: ₹405। ₹405 उधार में लिखा।"
     assert out["intent"] == "bill" and out["document"]["total"] == 405
     assert any(a["id"] == "share" for a in out["actions"])  # no number saved → Share
     r = await client.get(out["document"]["url"].replace("http://localhost:8000", ""))
     assert r.status_code == 200
     # Prices are remembered: the next bill asks nothing.
     out = await say(client, auth, "Suresh ka bill: aata 2 kilo", s)
-    assert out["intent"] == "ask_bill_paid"
+    assert out["intent"] == "bill" and out["document"]["total"] == 80
 
 
 async def test_bill_price_answer_in_words_and_with_quantity(client, auth):
@@ -114,7 +114,7 @@ async def test_bill_price_answer_in_words_and_with_quantity(client, auth):
     out = await say(client, auth, "शंभर", s)  # "100" said as a word answers the question
     assert out["intent"] == "ask_price"
     out = await say(client, auth, "1 litre tel 200 rupaye", s)  # the rupee amount, not the 1
-    assert out["speak_text"] == "कुल ₹700. उधार या पैसे मिले?"
+    assert out["intent"] == "bill" and out["document"]["total"] == 700
 
 
 async def test_replanned_bill_keeps_prices_said_earlier(client, auth, monkeypatch):
@@ -138,12 +138,13 @@ async def test_replanned_bill_keeps_prices_said_earlier(client, auth, monkeypatc
 
     monkeypatch.setattr(orchestrator.brain, "plan", fake_plan)
     out = await say(client, auth, "Harshad la 2 kilo chawal 50 rupaye kilo ani 1 litre tel 80", s)
-    assert out["intent"] == "ask_bill_paid" and out["card"]["title"] == "₹180"
-    assert not any("(" in l["label"] for l in out["card"]["lines"])  # stock label stripped
-    # Not "credit or paid" but a correction: the re-planned bill keeps chawal's 50 from turn 1.
+    first = out["document"]
+    assert out["intent"] == "bill" and first["gross"] == 180
+    doc = (await client.get(f"/v1/documents/{first['id']}/info", headers=auth)).json()["document"]
+    assert not any("(" in l["name"] for l in doc["lines"])  # stock label stripped
+    # A correction: the same bill is updated (chawal keeps its 50 from turn 1), never booked twice.
     out = await say(client, auth, "tel 100 rupaye cha ahe", s)
-    assert out["intent"] == "ask_bill_paid", out["speak_text"]
-    assert out["card"]["title"] == "₹200"
+    assert out["document"]["id"] == first["id"] and out["document"]["gross"] == 200, out["speak_text"]
 
 
 async def test_contractor_labour_bill(client, auth):

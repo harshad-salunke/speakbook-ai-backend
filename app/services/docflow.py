@@ -424,17 +424,31 @@ async def book(c: C, doc: Document, payment: str | None = None) -> str | None:
     sales = c.reg("sales") or next((r for r in c.kinds("money") if r.key != "expenses"), None)
     batch: list[dict] = []
     tag = {"doc_id": doc.id, "note": (doc.data_json or {}).get("number") or "bill"}
+    # Lines made from entries already in the books (find_activity: today's udhaar) are not booked
+    # again: only the rest of the bill is new money. Before 2026-12-12 sharing such a bill put its
+    # whole net on the khata a second time.
+    source = [l for l in res.lines if "name" in l and l.get("source_entry_id")]
+    already = round(sum(l["amount"] for l in source), 2)
+    net = round(max(s["net"] - already, 0.0), 2)
     if payment == "credit" and ledger_reg and pname:
-        if s["net"]:
-            batch.append({"register_id": ledger_reg.id, "person": pname, "amount": s["net"], "delta": s["net"],
+        if net:
+            batch.append({"register_id": ledger_reg.id, "person": pname, "amount": net, "delta": net,
                           "values": {"flow": "credit", **tag}})
         received = round(s["paid"] + s["advance"], 2) if doc.kind != "client_bill" else s["paid"]
         if received:
             batch.append({"register_id": ledger_reg.id, "person": pname, "amount": received, "delta": -received,
                           "values": {"flow": "in", **tag}})
-    elif sales and s["net"]:
-        batch.append({"register_id": sales.id, "person": None, "amount": s["net"], "delta": 0,
-                      "values": {"payment": payment, **tag, "note": f"{tag['note']} {pname or ''}".strip()}})
+    else:
+        if sales and net:
+            batch.append({"register_id": sales.id, "person": None, "amount": net, "delta": 0,
+                          "values": {"payment": payment, **tag, "note": f"{tag['note']} {pname or ''}".strip()}})
+        if already and ledger_reg and pname:  # paid now for goods already on the khata: they paid it off
+            batch.append({"register_id": ledger_reg.id, "person": pname, "amount": already, "delta": -already,
+                          "values": {"flow": "in", "payment": payment, **tag}})
+    if source:  # those entries are on this bill now: the bill agent does not offer them again
+        ids = [l["source_entry_id"] for l in source]
+        for e in (await c.db.execute(select(Entry).where(Entry.business_id == c.biz.id, Entry.id.in_(ids)))).scalars():
+            e.values_json = {**(e.values_json or {}), "doc_id": doc.id}
     if profiles.can(c.biz, "sale_deducts_stock") or doc.kind in ("sale_bill", "buyer_bill"):
         stock = await inventory.items(c)
         for line in [l for l in res.lines if "name" in l]:
@@ -630,6 +644,13 @@ async def finalize(c: C, doc: Document, how: str = "share", payment: str | None 
 
 async def cancel(c: C, doc: Document) -> Document:
     await unbook(c, doc)
+    ids = [l["source_entry_id"] for l in doc.lines_json or [] if l.get("source_entry_id")]
+    if ids:  # the khata entries this bill was made from can go on another bill again
+        for e in (await c.db.execute(select(Entry).where(Entry.business_id == c.biz.id, Entry.id.in_(ids)))).scalars():
+            v = dict(e.values_json or {})
+            if v.get("doc_id") == doc.id:
+                v.pop("doc_id")
+                e.values_json = v
     doc.status = "cancelled"
     await c.db.commit()
     return doc

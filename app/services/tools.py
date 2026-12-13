@@ -741,14 +741,14 @@ async def make_bill(c: C, person_name: str | None, is_context: bool, items: list
                                       "amount": paid, "delta": -paid, "values": {"flow": "in", "note": "advance"}})
             await save_entries(c, items_to_save)
         elif ledger and person:
-            c.session["pending"] = {**pending, "slot": "bill_paid", "items": lines, "total": gross,
-                                    "paid_now": paid, "person": person.name}
-            q = say("bill_total_paid_q", c.lang, amount=fmt_money(res.value))
-            opts = [word(LEDGER_FLOW_LABELS["credit"], c.lang), word(LEDGER_FLOW_LABELS["paid"], c.lang)]
-            return followup(c, "ask_bill_paid", q, opts,
-                            card={"title": fmt_money(res.value), "working": res.working,
-                                  "lines": [{"label": f"{fmt_num(l['qty'])} × {l['name']}", "value": fmt_money(l["amount"])}
-                                            for l in lines] + stock_notes(c, lines, stock)})
+            # A named customer's bill is booked at once, never "udhaar ya paise mile?" (owner decision
+            # 2026-12-12): paid in full only when the owner said so ("pay": "full"), else it stays
+            # pending on the customer's account, less any part payment that was said.
+            c.session["pending"] = None
+            full = stage.get("pay") == "full" or (paid and paid >= gross)
+            return await settle_bill(c, {"items": lines, "total": gross, "person": person.name,
+                                         "paid_now": 0.0 if full else paid,
+                                         "payment": stage.get("payment") or ""}, on_credit=not full)
         else:
             # Walk-in customer: paid at the counter.
             return await settle_bill(c, {"items": lines, "total": gross, "person": None, "walk_in": True},
@@ -762,6 +762,8 @@ async def make_bill(c: C, person_name: str | None, is_context: bool, items: list
     c.session["pending"] = None
     notes = stock_notes(c, lines, stock, after_sale=bool(stage.get("settled")))
     speak = say("bill_ready", c.lang, amount=fmt_money(gross))
+    if stage.get("payment") == "credit" and person and res.value > 0:
+        speak = say("bill_on_credit", c.lang, name=person.name, amount=fmt_money(gross), due=fmt_money(res.value))
     return doc_out(c, "bill", doc, person, speak, notes, shown=gross if res.value <= 0 else None)
 
 
