@@ -12,6 +12,7 @@ from sqlalchemy import delete
 from app.core.clock import now_ist
 from app.api import commerce, core, data, finale, platform, skills, speaky
 from app.core import http
+from app.dummy import routes as dummy_routes
 from app.core.config import get_settings
 from app.core.logging import install_request_logging, setup_logging
 from app.db import create_all, session_scope
@@ -81,6 +82,7 @@ app.include_router(platform.router)
 app.include_router(commerce.router)
 app.include_router(finale.router)
 app.include_router(speaky.router)
+app.include_router(dummy_routes.router)
 app.include_router(data.public)
 
 

@@ -208,3 +208,95 @@ async def test_config_gives_this_trades_notebook_examples_in_the_owners_language
     await onboard(client, other, business_type="dairy", business_name="Gokul Dairy")
     ex = (await client.get("/v1/config", headers=other)).json()["notebook_examples"]
     assert any("Cattle feed" in e for e in ex)  # dairy's own examples (English business)
+
+
+async def _dues(client, auth, languages=("en",)):
+    """A custom notebook 'Dues' (name, remaining amount, phone) with Sakshi and Ravi already in it."""
+    await onboard(client, auth, business_type="kirana", business_name="Sai General Store", languages=list(languages))
+    r = await client.post("/v1/config/propose", json={"text": "New notebook Dues with columns name, remaining amount, phone"},
+                          headers=auth)
+    assert r.status_code == 200, r.text
+    [sug] = r.json()["suggestions"]
+    r = await client.post(f"/v1/config/changes/{sug['id']}/apply", headers=auth)
+    assert r.status_code == 200, r.text
+    s = await sheets_by_key(client, auth)
+    [dues] = [x for x in s.values() if x["key"] == "dues"]
+    cols = {c["key"]: c["type"] for c in dues["columns"]}
+    assert cols.get("remaining_amount") == "money", cols
+    ids = {}
+    for name, amt in (("Sakshi", 100), ("Ravi", 50)):
+        r = await client.post(f"/v1/sheets/{dues['id']}/rows", json={"values": {"name": name, "remaining_amount": amt}},
+                              headers=auth)
+        assert r.status_code == 200, r.text
+        ids[name] = r.json()["row"]["id"]
+    return dues, ids
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text", [
+    "update Sakshi remaining amount as 30",
+    "Update Sakshi's remaining amount to 30",
+    "change the remaining amount of Sakshi to 30",
+    "set remaining amount for sakshi = 30",
+    "Sakshi ka remaining amount 30 kar do",
+    "Sakshi remaining amount 30 karo",
+])
+async def test_update_existing_row_by_voice_not_a_new_entry(client, auth, text):
+    dues, ids = await _dues(client, auth)
+    plan = await _cmd(client, auth, dues["id"], text)
+    assert plan["action"] == "update_row", plan
+    assert plan["row_id"] == ids["Sakshi"] and plan["changes"] == {"remaining_amount": 30}
+    assert "Sakshi" in plan["summary"]
+    # The plan saves nothing; the app applies it after "yes" through the row route.
+    r = await client.get(f"/v1/sheets/{dues['id']}", headers=auth)
+    assert {row["values"]["name"]: row["values"]["remaining_amount"] for row in r.json()["rows"]} == {"Sakshi": 100, "Ravi": 50}
+    r = await client.put(f"/v1/sheets/{dues['id']}/rows/{plan['row_id']}", json={"values": plan["changes"]}, headers=auth)
+    assert r.status_code == 200, r.text
+    rows = (await client.get(f"/v1/sheets/{dues['id']}", headers=auth)).json()["rows"]
+    assert len(rows) == 2  # still two people: Sakshi was updated, not added again
+    assert {row["values"]["name"]: row["values"]["remaining_amount"] for row in rows} == {"Sakshi": 30, "Ravi": 50}
+
+
+@pytest.mark.asyncio
+async def test_update_text_column_and_other_row(client, auth):
+    dues, ids = await _dues(client, auth)
+    plan = await _cmd(client, auth, dues["id"], "update Ravi phone to 9876543210")
+    assert plan["action"] == "update_row" and plan["row_id"] == ids["Ravi"]
+    assert plan["changes"] == {"phone": "9876543210"}
+
+
+@pytest.mark.asyncio
+async def test_update_that_cannot_be_placed_is_asked_again_never_added(client, auth):
+    dues, _ = await _dues(client, auth)
+    # Nobody called Meena: not a silent new entry.
+    plan = await _cmd(client, auth, dues["id"], "update Meena remaining amount to 30")
+    assert plan["action"] == "unknown" and "update Sakshi" in plan["say"]
+    # No number said: nothing invented.
+    plan = await _cmd(client, auth, dues["id"], "update Sakshi remaining amount")
+    assert plan["action"] == "unknown"
+    # "add ..." stays a new entry even when the name exists.
+    plan = await _cmd(client, auth, dues["id"], "add Sakshi remaining amount 30")
+    assert plan["action"] == "add_row"
+
+
+@pytest.mark.asyncio
+async def test_update_in_hindi_and_marathi_column_titles(client, auth):
+    await onboard(client, auth, business_type="tailor", business_name="Sita Tailors", languages=["hi"])
+    r = await client.post("/v1/config/propose", json={"text": "नई नोटबुक रिपेयर जिसमें ग्राहक, सामान, तारीख, चार्ज"},
+                          headers=auth)
+    [sug] = r.json()["suggestions"]
+    await client.post(f"/v1/config/changes/{sug['id']}/apply", headers=auth)
+    s = await sheets_by_key(client, auth)
+    [rep] = [x for x in s.values() if x["title"] == "रिपेयर"]
+    by_title = {c["title"]: c for c in rep["columns"]}
+    r = await client.post(f"/v1/sheets/{rep['id']}/rows",
+                          json={"values": {by_title["ग्राहक"]["key"]: "साक्षी", by_title["सामान"]["key"]: "कुर्ता",
+                                           by_title["चार्ज"]["key"]: 200}}, headers=auth)
+    assert r.status_code == 200, r.text
+    row_id = r.json()["row"]["id"]
+    plan = await _cmd(client, auth, rep["id"], "साक्षी का चार्ज 300 कर दो")
+    assert plan["action"] == "update_row" and plan["row_id"] == row_id, plan
+    assert {k: str(v) for k, v in plan["changes"].items()} == {by_title["चार्ज"]["key"]: "300"}
+    plan = await _cmd(client, auth, rep["id"], "साक्षीची चार्ज 250 करा")  # Marathi case ending on the name
+    assert plan["action"] == "update_row" and plan["row_id"] == row_id, plan
+    assert {k: str(v) for k, v in plan["changes"].items()} == {by_title["चार्ज"]["key"]: "250"}

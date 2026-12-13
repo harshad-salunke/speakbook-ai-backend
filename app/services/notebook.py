@@ -68,6 +68,30 @@ _SHOW_RE = re.compile(r"\b(?:show|list|display|see|view|dikhao|dikhaiye|batao)\b
 _ADD_ENTRY = re.compile(rf"^\s*(?:please\s+)?{_ADD}\b(?!.*{_COL})|{_ENTRY}\s+{_ADD}|(?:new|naya|nayi|नई|नया|नवीन)\s+{_ENTRY}",
                         re.IGNORECASE)
 _ALL = re.compile(r"\b(?:all|every|sab|saari|sare)\b|सब|सारी|सारे|सर्व", re.IGNORECASE)
+# "update Sakshi remaining amount as 30", "change the remaining amount of Sakshi to 30",
+# "Sakshi ka remaining amount 30 kar do", "साक्षी की बाकी रकम 30 कर दो", "साक्षीची बाकी रक्कम 30 करा"
+_UPDATE = re.compile(r"\b(?:update|updated|change|set|make|edit|correct|modify|badlo|badal|badlein|kar\s*do|kardo|"
+                     r"karo|kar\s+dijiye|kariye|kara|karun\s+taka)\b"
+                     r"|अपडेट|बदलो|बदल\s+दो|बदलें|बदला|कर\s+दो|कर\s+दें|कर\s+दीजिए|करो|कीजिए|करा|करून\s+टाका|सुधारो",
+                     re.IGNORECASE)
+# "add ..." / "... jodo" / "new entry" is a new row even when it names someone who is already there.
+_ADDING = re.compile(rf"\b(?:add|insert|jodo|jod\s+do|jodiye|daalo)\b|जोड़ो|जोड़\s+दो|जोड़िए|डालो|जोडा"
+                     rf"|(?:new|naya|nayi|नई|नया|नवीन)\s+{_ENTRY}", re.IGNORECASE)
+# Clear edit words: an unplaced sentence with one of these is asked again, never saved as a new entry.
+_EDITING = re.compile(r"\b(?:update|updated|change|set|edit|correct|modify|badlo|badal|badlein)\b"
+                      r"|अपडेट|बदलो|बदल\s+दो|बदलें|बदला|सुधारो", re.IGNORECASE)
+# Words around the row, the column and the value that are never the value itself.
+_FILLER = {
+    "update", "updated", "change", "set", "make", "edit", "correct", "modify", "please", "the", "a", "an", "of",
+    "for", "in", "to", "as", "is", "now", "be", "value", "entry", "row", "record", "from", "with", "its", "his",
+    "her", "their", "new", "ka", "ki", "ke", "ko", "se", "ab", "kar", "do", "karo", "kardo", "dijiye", "kariye",
+    "kara", "karun", "taka", "badlo", "badal", "badlein", "hai", "hain", "wala", "wali", "chi", "cha", "che",
+    "rs", "rs.", "rupees", "rupee", "rupaye", "rupay", "=", ":", "-", "₹",
+    "का", "की", "के", "को", "से", "अब", "कर", "दो", "दें", "दीजिए", "करो", "कीजिए", "है", "अपडेट", "बदलो", "बदल",
+    "बदलें", "बदला", "करा", "करून", "टाका", "सुधारो", "चा", "ची", "चे", "ला", "वाला", "वाली", "रुपये", "रुपए", "रुपया",
+}
+_YES = {"yes", "haan", "han", "ha", "true", "done", "paid", "हाँ", "हां", "हो", "होय"}
+_NO = {"no", "nahi", "nahin", "false", "unpaid", "नहीं", "नाही"}
 
 _TODAY = ("today", "today's", "todays", "aaj", "aj", "आज", "आजची", "आजच्या")
 _YESTERDAY = ("yesterday", "yesterday's", "yesterdays", "kal", "कल", "काल", "कालची", "कालच्या")
@@ -169,6 +193,148 @@ def _structure(change: dict, lang: str, say: dict, **fmt) -> dict:
     return _plan("structure", lang, {k: v.format(**fmt) for k, v in say.items()}, change=change)
 
 
+# ── update an existing row by voice ───────────────────────────────────────────────────────
+def _tokens(text: str) -> list[str]:
+    """Words for matching: lowercase, "Sakshi's" -> "sakshi", Marathi "साक्षीची" keeps its own form."""
+    out = []
+    for w in _words(text):
+        w = re.sub(r"['’]s$", "", w).strip("'’")
+        if w:
+            out.append(w)
+    return out
+
+
+def _find_span(tokens: list[str], phrase: list[str], taken: set[int], fuzzy: float = 1.0) -> tuple[int, int] | None:
+    """Where `phrase` sits in `tokens` (not over already-used words): exact first, then per-word fuzzy."""
+    n = len(phrase)
+    if not n or n > len(tokens):
+        return None
+    for i in range(len(tokens) - n + 1):
+        if taken & set(range(i, i + n)):
+            continue
+        if tokens[i:i + n] == phrase:
+            return i, i + n
+    if fuzzy < 1.0:
+        for i in range(len(tokens) - n + 1):
+            if taken & set(range(i, i + n)):
+                continue
+            # Marathi/Hindi case endings ride on the word ("साक्षीची", "sakshiki"): prefix counts too.
+            if all(store.name_score(a, b) >= fuzzy or (len(b) >= 4 and a.startswith(b))
+                   for a, b in zip(tokens[i:i + n], phrase)):
+                return i, i + n
+    return None
+
+
+def _column_in(sheet: Sheet, tokens: list[str]) -> tuple[dict, tuple[int, int]] | None:
+    """The editable column the sentence names (any language), the longest name winning."""
+    best = None
+    for fuzzy in (1.0, 0.85):
+        for c in sheet.columns_json or []:
+            if c.get("readonly"):
+                continue
+            names = {c["key"].replace("_", " ")} | {str(v) for v in (c.get("title") or {}).values()}
+            for name in names:
+                phrase = _tokens(name)
+                span = _find_span(tokens, phrase, set(), fuzzy)
+                if span and (best is None or span[1] - span[0] > best[1][1] - best[1][0]):
+                    best = (c, span)
+        if best:
+            return best
+    return None
+
+
+def _row_in(sheet: Sheet, rows: list[dict], tokens: list[str], skip_col: str,
+            taken: set[int]) -> tuple[dict, tuple[int, int]] | None:
+    """The existing row whose name-like value (text / phone / option) the sentence says. Longest match wins;
+    on a tie (two "Sakshi" rows) the newest one, which the confirmation names with its date."""
+    cols = [c for c in sheet.columns_json or [] if c["key"] != skip_col and c["type"] in ("text", "phone", "enum")]
+    best, best_len, best_at = None, 0, ""
+    for fuzzy in (1.0, 0.85):
+        for r in rows:
+            if r.get("editable") is False:
+                continue
+            for c in cols:
+                v = (r.get("values") or {}).get(c["key"])
+                phrase = _tokens(str(v)) if v not in (None, "") else []
+                if not phrase or all(re.fullmatch(r"[\d.,]+", w) for w in phrase):
+                    continue  # a bare number is the new value, not who the row is
+                span = _find_span(tokens, phrase, taken, fuzzy)
+                if not span:
+                    continue
+                size, at = span[1] - span[0], str(r.get("created_at") or "")
+                if size > best_len or (size == best_len and at > best_at):
+                    best, best_len, best_at = (r, span), size, at
+        if best:
+            return best
+    return None
+
+
+def _value_for(col: dict, text: str, rest: list[str]):
+    """The new value, read from what is left of the sentence after the row and the column."""
+    words = [w for w in rest if w not in _FILLER]
+    ctype = col["type"]
+    if ctype in ("number", "money"):
+        nums = re.findall(r"\d[\d,]*(?:\.\d+)?", " ".join(words))
+        if not nums:
+            return None
+        n = float(nums[-1].replace(",", ""))
+        return int(n) if n.is_integer() else n
+    if ctype == "date":
+        d = spoken_date(" ".join(rest))
+        return d.isoformat() if d else None
+    if ctype == "bool":
+        if set(words) & _YES:
+            return True
+        if set(words) & _NO:
+            return False
+        return None
+    if ctype == "enum":
+        said = " ".join(words)
+        for o in col.get("options") or []:
+            if _norm(o) and (_norm(o) in said or store.name_score(_norm(o), said) >= 0.85):
+                return o
+        return None
+    if not words:
+        return None
+    # Text / phone: keep the owner's own spelling and case, from the original sentence.
+    m = re.search(r"(?:\bto\b|\bas\b|=|:)\s*(?P<v>[^=:]+?)\s*[.!?]?\s*$", text, re.IGNORECASE)
+    if m and _tokens(m.group("v")) and all(w in words for w in _tokens(m.group("v"))):
+        return m.group("v").strip(" '\"")[:200]
+    return " ".join(words)[:200]
+
+
+def _update_rule(sheet: Sheet, rows: list[dict], text: str, lang: str) -> dict | None:
+    """'update Sakshi remaining amount as 30' -> change that cell of Sakshi's existing row, not a new entry.
+    Needs an edit word, a column the notebook has, a row the notebook has and a value; else None."""
+    if sheet.source == "register" or not _UPDATE.search(text) or _ADDING.search(text):
+        return None
+    tokens = _tokens(text)
+    found = _column_in(sheet, tokens)
+    if not found:
+        return None
+    col, cspan = found
+    taken = set(range(*cspan))
+    hit = _row_in(sheet, rows, tokens, col["key"], taken)
+    if not hit:
+        return None
+    row, rspan = hit
+    taken |= set(range(*rspan))
+    value = _value_for(col, text, [w for i, w in enumerate(tokens) if i not in taken])
+    if value is None:
+        return None
+    changes = {col["key"]: value}
+    if not _numbers_ok(changes, text):  # rule 1: only a number the owner said
+        return None
+    what = f"{title_in(col['title'], lang)} → {value}"
+    s = _summary(sheet, row, lang)
+    return _plan("update_row", lang, {k: v.format(w=what, s=s) for k, v in _UPDATE_SAY.items()},
+                 row_id=row["id"], changes=changes, summary=s)
+
+
+_UPDATE_SAY = t("I will change {w} in this entry: {s}", "मैं इस एंट्री में {w} कर दूँगा: {s}",
+                "मी या नोंदीत {w} करेन: {s}")
+
+
 # ── rules ─────────────────────────────────────────────────────────────────────────────────
 def _rules(sheet: Sheet, rows: list[dict], text: str, lang: str) -> dict | None:
     table = sheet.source == "table"
@@ -223,6 +389,9 @@ def _rules(sheet: Sheet, rows: list[dict], text: str, lang: str) -> dict | None:
         s = _summary(sheet, last, lang)
         return _plan("delete_row", lang, {k: v.format(s=s) for k, v in _DELETE_SAY.items()},
                      row_id=last["id"], summary=s)
+    plan = _update_rule(sheet, rows, text, lang)
+    if plan is not None:
+        return plan
     if _SHOW_RE.search(text):
         d = spoken_date(text)
         if d is not None:
@@ -247,6 +416,8 @@ _SYSTEM = (
     '{"action":"remove_column","column":"<column key>"}\n'
     '{"action":"rename_column","column":"<column key>","title":"<new name>"}\n'
     '{"action":"unknown"}\n'
+    "When the sentence names someone or something already in rows (a name, an item) and asks to change, "
+    "update or set one of its values, that is update_row on that row, never add_row. "
     "Rules: pick the row by its date and values; never invent a row index. Copy values exactly as the owner "
     "said them; never compute, total or guess a number. Use only the column keys given. Relative days "
     "(today, yesterday, aaj, kal) are relative to `today`."
@@ -315,9 +486,8 @@ def _check_ai(sheet: Sheet, out: dict, text: str, lang: str) -> dict | None:
             return None
         what = ", ".join(f"{title_in(cols[k]['title'], lang)} → {v}" for k, v in changes.items())
         s = _summary(sheet, row, lang)
-        return _plan("update_row", lang, {k: v.format(w=what, s=s) for k, v in t(
-            "I will change {w} in this entry: {s}", "मैं इस एंट्री में {w} कर दूँगा: {s}",
-            "मी या नोंदीत {w} करेन: {s}").items()}, row_id=row["id"], changes=changes, summary=s)
+        return _plan("update_row", lang, {k: v.format(w=what, s=s) for k, v in _UPDATE_SAY.items()},
+                     row_id=row["id"], changes=changes, summary=s)
     if not table:
         return None
     if action == "add_column" and (name := _clean_col_name(str(out.get("title") or ""))):
@@ -361,6 +531,12 @@ async def interpret(db, biz: Business, sheet: Sheet, text: str, lang: str) -> di
         plan = _check_ai(sheet, out, text, lang)
         if plan is not None:
             return plan
+    # "update Sakshi ..." that we could not place is asked again, never saved as a new entry.
+    if _EDITING.search(text) and not _ADDING.search(text):
+        return _plan("unknown", lang, t(
+            "I couldn't tell which entry or column to change. Say it like: 'update Sakshi remaining amount to 30'.",
+            "समझ नहीं आया कौन सी एंट्री या कॉलम बदलना है। ऐसे बोलें: 'साक्षी का remaining amount 30 कर दो'।",
+            "कोणती नोंद किंवा स्तंभ बदलायचा ते समजले नाही. असे बोला: 'साक्षीची remaining amount 30 करा'."))
     # Words that read like an entry ("add rice 10 kg 650 cash", "name: Aata, price: 40") become drafts.
     if _ADD_ENTRY.search(text) or ":" in text or re.search(r"\d", text):
         return _plan("add_row", lang, t("Let's write a new entry.", "नई एंट्री लिखते हैं।", "नवीन नोंद लिहूया."))

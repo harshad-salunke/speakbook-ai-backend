@@ -429,6 +429,37 @@ async def test_stock_notebook_shows_one_row_per_item_and_keeps_full_names(client
     assert all(not r["editable"] for r in rows)
 
 
+async def test_imported_price_only_list_shows_in_stock_notebook(client, auth):
+    """An uploaded handwritten list ("Badam ₹500", no quantity) saved into Materials: the card
+    counted the items but the notebook opened empty (no movement, no rate -> ledger skipped them)."""
+    from app.db import session_scope
+    from app.models import Business, Import
+    from sqlalchemy import select
+
+    s = await onboard(client, auth, business_type="tailor")
+    async with session_scope() as db:
+        biz = (await db.execute(select(Business).order_by(Business.created_at.desc()))).scalars().first()
+        imp = Import(business_id=biz.id, rows_json=[], status="review")
+        db.add(imp)
+        await db.commit()
+        imp_id = imp.id
+    rows = [{"name": "Badam", "amount": 500, "register_key": "materials", "values": {"item": "Badam", "unit": "gm"}},
+            {"name": "Sugar", "amount": 30, "register_key": "materials", "values": {"item": "Sugar", "unit": "kg", "qty": 0}}]
+    r = await client.post(f"/v1/import/{imp_id}/confirm", json={"rows": rows}, headers=auth)
+    assert r.status_code == 200 and r.json()["imported"] == 2
+    sheets = (await client.get("/v1/sheets", headers=auth)).json()["sheets"]
+    sheet = next(x for x in sheets if x["key"] == "materials")
+    assert sheet["count"] == 2
+    got = (await client.get(f"/v1/sheets/{sheet['id']}", headers=auth)).json()["rows"]
+    by_item = {x["values"]["item"]: x["values"] for x in got}
+    assert set(by_item) == {"Badam", "Sugar"}
+    assert by_item["Badam"]["qty"] == 0 and by_item["Badam"]["rate"] == 500 and by_item["Sugar"]["unit"] == "kg"
+    # A later quantity for the same item turns it into its normal ledger row, never two rows.
+    await say(client, auth, "badam 200 gm aaya", s)
+    got = (await client.get(f"/v1/sheets/{sheet['id']}", headers=auth)).json()["rows"]
+    assert [x["values"]["item"] for x in got].count("Badam") == 1
+
+
 def test_partial_item_match_finds_the_one_item_a_short_name_means():
     from app.services import ledger
     items = [("pg", ["parle g biscuit"]), ("gd", ["good day biscuit"]), ("tel", ["tel", "oil"]),
