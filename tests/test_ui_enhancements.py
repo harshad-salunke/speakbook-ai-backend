@@ -35,7 +35,9 @@ async def test_upi_bill_counts_as_upi_and_rows_carry_the_bill_number(client, aut
     assert row["values"]["payment"] == "upi" and row["values"]["amount"] == 100
     assert number in row["values"]["note"]
     stock_rows = await _sheet_rows(client, auth, "stock")
-    assert any(x["values"].get("bill_no") == number and x["values"]["qty"] == -2 for x in stock_rows)
+    # One row per item (2026-12-13): aata is 50 − 2, and its row carries the newest movement's bill no.
+    aata = [x for x in stock_rows if x["values"]["item"] == "aata"]
+    assert len(aata) == 1 and aata[0]["values"]["qty"] == 48 and aata[0]["values"].get("bill_no") == number
 
 
 async def test_cash_bill_stays_cash(client, auth):

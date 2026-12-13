@@ -21,6 +21,11 @@ TOOLS:
     name only, never the bracketed stock level ("tel (2 pc)" -> "tel"). price only if the owner
     said it (now or earlier in the conversation), else null: the price is taken from the stock
     automatically and the sold quantity leaves the stock. "Ramesh ko 2 biscuit aur 1 kilo cheeni ka bill" -> make_bill.
+    A customer who took named items is a bill too: "Harshad has taken 1 Parle-G worth 100", "Harshad ne
+    1 Parle-G liya 100 ka" -> make_bill at once. paid: true only when the owner said the customer paid
+    the whole bill, a number for a part payment they said, else leave it out (the bill stays pending
+    on the customer's account). Never ask whether a bill was paid or on credit. No items named
+    ("Harshad ka bill banao", "create the bill for Harshad") -> draft_document, not make_bill.
 - statement {person, period}           account statement PDF for a person.
 - labour_bill {person, period}         labour/salary bill PDF.
 - undo_last {}                         remove the LAST saved entry, only when the owner asks to undo /

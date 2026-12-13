@@ -120,8 +120,7 @@ async def test_kirana_voice_bill_preview_edit_share_reduces_stock(client, auth):
     await say(client, auth, "aata 50 kilo aaya 40 rupaye kilo", s)
     await say(client, auth, "tel 20 litre aaya 180 rupaye", s)
     out = await say(client, auth, "Ramesh ka bill: aata 5 kilo, tel 1 litre", s)
-    assert out["intent"] == "ask_bill_paid" and "380" in out["speak_text"]
-    out = await say(client, auth, "udhaar", s)
+    assert "380" in out["speak_text"]  # booked on Ramesh's account at once, nothing asked
     doc = out["document"]
     assert out["intent"] == "bill" and doc["total"] == 380
     ids = [a["id"] for a in out["actions"]]
@@ -149,10 +148,16 @@ async def test_kirana_bill_agent_checks_existing_data_first(client, auth):
     await say(client, auth, "Ramesh 155 udhaar", s)
     out = await say(client, auth, "Ramesh ka bill banao", s)
     assert out["intent"] == "confirm_activity" and "405" in out["speak_text"]
-    out = await say(client, auth, "haan", s)
+    assert len(out["followup"]["options"]) == 2  # add more · make the bill (chips on the bubble)
+    out = await say(client, auth, "nahi", s)  # "anything else?" → no: the bill from the books
     assert out["intent"] == "document" and out["document"]["gross"] == 405
     bal, _ = await balance(client, auth, "Ramesh")
     assert bal == 405  # made from entries already in the books: nothing booked twice
+    r = await client.post(f"/v1/documents/{out['document']['id']}/finalize", json={"how": "share"}, headers=auth)
+    assert r.status_code == 200
+    assert (await balance(client, auth, "Ramesh"))[0] == 405  # sharing it does not book them again
+    out = await say(client, auth, "Ramesh ka bill banao", {"id": ""})
+    assert out["intent"] == "ask_items"  # those entries are on a bill now: not offered again
     out = await say(client, auth, "Suresh ka bill banao", s)
     assert out["intent"] == "ask_items" and "Suresh" in out["speak_text"]
 
@@ -399,3 +404,39 @@ async def test_today_range_after_ist_midnight(client, auth):
         await db.commit()
         rows = await store.entries(db, biz.id, start=ist_day, end=ist_day + timedelta(days=1))
         assert [e.amount for e in rows] == [8950]
+
+
+# ── stock notebook: one row per item (2026-12-13) ─────────────────────────────────────────
+async def test_stock_notebook_shows_one_row_per_item_and_keeps_full_names(client, auth):
+    s = await onboard(client, auth, business_type="kirana")
+    out = await say(client, auth, "add a Parle-G biscuit quantity of 100", s)
+    assert out["entries"][0]["values"]["item"] == "Parle G biscuit"  # not the bare "biscuit"
+    await say(client, auth, "Parle-G biscuit 2 bech diya", s)
+    await say(client, auth, "Parle-G biscuit 10 packet aaya", s)
+    await say(client, auth, "Parle G 5 packet aaya", s)  # the short name finds the same item
+    out = await say(client, auth, "crude oil 1 litre aaya", s)
+    assert out["entries"][0]["values"]["item"] == "crude oil"  # not "oil" (= tel)
+    await say(client, auth, "crude oil ka rate 100 rupaye", s)
+    items = await stock(client, auth)
+    assert items["parle g biscuit"]["qty"] == 113 and items["crude oil"]["qty"] == 1
+    assert "tel" not in items and "biscuit" not in items
+    sheets = (await client.get("/v1/sheets", headers=auth)).json()["sheets"]
+    sid = next(x["id"] for x in sheets if x["key"] == "stock")
+    rows = (await client.get(f"/v1/sheets/{sid}", headers=auth)).json()["rows"]
+    by_item = {r["values"]["item"]: r["values"] for r in rows}
+    assert len(rows) == 2 and set(by_item) == {"Parle G biscuit", "crude oil"}
+    assert by_item["Parle G biscuit"]["qty"] == 113 and by_item["crude oil"]["rate"] == 100
+    assert all(not r["editable"] for r in rows)
+
+
+def test_partial_item_match_finds_the_one_item_a_short_name_means():
+    from app.services import ledger
+    items = [("pg", ["parle g biscuit"]), ("gd", ["good day biscuit"]), ("tel", ["tel", "oil"]),
+             ("crude", ["crude oil"])]
+    assert ledger.partial_match(items, "Parle G") == "pg"
+    assert ledger.partial_match(items, "parleg") == "pg"
+    assert ledger.partial_match(items, "good day") == "gd"
+    assert ledger.partial_match(items, "biscuit") is None  # two biscuits: never a guess
+    assert ledger.partial_match(items, "crude") == "crude"
+    assert ledger.partial_match(items, "sunflower oil") is None  # never "oil" -> tel
+    assert ledger.partial_match(items, "g") is None

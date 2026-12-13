@@ -54,10 +54,9 @@ async def test_credit_bill_deducts_stock_and_adds_udhaar(client, auth):
     await onboard(client, auth, business_type="kirana")
     s = {"id": ""}
     await say(client, auth, "cheeni 20 kilo aayi 42 rupaye kilo", s)
+    # No "udhaar ya paise mile?" (2026-12-12): a customer's bill is booked on their account at once.
     out = await say(client, auth, "Ramesh ka bill: cheeni 2 kilo", s)
-    assert out["intent"] == "ask_bill_paid"
-    out = await say(client, auth, "udhaar", s)
-    assert out["intent"] == "bill" and out["document"]["total"] == 84
+    assert out["intent"] == "bill" and out["document"]["total"] == 84 and out["followup"] is None
     items, _ = await _stock(client, auth)
     assert items["cheeni"]["qty"] == 18
     # Undo removes the whole bill: the udhaar and the stock movement.

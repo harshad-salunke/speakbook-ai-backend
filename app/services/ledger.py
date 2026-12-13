@@ -48,8 +48,35 @@ async def all_items(c: C) -> list[Item]:
     return list(rows.scalars())
 
 
+def _part_of(want: str, key: str) -> bool:
+    """Every spoken word is in the item's name ("parle g" in "parle g biscuit"), or the spoken name
+    is the name's first words run together ("parleg" -> "parle g biscuit"). Never the reverse:
+    "crude oil" is not the item "oil"."""
+    ww = [_singular(w) for w in want.split()]
+    kw = [_singular(w) for w in key.split()]
+    if len(kw) <= len(ww) and set(kw) == set(ww):
+        return False  # the same name: the exact check owns it
+    if set(ww) <= set(kw):
+        return True
+    flat = want.replace(" ", "")
+    return any(flat == "".join(key.split()[:n]) for n in range(2, len(kw) + 1))
+
+
+def partial_match(cands: list[tuple[object, list[str]]], name: str):
+    """The one candidate a short spoken name means: "Parle G" -> "Parle G biscuit" when that is the
+    only item it fits. Two or more fit ("biscuit": Parle G and Good Day) -> None, never a guess.
+    cands: (item, its keys: name + aliases, already _key'd)."""
+    want = _key(name)
+    if len(want.replace(" ", "")) < 3:
+        return None
+    hits = [obj for obj, keys in cands if any(k and _part_of(want, k) for k in keys)]
+    hits = list({id(h): h for h in hits}.values())
+    return hits[0] if len(hits) == 1 else None
+
+
 def match_item(items: list[Item], name: str, threshold: float = 0.85) -> Item | None:
-    """'atta' -> aata, 'biscuits' -> biscuit, 'Fortune tel 1L' -> tel (alias)."""
+    """'atta' -> aata, 'biscuits' -> biscuit, 'Fortune tel 1L' -> tel (alias), 'Parle G' -> Parle G
+    biscuit (the only item it is part of)."""
     want = _key(name)
     if not want:
         return None
@@ -58,6 +85,9 @@ def match_item(items: list[Item], name: str, threshold: float = 0.85) -> Item | 
         keys = [it.key, *[_key(a) for a in (it.aliases or [])]]
         if want in keys or ws in keys or any(_singular(k) == ws for k in keys):
             return it
+    part = partial_match([(it, [it.key, *[_key(a) for a in (it.aliases or [])]]) for it in items], want)
+    if part is not None:
+        return part
     best, score = None, 0.0
     for it in items:
         for k in [it.key, *[_key(a) for a in (it.aliases or [])]]:
@@ -256,6 +286,8 @@ async def levels(c: C, site_id: str | None = None) -> list[dict]:
             "last_sold": last.isoformat() if last else None,
             "days_cover": round(qty / per_day, 1) if per_day > 0 and qty > 0 else None,
             "per_day": round(per_day, 2), "sites": site_qty, "category": it.category or "",
+            "last_moved": max((m["occurred_at"] for m in mv), default=_aware(it.created_at) if it.created_at
+                              else now).astimezone(IST).isoformat(),
         })
     out.sort(key=lambda x: ({"out": 0, "low": 1, "ok": 2}[x["status"]], x["name"].lower()))
     return out

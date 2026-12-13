@@ -671,13 +671,28 @@ def _quantity(reg, toks, text, words, vocab, person, hit) -> Intent | None:
     if not nums:
         return None
     items = [it.lower() for it in reg.spec.get("items", [])] +         [str(k).lower() for k in ((reg.settings or {}).get("prices") or {})]
-    item = next((t.raw for t in toks if t.text in items), None)
+    # A name only blocks a word when it was marked as a person ("Ramesh ko"); "Parle G 40
+    # packet" is an item. Adjacent unknown words form one name ("Parle G", "Good Day").
+    skip = person if hit.marker else None
+    # "aaya", "lagaya", "becha" say what happened to the item; they are never part of its name.
+    verbs = {w.lower() for k in ("in_words", "out_words", "set_words") for p in reg.spec.get(k, []) for w in p.split()}
+    verbs |= {w.lower() for p in ARRIVED_WORDS for w in p.split()}
+    verbs |= {"lagaya", "lagayi", "lagaye", "lagwaya", "bheja", "bheje", "gaya", "diya", "diye", "kiya"}
+    ok = [not t.is_num and not vocab.is_vocab(t.text) and t.raw != skip and t.text not in ITEM_NOISE
+          and t.text not in verbs
+          and t.text not in RATE_WORDS and t.text not in (",", ":", "।", "-") for t in toks]
+    known = next((i for i, t in enumerate(toks) if t.text in items), None)
+    item = None
+    if known is not None:
+        # A known word keeps the words spoken with it: "Parle-G biscuit" is not "biscuit", "crude
+        # oil" is not "oil" (2026-12-13: both were saved as the bare word, a second item row).
+        lo, hi = known, known
+        while lo > 0 and ok[lo - 1]:
+            lo -= 1
+        while hi + 1 < len(toks) and ok[hi + 1]:
+            hi += 1
+        item = " ".join(t.raw for t in toks[lo:hi + 1])
     if not item:
-        # A name only blocks a word when it was marked as a person ("Ramesh ko"); "Parle G 40
-        # packet" is an item. Adjacent unknown words form one name ("Parle G", "Good Day").
-        skip = person if hit.marker else None
-        ok = [not t.is_num and not vocab.is_vocab(t.text) and t.raw != skip and t.text not in ITEM_NOISE
-              and t.text not in RATE_WORDS and t.text not in (",", ":", "।", "-") for t in toks]
         run: list[str] = []
         for i, t in enumerate(toks):
             if ok[i]:

@@ -58,9 +58,14 @@ T = {
     "who": {"hi": "किसका बिल? {options}", "mr": "कोणाचे बिल? {options}", "en": "Whose bill? {options}"},
     "items_q": {"hi": "{name} ने क्या-क्या लिया था?", "mr": "{name} ने काय काय घेतले?", "en": "What did {name} take?"},
     "quote_items_q": {"hi": "कोटेशन में क्या-क्या लिखूँ?", "mr": "कोटेशनमध्ये काय लिहू?", "en": "What goes on the quotation?"},
-    "found": {"hi": "{name} का {period}: {list}, कुल {amount}। इसी का बिल बनाऊँ?",
-              "mr": "{name} चे {period}: {list}, एकूण {amount}. याचेच बिल बनवू?",
-              "en": "{name} {period}: {list}, total {amount}. Make the bill for this?"},
+    # What the customer already took in the period; the owner adds more or makes the bill (chips).
+    "found": {"hi": "{name} ने {period} ये लिया है: {list}, कुल {amount}। और कुछ जोड़ना है?",
+              "mr": "{name} ने {period} हे घेतले आहे: {list}, एकूण {amount}. अजून काही जोडायचे का?",
+              "en": "{name} has already taken these {period}: {list}, total {amount}. Do you want to add anything else?"},
+    "add_more": {"hi": "हाँ, और जोड़ें", "mr": "हो, अजून जोडा", "en": "Yes, add more"},
+    "make_now": {"hi": "नहीं, बिल बनाओ", "mr": "नाही, बिल बनवा", "en": "No, create bill"},
+    "more_q": {"hi": "{name} के बिल में और क्या जोड़ूँ?", "mr": "{name} च्या बिलात अजून काय जोडू?",
+               "en": "What else should I add to {name}'s bill?"},
     "adjusted": {"hi": "{item} का स्टॉक अब {qty}।", "mr": "{item} चा स्टॉक आता {qty}.", "en": "{item} stock is now {qty}."},
     "min_set": {"hi": "ठीक है, {item} {qty} से कम होने पर बताऊँगा।", "mr": "ठीक आहे, {item} {qty} पेक्षा कमी झाल्यावर सांगेन.",
                 "en": "OK, I will tell you when {item} goes below {qty}."},
@@ -296,7 +301,9 @@ def _doc_kind(c: C, low: str) -> str | None:
 
 
 NAME_RX = re.compile(r"^(?:(?:ab|abhi|zara|please|ek)\s+)?(?P<name>.+?)\s+(?:ka|ki|ke|का|की|के|चे|चा|ची|साठी|ला|for)\s", re.IGNORECASE)
-NOT_NAMES = {"is", "iss", "aaj", "kal", "is hafte", "is week", "is month", "is mahine", "इस", "आज", "कल", "इस हफ्ते",
+EN_NAME_RX = re.compile(r"\b(?:bill|invoice|statement|quotation|receipt)\s+(?:for|of)\s+(?P<name>[^\d,.!?]+?)[\s.!?]*$",
+                        re.IGNORECASE)
+NOT_NAMES = {"is","iss", "aaj", "kal", "is hafte", "is week", "is month", "is mahine", "इस", "आज", "कल", "इस हफ्ते",
              "इस महीने", "this", "this week", "today", "mera", "apna", "sab", "sabka", "sabhi", "is quotation"}
 
 
@@ -305,7 +312,8 @@ def _name(c: C, text: str) -> tuple[str | None, bool]:
     words = set(re.findall(r"[\wऀ-ॿ]+", low))
     if words & CONTEXT_PRONOUNS:
         return None, True
-    m = NAME_RX.search(text.strip())
+    # English puts the name last: "create the bill for Harshad", "make an invoice for Ramesh Patil".
+    m = EN_NAME_RX.search(text.strip()) or NAME_RX.search(text.strip())
     if not m:
         return None, False
     name = m.group("name").strip(" ,.")
@@ -372,12 +380,12 @@ async def _doc_for(c: C, person, kind: str, period: dict, pending: dict) -> Out:
             return await _make_from_lines(c, kind, person, act["lines"], act["advance"], act["notes"], period)
         res = calc.doc_totals(act["lines"], 0, 0, 0)
         listing = ", ".join(f"{l['name']} {fmt_num(l['qty'])} {l.get('unit') or ''}".strip() for l in act["lines"][:4])
+        opts = [_t("add_more", c.lang), _t("make_now", c.lang)]
         c.session["pending"] = {**pending, "slot": "fx_confirm", "person": person.name, "lines": act["lines"],
-                                "advance": act["advance"], "notes": act["notes"]}
+                                "advance": act["advance"], "notes": act["notes"], "options": opts}
         q = _t("found", c.lang, name=person.name, period=docflow.period_label(period, c.lang), list=listing,
                amount=fmt_money(res.lines[-1]["gross"]))
-        return tools.followup(c, "confirm_activity", q, [word(tools.ACTION_LABELS["confirm"], c.lang),
-                                                          word(tools.ACTION_LABELS["cancel"], c.lang)],
+        return tools.followup(c, "confirm_activity", q, opts,
                               card={"title": q, "lines": [{"label": f"{fmt_num(l['qty'])} × {l['name']}",
                                                            "value": fmt_money(l["amount"])} for l in res.lines if "name" in l]})
     if kind in ("tailor_bill", "order_slip"):
@@ -388,11 +396,16 @@ async def _doc_for(c: C, person, kind: str, period: dict, pending: dict) -> Out:
     return tools.followup(c, "ask_items", _t("items_q", c.lang, name=person.name), [])
 
 
-async def _make_from_lines(c: C, kind: str, person, lines: list[dict], advance: float, notes: list, period: dict) -> Out:
+async def _make_from_lines(c: C, kind: str, person, lines: list[dict], advance: float, notes: list, period: dict,
+                           book: bool = False) -> Out:
     doc = await docflow.create(c, kind, person, lines, "quotation" if kind == "quotation" else "draft", advance=advance,
                                data={"notes": notes, "period_label": docflow.period_label(period, c.lang)})
     if kind not in docflow.BOOKABLE and kind != "quotation":
         doc.status = "final"  # made from entries that are already in the books
+    elif book and person and any(not l.get("source_entry_id") for l in lines):
+        # Items added to what the customer already took: booked now (on their account, the new
+        # goods leave the stock); the lines already in the books are not booked again.
+        doc = await docflow.finalize(c, doc, "voice", payment="credit")
     await c.db.commit()
     c.session["pending"] = None
     return docflow.doc_card(c, doc, docflow.ready_text(c, doc))
@@ -400,7 +413,10 @@ async def _make_from_lines(c: C, kind: str, person, lines: list[dict], advance: 
 
 async def _items_answer(c: C, p: dict, text: str) -> Out | None:
     """'aata 5 kilo, tel 1 litre' as the answer to 'kya-kya liya tha?'."""
-    _, raw = billing._rules_items(c, f"x ko {text}") if not text.lower().startswith(("bill", "बिल")) else billing._rules_items(c, text)
+    # The answer names no customer: put the bill's own customer in front so a quantity is never read
+    # as part of a name ("3 biscuit" with a dummy "x ko" became an item "x biscuit" at ₹3).
+    who = (p.get("person") or "grahak").strip()
+    _, raw = billing._rules_items(c, f"{who} ko {text}") if not text.lower().startswith(("bill", "बिल")) else billing._rules_items(c, text)
     if not raw:
         got = await billing._ai_items(c, text, await inventory.items(c)) if billing.settings.ai_enabled else None
         raw = got[1] if got else []
@@ -421,6 +437,8 @@ async def _items_answer(c: C, p: dict, text: str) -> Out | None:
         items.append({"name": it["name"], "qty": q, "unit": it.get("unit") or "", "price": price})
     kind = p.get("kind") or docflow.default_kind(c)
     c.session["pending"] = None
+    if p.get("base") is not None:
+        return await _add_to_activity(c, p, kind, items)
     if kind in ("sale_bill", "buyer_bill"):
         # The existing bill path: prices from stock (asked once), then "udhaar ya paise mile?".
         return await tools.make_bill(c, p.get("person"), False, items, 0.0)
@@ -441,6 +459,24 @@ async def _items_answer(c: C, p: dict, text: str) -> Out | None:
     return await _make_from_lines(c, kind, person, lines, 0.0, [], docflow.parse_period(p.get("period_text", "")))
 
 
+async def _add_to_activity(c: C, p: dict, kind: str, items: list[dict]) -> Out:
+    """Today's lines already in the books + the items the owner added → one bill."""
+    found = store.match_people(p.get("person") or "", c.people)
+    person = found[0] if found else None
+    stock = await inventory.items(c)
+    lines = [dict(l) for l in p["base"]]
+    for i in items:
+        rate = i["price"] if i["price"] is not None else await docflow.price_for(c, kind, i["name"], stock)
+        lines.append({"name": i["name"], "qty": i["qty"], "unit": i["unit"], "rate": rate})
+    missing = [l["name"] for l in lines if l.get("rate") is None]
+    if missing:
+        c.session["pending"] = {**p, "slot": "fx_price", "lines": lines, "item": missing[0], "book": True}
+        c.session["pending"].pop("base", None)
+        return tools.followup(c, "ask_price", say("ask_rate", c.lang, item=missing[0]), [])
+    return await _make_from_lines(c, kind, person, lines, p.get("advance", 0), p.get("notes") or [],
+                                  docflow.parse_period(p.get("period_text", "")), book=True)
+
+
 async def resolve(c: C, p: dict, text: str) -> Out | None:
     """Answers to this module's questions. None = not an answer (treated as a new request).
 
@@ -458,11 +494,19 @@ async def resolve(c: C, p: dict, text: str) -> Out | None:
         c.session["pending"] = None
         return await doc_start(c, name, False, p.get("kind") or docflow.default_kind(c), p.get("period_text", ""))
     if slot == "fx_confirm":
-        if is_no(text):
-            c.session["pending"] = {**p, "slot": "fx_items"}
-            return tools.followup(c, "ask_items", _t("items_q", c.lang, name=p.get("person") or ""), [])
-        if not is_yes(text):
-            return None
+        # "Harshad already took these today. Add anything else?" Yes / add more → what else; No /
+        # "bill banao" → the bill from what is in the books; items said straight away are added.
+        idx = _match_opt(text, p.get("options") or []) if p.get("options") else -1
+        make = idx == 1 or (has_phrase(low, BILL_W) and has_phrase(low, MAKE_W)) or (idx < 0 and is_no(text))
+        if not make and (idx == 0 or is_yes(text)):
+            if idx < 0 and numbers_in(text):  # "haan, 2 Maggi bhi": the items came with the yes
+                out = await _items_answer(c, {**p, "base": p["lines"]}, text)
+                if out is not None:
+                    return out
+            c.session["pending"] = {**p, "slot": "fx_items", "base": p["lines"]}
+            return tools.followup(c, "ask_items", _t("more_q", c.lang, name=p.get("person") or ""), [])
+        if not make:
+            return None if chat else await _items_answer(c, {**p, "base": p["lines"]}, text)
         found = store.match_people(p["person"], c.people)
         person = found[0] if found else None
         return await _make_from_lines(c, p.get("kind") or docflow.default_kind(c), person, p["lines"], p.get("advance", 0),
@@ -489,7 +533,7 @@ async def resolve(c: C, p: dict, text: str) -> Out | None:
             person = found[0] if found else None
         c.session["pending"] = None
         return await _make_from_lines(c, kind, person, lines, p.get("advance", 0), p.get("notes") or [],
-                                      docflow.parse_period(p.get("period_text", "")))
+                                      docflow.parse_period(p.get("period_text", "")), book=bool(p.get("book")))
     if slot == "fx_doc_price":
         nums = numbers_in(text)
         if not nums:

@@ -281,7 +281,8 @@ async def execute(c: C, intents: list[Intent]) -> Out:
     if k == "salary":
         return await tools.salary(c, first.person, first.period, first.month)
     if k == "bill":
-        return await tools.make_bill(c, first.person, first.person_is_context, first.items, first.paid)
+        stage, _ = bill_payment(c.extra.get("said") or first.text or "")
+        return await tools.make_bill(c, first.person, first.person_is_context, first.items, first.paid, stage or None)
     if k == "statement":
         return await tools.statement(c, first.person, first.person_is_context, first.period, first.month)
     if k == "labour_bill":
@@ -438,7 +439,7 @@ async def resolve_pending(c: C, p: dict | None, text: str) -> Out | None:
                 stage["everyone"] = True
             return await tools.labour_bill(c, name, False, p.get("period") or "month", p.get("month"), stage)
         if ptype == "bill":
-            return await tools.make_bill(c, name, False, p["items"], p.get("paid") or 0.0)
+            return await tools.make_bill(c, name, False, p["items"], p.get("paid") or 0.0, _bill_stage(p))
         return None
 
     if slot == "register":
@@ -480,7 +481,8 @@ async def resolve_pending(c: C, p: dict | None, text: str) -> Out | None:
             if it["name"] == item and it.get("price") is None:
                 it["price"] = price
         c.session["pending"] = None
-        return await tools.make_bill(c, p.get("person"), p.get("is_context", False), items, p.get("paid") or 0.0)
+        return await tools.make_bill(c, p.get("person"), p.get("is_context", False), items, p.get("paid") or 0.0,
+                                     _bill_stage(p))
 
     if slot == "bill_paid":
         low = text.lower()
@@ -529,6 +531,11 @@ async def resolve_pending(c: C, p: dict | None, text: str) -> Out | None:
     return None
 
 
+def _bill_stage(p: dict) -> dict | None:
+    """The payment already decided for a bill that stopped for a question (its price, whose)."""
+    return {k: p[k] for k in ("pay", "payment") if p.get(k)} or None
+
+
 def _name_from(text: str, c: C) -> str | None:
     vocab = rules.Vocab(c.regs)
     toks = [t for t in rules.tokenize(text) if not t.is_num]
@@ -537,6 +544,67 @@ def _name_from(text: str, c: C) -> str | None:
         return hit.name
     words = [t.raw for t in toks if not vocab.is_vocab(t.text) and len(t.text) >= 2]
     return " ".join(words[:2]) if words else None
+
+
+# ── bills by voice ────────────────────────────────────────────────────────────────────────
+# Paid in the same sentence ("…, paise de diye", "cash mein", "UPI se"): the bill is settled as paid.
+# Without these words (or the planner's `paid`) a customer's bill stays pending on their account.
+BILL_PAID_WORDS = ["paise de diye", "paise diye", "paise mile", "paise mil gaye", "paisa mil gaya", "paid", "cash",
+                   "nakad", "upi", "online", "पैसे दिए", "पैसे दे दिए", "पैसे मिले", "नकद", "पैसे दिले",
+                   "पैसे मिळाले", "रोख"]
+UPI_WORDS = ["upi", "online", "gpay", "phonepe", "paytm", "यूपीआई"]
+
+
+def bill_payment(text: str, planned: object = None) -> tuple[dict, float]:
+    """({"pay": "full", "payment": "cash"|"upi"} when the whole bill was paid, else {}), part paid.
+    `planned` is make_bill's cleaned `paid` (prompts.bill_payment: "full", a number or None)."""
+    low = text.lower()
+    credit = has_phrase(low, CREDIT_ANSWERS)
+    if planned == "full" or (not credit and has_phrase(low, BILL_PAID_WORDS)):
+        return {"pay": "full", "payment": "upi" if has_phrase(low, UPI_WORDS) else "cash"}, 0.0
+    return {}, float(planned) if isinstance(planned, float) else 0.0
+
+
+async def _same_open_bill(c: C, person: str | None, is_ctx: bool, items: list[dict]) -> Out | None:
+    """The planner re-plans a bill this conversation has just made ("tel 100 ka tha", the same bill
+    said again): that bill is updated as a new version, never booked a second time. None when the
+    open bill is not this customer's, or the last turn was not that bill."""
+    from app.services import docflow
+
+    sid = c.session.get("doc")
+    last = (c.session.get("history") or [{}])[-1]
+    if not sid or last.get("intent") not in ("bill", "document"):
+        return None
+    try:
+        doc = await docflow.get(c, sid)
+    except Exception:
+        return None
+    owner = c.person_by_id(doc.person_id) if doc.person_id else None
+    pname = person or (c.ctx.chat_title if is_ctx else None)
+    if (doc.status == "cancelled" or doc.kind not in docflow.BOOKABLE or owner is None or not pname
+            or store.name_score(pname, owner.name) < 0.85):
+        return None
+    lines = list(doc.lines_json or [])
+    same = lambda a, b: store.name_score(str(a), str(b)) >= 0.85  # noqa: E731
+    sets, adds, removes = [], [], []
+    for i, line in enumerate(lines):
+        it = next((x for x in items if same(x["name"], line.get("name"))), None)
+        if it is None:
+            removes.append(i)
+            continue
+        qty = float(it.get("qty") or 1)
+        if qty != float(line.get("qty") or 0):
+            sets.append({"op": "set_qty", "index": i, "value": qty})
+        if it.get("price") is not None and float(it["price"]) != float(line.get("rate") or 0):
+            sets.append({"op": "set_rate", "index": i, "value": float(it["price"])})
+    for it in items:
+        if not any(same(it["name"], l.get("name")) for l in lines):
+            adds.append({"op": "add", "name": it["name"], "qty": float(it.get("qty") or 1), "unit": it.get("unit") or "",
+                         "rate": it.get("price")})
+    ops = sets + adds + [{"op": "remove", "index": i} for i in sorted(removes, reverse=True)]
+    if not ops:  # the same bill said again: show it, book nothing
+        return docflow.doc_card(c, doc, docflow.ready_text(c, doc))
+    return await finale_voice._edit(c, doc, ops=ops)
 
 
 # ── planner helpers ───────────────────────────────────────────────────────────────────────
@@ -732,6 +800,11 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
                   "unit": i.get("unit") or "", "price": i.get("price")}
                  for i in args.get("items") or [] if isinstance(i, dict) and i.get("name")]
         items = [i for i in items if i["name"]]
+        if not items:
+            # "Harshad ka bill banao" with no items: the bill agent checks what Harshad already took
+            # today and offers to add more, or asks what he took (never an empty bill).
+            from app.services import docflow
+            return await finale_voice.doc_start(c, person, is_ctx, docflow.default_kind(c), text)
         # A price counts when the owner said it: this turn or earlier in this conversation (a
         # follow-up like "tel 100 ka, ab bill banao" re-plans the bill without repeating prices).
         said = set(numbers_in(text))
@@ -752,7 +825,13 @@ async def dispatch(c: C, name: str, args: dict, text: str, lang: str) -> Out:
                 i["price"] = None
             if i["price"] is None:
                 i["price"] = next((v for k, v in known.items() if store.name_score(k, i["name"]) >= 0.85), None)
-        out = await tools.make_bill(c, person, is_ctx, items, float(args.get("paid") or 0))
+        stage, paid = bill_payment(text, args.get("paid"))
+        if paid and paid not in said:
+            paid = 0.0  # a part payment nobody said is not booked (rule 1)
+        again = await _same_open_bill(c, person, is_ctx, items)
+        if again is not None:
+            return again
+        out = await tools.make_bill(c, person, is_ctx, items, paid, stage or None)
         from app.services import docflow
 
         disc = docflow.discount_in(text)

@@ -92,6 +92,13 @@ def match(stock: list[dict], name: str) -> dict | None:
         keys = [it["key"], *[_key(a) for a in it.get("aliases") or []]]
         if want in keys or want_s in keys or any(_singular(k) == want_s for k in keys):
             return it
+    from app.services import ledger
+
+    part = ledger.partial_match([(it, [it["key"], *[_key(a) for a in it.get("aliases") or []]]) for it in stock], name)
+    if part is not None:
+        return part
+    for it in stock:
+        keys = [it["key"], *[_key(a) for a in it.get("aliases") or []]]
         for k in keys:
             score = store.name_score(k, want)
             if score > best_score:

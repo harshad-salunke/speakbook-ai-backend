@@ -37,8 +37,29 @@ _TOOL_LINE = re.compile(r"^- ([a-z_]+) [{(]")
 
 # Argument checks before a planned tool runs (U3). A value of the wrong type, or a period / mode the
 # tool does not know, is dropped so the tool uses its default; numeric text becomes a number. Tools and
-# keys not listed pass through as they are.
+# keys not listed pass through as they are. A rule may also be a function: value -> cleaned value,
+# raising ValueError to drop it.
 PERIODS = ("today", "yesterday", "week", "month", "all")
+_PAID_FULL = {"paid", "full", "cash", "upi", "online", "yes", "true"}
+_PAID_NONE = {"credit", "udhaar", "udhar", "unpaid", "pending", "due", "no", "false", "none", "0"}
+
+
+def bill_payment(v: object) -> float | str | None:
+    """make_bill's `paid` as the planner sends it (live logs: true / false / "credit" as well as
+    numbers) → a number paid now, "full" (the whole bill was paid) or None (nothing said: the bill
+    stays pending on the customer's account). Anything else is dropped."""
+    if isinstance(v, bool):
+        return "full" if v else None
+    if isinstance(v, (int, float)):
+        return float(v) if v > 0 else None
+    if isinstance(v, str):
+        s = v.strip().lower()
+        if s in _PAID_FULL:
+            return "full"
+        if s in _PAID_NONE or not s:
+            return None
+        return bill_payment(float(s.replace(",", "").replace("₹", "")))
+    raise ValueError(v)
 ARG_SCHEMA: dict[str, dict[str, object]] = {
     "get_totals": {"period": PERIODS, "register": str},
     "statement": {"period": PERIODS, "person": str},
@@ -55,7 +76,7 @@ ARG_SCHEMA: dict[str, dict[str, object]] = {
     "adjust_stock": {"item": str, "qty": float, "unit": str},
     "set_min_stock": {"item": str, "qty": float},
     "galla": {"counted": float},
-    "make_bill": {"person": str, "items": list, "paid": float},
+    "make_bill": {"person": str, "items": list, "paid": bill_payment},
     "add_entries": {"entries": list},
     "text_task": {"source": ("box", "selected", "message", "clipboard", "last_answer"), "task": str,
                   "instruction": str},
@@ -112,6 +133,11 @@ def clean_args(name: str, args: dict) -> tuple[dict, list[str]]:
             (out.__setitem__(k, v) if isinstance(v, str) else dropped.append(k))
         elif rule is list:
             (out.__setitem__(k, v) if isinstance(v, list) else dropped.append(k))
+        elif callable(rule):
+            try:
+                out[k] = rule(v)
+            except (TypeError, ValueError):
+                dropped.append(k)
     return out, dropped
 
 
